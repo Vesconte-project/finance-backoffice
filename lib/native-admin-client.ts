@@ -13,7 +13,7 @@ export class NativeAdminError extends Error {
 // keep their canonical /v1/admin paths and the backend still decides all access.
 export function backendRoutePath(path: string, method = 'GET'): string {
   const marketRead = method === 'GET' && (
-    /^\/tickers\/[^/]+\/(?:ohlc|history|technical-series|profile|summary|readings|scorecard|events|disclosures|earnings-events(?:\/latest)?|corporate-actions|filings|investor-events|guidance|equity-capital-events|fund-distributions|financial-statements|market-metrics)$/.test(path) ||
+    /^\/tickers\/[^/]+\/(?:ohlc|history|technical-series|profile|summary|readings|scorecard|events|disclosures|earnings-events(?:\/latest)?|corporate-actions|filings|financial-statements|market-metrics)$/.test(path) ||
     path === '/tickers/index' || path === '/signals/cross-sectional' || path === '/screener/rankings' ||
     path === '/calendar' || /^\/network(?:\/atlas|\/communities\/[^/]+|\/neighborhoods\/[^/]+)?$/.test(path) || /^\/relationships\/[^/]+$/.test(path))
   return `/v1${marketRead ? '' : '/admin'}${path}`
@@ -28,7 +28,7 @@ export async function nativeAdminRequest({ baseUrl, path, method = 'GET', search
     const decoded = decodeURIComponent(path)
     if (decoded.includes('\\') || decoded.includes('?') || decoded.includes('#') ||
       /(?:^|\/)\.{1,2}(?:\/|$)/.test(decoded) || /%2f|%5c/i.test(path) ||
-      !(['/me', '/contracts', '/fund-rebalances', '/resource-access'].includes(path) || /^\/(?:analyst|tickers|signals|screener|relationships|relationship-map|entities|data-control|ops)\//.test(path) || /^\/network(?:\/|$)/.test(path)) ||
+      !(['/me', '/contracts', '/resource-access'].includes(path) || /^\/(?:analyst|tickers|signals|screener|relationships|relationship-map|entities|data-control|ops)\//.test(path) || /^\/network(?:\/|$)/.test(path)) ||
       path.startsWith('/site/research/synthetic')) throw Error()
     url = new URL(`${base.origin}${backendRoutePath(path,method)}`)
     if (searchParams) for (const [key, value] of searchParams) url.searchParams.append(key, value)
