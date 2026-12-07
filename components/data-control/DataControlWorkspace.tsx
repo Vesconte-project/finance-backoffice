@@ -17,7 +17,7 @@ const COVERAGE_PAGE_SIZE = 250
 
 const DOMAINS = [
   ['financialStatements', 'Statements'], ['marketMetrics', 'Metrics'], ['earningsEvents', 'Earnings'],
-  ['filings', 'Filings'], ['corporateActions', 'Actions'], ['investorEvents', 'Investor events'], ['guidance', 'Guidance'], ['equityCapitalEvents', 'Capital events'], ['fundDistributions', 'Fund distributions'],
+  ['filings', 'Filings'], ['corporateActions', 'Actions'],
 ] as const
 
 export function DataControlWorkspace({ adminActor }: Props) {
@@ -182,7 +182,7 @@ function SourcesView({ sources, loading }: { sources: Sources; loading: boolean 
 
 function SemanticView({ mode, inventory, loading, symbol, startDate, endDate, asOf, latestOnly, limit, onSymbol, onStartDate, onEndDate, onAsOf, onLatestOnly, onLimit, onLoad }: { mode: 'calendar' | 'disclosures'; inventory: SemanticInventory; loading: boolean; symbol: string; startDate: string; endDate: string; asOf: string; latestOnly: boolean; limit: string; onSymbol: (value: string) => void; onStartDate: (value: string) => void; onEndDate: (value: string) => void; onAsOf: (value: string) => void; onLatestOnly: (value: boolean) => void; onLimit: (value: string) => void; onLoad: () => void }) {
   const isCalendar = mode === 'calendar'
-  return <section className="card"><div className="split-row"><div><h2>{isCalendar ? 'Operational calendar' : 'Disclosure monitor'}</h2><p className="small">{isCalendar ? 'Dates are event dates. knownAt remains the canonical observation date.' : 'Filings are authoritative metadata; guidance and capital records remain document-backed candidates.'}</p></div><Availability available={inventory.available} /></div>
+  return <section className="card"><div className="split-row"><div><h2>{isCalendar ? 'Operational calendar' : 'Disclosure monitor'}</h2><p className="small">{isCalendar ? 'Dates are event dates. knownAt remains the canonical observation date.' : 'Filings are authoritative metadata.'}</p></div><Availability available={inventory.available} /></div>
     <div className="data-filter-bar">
       <div><label htmlFor={`${mode}-symbol`}>Symbol</label><input id={`${mode}-symbol`} onChange={(event) => onSymbol(event.target.value)} placeholder="Optional" value={symbol} /></div>
       {isCalendar ? <><div><label htmlFor="calendar-start">From</label><input id="calendar-start" onChange={(event) => onStartDate(event.target.value)} type="date" value={startDate} /></div><div><label htmlFor="calendar-end">To</label><input id="calendar-end" onChange={(event) => onEndDate(event.target.value)} type="date" value={endDate} /></div></> : null}
