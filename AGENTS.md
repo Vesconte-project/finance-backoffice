@@ -116,8 +116,12 @@ If a dev server was started for verification, leave it running only when the use
 An execution ends when its delivery is recorded, not when the change reaches
 production (ENG-248, package P0).
 
-- Once the PR is open and CI has started, write the next action in the PR and in
-  the Linear issue, then end the execution. Another agent resumes the same PR later.
+- Once the PR is open and CI has started, write the next action in the PR, then
+  end the execution. Another agent resumes the same PR later.
+- The PR that completes an issue says `Fixes ENG-123` and its merge closes the
+  issue; earlier PRs say `Related to`. New findings are new linked issues, never
+  comments on an existing one. Never reopen a Done issue. Done means merged, not
+  installed.
 - Do not wait for merges, approvals, reviews, installation or deployment windows.
   Leave no background command, watcher or sleep loop polling for them.
 - Wait for CI only while it may still require your own fixes, for at most two fix
@@ -125,7 +129,7 @@ production (ENG-248, package P0).
   workspace station, `vesconte ci wait --pr <n>`), never with your own sleep or
   polling loops. If a third round would be needed, hand off with the failing
   checks and your diagnosis, and stop.
-- A merge does not mean installed. This repository deploys through the GitHub-connected
+- This repository deploys through the GitHub-connected
   Vercel project, not the self-host release engine. A merge to main is not
   verified until the Vercel production deployment for that commit succeeded.
 - Never copy deployment hours or windows into instructions, PRs or issues as rules.
