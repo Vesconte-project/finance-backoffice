@@ -117,3 +117,49 @@ test('market reads use /v1 while administrative mutations and health use /v1/adm
     assert.equal(backendRoutePath(path), '/v1/admin'+path)
   assert.equal(backendRoutePath('/tickers/request','POST'),'/v1/admin/tickers/request')
 })
+
+const retiredReason = 'The macro series upsert job is retired (ENG-1246): it wrote rows outside the publication-date rule (ENG-1245).'
+function refusal(status: number, body: string, contentType = 'application/json') {
+  return nativeAdminRequest({ baseUrl: 'https://api.example.com', path: '/analyst/data-ops/series/macro', method: 'POST', body: {},
+    getToken: async () => 'synthetic-session', fetcher: async () => new Response(body, { status, headers: { 'Content-Type': contentType } }) })
+}
+
+test('a 410 or 409 refusal shows the reason the backend sent in detail (ENG-1255)', async () => {
+  for (const status of [400, 404, 409, 410, 422]) {
+    await assert.rejects(refusal(status, JSON.stringify({ detail: retiredReason })),
+      (error: unknown) => error instanceof NativeAdminError && error.status === status && error.message === retiredReason)
+  }
+})
+
+test('server errors and unreadable refusals keep a fixed message (ENG-1255)', async () => {
+  for (const status of [500, 502, 503]) {
+    await assert.rejects(refusal(status, JSON.stringify({ detail: 'private-credential-never-echo' })),
+      (error: unknown) => error instanceof NativeAdminError && error.message === 'Administrative service is unavailable.')
+  }
+  for (const [body, contentType] of [
+    [JSON.stringify({ detail: [{ msg: 'private-credential-never-echo' }] }), 'application/json'],
+    [JSON.stringify({ message: 'private-credential-never-echo' }), 'application/json'],
+    [JSON.stringify({ detail: 'private-credential-never-echo' }), 'text/html'],
+    [JSON.stringify({ detail: 'x'.repeat(501) }), 'application/json'],
+    [JSON.stringify({ detail: 'x'.repeat(9000) }), 'application/json'],
+    ['{not-json private-credential-never-echo', 'application/json'],
+    [JSON.stringify({ detail: '   ' }), 'application/json'],
+  ]) {
+    await assert.rejects(refusal(410, body, contentType),
+      (error: unknown) => error instanceof NativeAdminError && error.status === 410 && error.message === 'Administrative request was refused.')
+  }
+})
+
+test('a refusal reason loses control characters (ENG-1255)', async () => {
+  await assert.rejects(refusal(409, JSON.stringify({ detail: 'Job\u0000 already\n\trunning.' })),
+    (error: unknown) => error instanceof NativeAdminError && error.message === 'Job already running.')
+})
+
+test('authentication and permission refusals keep their fixed messages even with a detail', async () => {
+  for (const [status, message] of [[401, 'Authentication required.'], [403, 'Administrative permission required.']] as const) {
+    await assert.rejects(nativeAdminRequest({ baseUrl: 'https://api.example.com', path: '/me',
+      getToken: async () => 'synthetic-session', fetcher: async () =>
+        new Response(JSON.stringify({ detail: 'private-credential-never-echo' }), { status, headers: { 'Content-Type': 'application/json' } }) }),
+    (error: unknown) => error instanceof NativeAdminError && error.message === message)
+  }
+})

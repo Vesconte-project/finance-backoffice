@@ -3,11 +3,38 @@ import { readJsonResponse } from './http-json'
 type GetToken = (options?: { skipCache?: boolean }) => Promise<string | null>
 type Options = { baseUrl: string; path: string; method?: 'GET' | 'POST'; searchParams?: URLSearchParams;
   body?: unknown; getToken: GetToken; fetcher?: typeof fetch }
+// A refusal with one of these statuses may carry a reason the backend wrote for the
+// operator in a string `detail` (FastAPI HTTPException). Every other status, 5xx
+// above all, keeps a fixed message so no upstream body reaches the page.
+const REASON_STATUSES = new Set([400, 404, 409, 410, 422])
+const REASON_MAX_BODY = 8192
+const REASON_MAX_LENGTH = 500
+
+function fixedMessage(status: number): string {
+  if (status === 401) return 'Authentication required.'
+  if (status === 403) return 'Administrative permission required.'
+  if (status >= 400 && status < 500) return 'Administrative request was refused.'
+  return 'Administrative service is unavailable.'
+}
+
 export class NativeAdminError extends Error {
-  constructor(readonly status: number, readonly retryAfter?: string | null) {
-    super(status === 401 ? 'Authentication required.' : status === 403 ? 'Administrative permission required.' :
-      'Administrative service is unavailable.')
+  constructor(readonly status: number, readonly retryAfter?: string | null, reason?: string | null) {
+    super(reason && REASON_STATUSES.has(status) ? reason : fixedMessage(status))
   }
+}
+
+async function readRefusalReason(response: Response): Promise<string | null> {
+  if (!REASON_STATUSES.has(response.status)) return null
+  if (!/json/i.test(response.headers.get('content-type') || '')) return null
+  try {
+    const text = await response.text()
+    if (text.length > REASON_MAX_BODY) return null
+    const payload: unknown = JSON.parse(text)
+    const detail = payload && typeof payload === 'object' && !Array.isArray(payload) ? (payload as { detail?: unknown }).detail : null
+    if (typeof detail !== 'string') return null
+    const reason = detail.replace(/\p{Cc}+/gu, ' ').replace(/\s+/g, ' ').trim()
+    return reason && reason.length <= REASON_MAX_LENGTH ? reason : null
+  } catch { return null }
 }
 // Closed read contracts shared with the frontoffice; administrative mutations
 // keep their canonical /v1/admin paths and the backend still decides all access.
@@ -53,7 +80,9 @@ export async function nativeAdminRequest({ baseUrl, path, method = 'GET', search
         signal: AbortSignal.timeout(35000), ...(body !== undefined ? { body: JSON.stringify(body) } : {}) })
     } catch { throw new NativeAdminError(502) }
     if (response.status === 401 && attempt === 0) continue
-    if (!response.ok) throw new NativeAdminError(response.status, response.status === 429 && /^\d{1,5}$/.test(response.headers.get('retry-after') || '') ? response.headers.get('retry-after') : null)
+    if (!response.ok) throw new NativeAdminError(response.status,
+      response.status === 429 && /^\d{1,5}$/.test(response.headers.get('retry-after') || '') ? response.headers.get('retry-after') : null,
+      await readRefusalReason(response))
     return response
   }
   throw new NativeAdminError(401)
