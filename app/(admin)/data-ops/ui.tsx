@@ -3,10 +3,9 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { isProxyDiagnostic, readApiError } from '@/lib/api-error'
 import { requestClientJson } from '@/lib/client-json'
+import { type DataOpsDomain, type RebuildMode, rebuildModeFor, rebuildModesFor } from '@/lib/data-ops-rebuild'
 
 type JobStatus = 'queued' | 'running' | 'completed' | 'failed'
-type DataOpsDomain = 'market' | 'fundamentals' | 'earnings' | 'macro' | 'release-calendar'
-type RebuildMode = 'rebuild_missing_only' | 'rebuild_from_start_date' | 'wipe_rebuild'
 type ScopeType = 'whole_domain' | 'region' | 'ticker' | 'date_range'
 
 type DataOpsJob = {
@@ -246,20 +245,6 @@ export default function DataOpsConsole({ adminActor, initialDomain }: { adminAct
   const [dryRun, setDryRun] = useState(true)
   const [confirmPhrase, setConfirmPhrase] = useState('')
 
-  const [macroSeriesKey, setMacroSeriesKey] = useState('')
-  const [macroSourceProvider, setMacroSourceProvider] = useState<'fred' | 'yfinance'>('fred')
-  const [macroSourceCode, setMacroSourceCode] = useState('')
-  const [macroFrequency, setMacroFrequency] = useState<'daily' | 'weekly' | 'monthly'>('daily')
-  const [macroBackfillStart, setMacroBackfillStart] = useState(shiftIsoDays(-365))
-  const [macroBackfillEnd, setMacroBackfillEnd] = useState(toTodayIso())
-  const [macroDryRun, setMacroDryRun] = useState(true)
-
-  const [releaseSeriesKey, setReleaseSeriesKey] = useState('ICSA')
-  const [releaseObservationPeriod, setReleaseObservationPeriod] = useState(toTodayIso())
-  const [releaseObservationDate, setReleaseObservationDate] = useState(toTodayIso())
-  const [releaseTimestampUtc, setReleaseTimestampUtc] = useState(`${toTodayIso()}T08:30:00Z`)
-  const [releaseDryRun, setReleaseDryRun] = useState(true)
-
   const activeJobId = currentJob?.job_id ?? null
 
   /* eslint-disable react-hooks/exhaustive-deps */
@@ -362,56 +347,6 @@ export default function DataOpsConsole({ adminActor, initialDomain }: { adminAct
             start_date: scopeStartDate || null,
             end_date: scopeEndDate || null,
           },
-        }),
-      })
-      setCurrentJob(payload as DataOpsJob)
-      await loadJobs()
-    } catch (requestError) {
-      setError(requestError)
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  async function submitMacroSeriesJob() {
-    setSubmitting(true)
-    setError(null)
-    try {
-      const payload = await requestClientJson('/api/data-ops/series/macro', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          series_key: macroSeriesKey.trim(),
-          source_provider: macroSourceProvider,
-          source_code: macroSourceCode.trim(),
-          frequency: macroFrequency,
-          dry_run: macroDryRun,
-          backfill_start_date: macroBackfillStart || null,
-          backfill_end_date: macroBackfillEnd || null,
-        }),
-      })
-      setCurrentJob(payload as DataOpsJob)
-      await loadJobs()
-    } catch (requestError) {
-      setError(requestError)
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  async function submitReleaseSeriesJob() {
-    setSubmitting(true)
-    setError(null)
-    try {
-      const payload = await requestClientJson('/api/data-ops/series/release-calendar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          series_key: releaseSeriesKey.trim(),
-          observation_period: releaseObservationPeriod.trim(),
-          observation_date: releaseObservationDate.trim(),
-          scheduled_release_timestamp_utc: releaseTimestampUtc.trim(),
-          dry_run: releaseDryRun,
         }),
       })
       setCurrentJob(payload as DataOpsJob)
@@ -749,7 +684,7 @@ export default function DataOpsConsole({ adminActor, initialDomain }: { adminAct
         <div className="split-row">
           <div>
             <h3>Repair jobs</h3>
-            <p className="small">Use dry-run repair first. The current backend supports rebuild jobs and manual macro/release upserts, but not issue-specific preview endpoints yet.</p>
+            <p className="small">Use dry-run repair first. The current backend supports rebuild jobs, but not issue-specific preview endpoints yet.</p>
           </div>
           <div style={{ minWidth: 220 }}>
             <button className="secondary" type="button" onClick={() => void loadJobs()} disabled={loadingJobs}>
@@ -761,7 +696,11 @@ export default function DataOpsConsole({ adminActor, initialDomain }: { adminAct
         <div className="row">
           <div>
             <label htmlFor="domain">Domain</label>
-            <select id="domain" value={domain} onChange={(event) => setDomain(event.target.value as DataOpsDomain)}>
+            <select id="domain" value={domain} onChange={(event) => {
+              const next = event.target.value as DataOpsDomain
+              setDomain(next)
+              setMode(current => rebuildModeFor(next, current))
+            }}>
               {DOMAIN_OPTIONS.map((option) => (
                 <option key={option} value={option}>{option}</option>
               ))}
@@ -770,9 +709,9 @@ export default function DataOpsConsole({ adminActor, initialDomain }: { adminAct
           <div>
             <label htmlFor="mode">Mode</label>
             <select id="mode" value={mode} onChange={(event) => setMode(event.target.value as RebuildMode)}>
-              <option value="rebuild_missing_only">rebuild_missing_only</option>
-              <option value="rebuild_from_start_date">rebuild_from_start_date</option>
-              <option value="wipe_rebuild">wipe_rebuild</option>
+              {rebuildModesFor(domain).map((option) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
             </select>
           </div>
           <div>
@@ -818,82 +757,6 @@ export default function DataOpsConsole({ adminActor, initialDomain }: { adminAct
             {submitting ? 'Submitting...' : 'Queue repair'}
           </button>
         </div>
-
-        <details style={{ marginTop: 14 }}>
-          <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Advanced repair inputs</summary>
-          <div className="advanced-panel">
-            <div className="row">
-              <div>
-                <label htmlFor="macroSeriesKey">Macro series key</label>
-                <input id="macroSeriesKey" value={macroSeriesKey} onChange={(event) => setMacroSeriesKey(event.target.value)} />
-              </div>
-              <div>
-                <label htmlFor="macroSourceProvider">Source provider</label>
-                <select id="macroSourceProvider" value={macroSourceProvider} onChange={(event) => setMacroSourceProvider(event.target.value as 'fred' | 'yfinance')}>
-                  <option value="fred">fred</option>
-                  <option value="yfinance">yfinance</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="macroSourceCode">Source code</label>
-                <input id="macroSourceCode" value={macroSourceCode} onChange={(event) => setMacroSourceCode(event.target.value)} />
-              </div>
-              <div>
-                <label htmlFor="macroFrequency">Frequency</label>
-                <select id="macroFrequency" value={macroFrequency} onChange={(event) => setMacroFrequency(event.target.value as 'daily' | 'weekly' | 'monthly')}>
-                  <option value="daily">daily</option>
-                  <option value="weekly">weekly</option>
-                  <option value="monthly">monthly</option>
-                </select>
-              </div>
-            </div>
-            <div className="row" style={{ marginTop: 10 }}>
-              <div>
-                <label htmlFor="macroBackfillStart">Macro backfill start</label>
-                <input id="macroBackfillStart" type="date" value={macroBackfillStart} onChange={(event) => setMacroBackfillStart(event.target.value)} />
-              </div>
-              <div>
-                <label htmlFor="macroBackfillEnd">Macro backfill end</label>
-                <input id="macroBackfillEnd" type="date" value={macroBackfillEnd} onChange={(event) => setMacroBackfillEnd(event.target.value)} />
-              </div>
-              <div className="checkbox-row">
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <input type="checkbox" checked={macroDryRun} onChange={(event) => setMacroDryRun(event.target.checked)} style={{ width: 'auto' }} />
-                  dry run
-                </label>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'end' }}>
-                <button className="secondary" type="button" onClick={() => void submitMacroSeriesJob()} disabled={submitting}>Queue macro upsert</button>
-              </div>
-            </div>
-
-            <div className="row" style={{ marginTop: 14 }}>
-              <div>
-                <label htmlFor="releaseSeriesKey">Release series key</label>
-                <input id="releaseSeriesKey" value={releaseSeriesKey} onChange={(event) => setReleaseSeriesKey(event.target.value)} />
-              </div>
-              <div>
-                <label htmlFor="releaseObservationPeriod">Observation period</label>
-                <input id="releaseObservationPeriod" value={releaseObservationPeriod} onChange={(event) => setReleaseObservationPeriod(event.target.value)} />
-              </div>
-              <div>
-                <label htmlFor="releaseObservationDate">Observation date</label>
-                <input id="releaseObservationDate" value={releaseObservationDate} onChange={(event) => setReleaseObservationDate(event.target.value)} />
-              </div>
-              <div>
-                <label htmlFor="releaseTimestampUtc">Scheduled release timestamp UTC</label>
-                <input id="releaseTimestampUtc" value={releaseTimestampUtc} onChange={(event) => setReleaseTimestampUtc(event.target.value)} />
-              </div>
-            </div>
-            <div style={{ marginTop: 12, display: 'flex', gap: 10, alignItems: 'center' }}>
-              <label style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                <input type="checkbox" checked={releaseDryRun} onChange={(event) => setReleaseDryRun(event.target.checked)} style={{ width: 'auto' }} />
-                dry run
-              </label>
-              <button className="secondary" type="button" onClick={() => void submitReleaseSeriesJob()} disabled={submitting}>Queue release upsert</button>
-            </div>
-          </div>
-        </details>
 
         <div className="table-wrap" style={{ marginTop: 14 }}>
           <table className="registry-table">
