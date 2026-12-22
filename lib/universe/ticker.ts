@@ -25,6 +25,7 @@ export function symbolOf(segment: string): { symbol: string; readable: boolean }
 }
 
 export const WINDOW_DAYS = 95
+export const windowStart = (now: string): string => new Date(Date.parse(now) - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10)
 const SHOWN_SESSIONS = 60
 
 export type TickerReadings = {
@@ -34,7 +35,7 @@ export type TickerReadings = {
 
 /** What the header says, and so what every view of the ticker reads. */
 export async function readTicker(symbol: string, now: Date): Promise<TickerReadings> {
-  const start = new Date(now.getTime() - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10), end = now.toISOString().slice(0, 10)
+  const start = windowStart(now.toISOString()), end = now.toISOString().slice(0, 10)
   const [summary, registry, tracked, index, entity, sessions] = await Promise.all([
     readState('tickers.summary', { params: { ticker: symbol } }, parseTickerSummary), readRegistry(symbol),
     readState('data-control.coverage', { query: { search: symbol, limit: 1000 } }, parseTracked(symbol)), readState('market.index', {}, parseTickerIndex),
@@ -141,6 +142,14 @@ export const dayText = (value: string | null, now: string): string | null => {
 
 const STATES = new Map<string, StatusView>([['pending_validation', { status: 'queued', label: 'Pending validation' }], ['rejected', { status: 'refused', label: 'Rejected' }]])
 
+// No session is stored in the window. The summary decides, and without it only sessions that were
+// each read as missing prove it.
+function isWithoutPrices({ summary, sessions }: TickerReadings, now: string): boolean {
+  if (summary.state === 'ok') return summary.data.lastPrice === null || summary.data.lastPrice < windowStart(now)
+  const due = sessions.state === 'ok' ? sessions.data.days.filter(({ status }) => status !== 'not_expected') : []
+  return due.length > 0 && due.every(({ status }) => status === 'missing')
+}
+
 /** The marks of the header, and in `unread` what it cannot say. */
 export function tickerStatuses(readings: TickerReadings, now: string): { statuses: StatusView[]; unread: string[] } {
   const { tracked, sessions, summary } = readings, state = registryState(readings), name = registryName(state)
@@ -158,7 +167,7 @@ export function tickerStatuses(readings: TickerReadings, now: string): { statuse
   const view = sessionsView({ sessions: sessions.state === 'ok' ? sessions.data : null, closes: null, mic: tickerListing(readings).mic, firstPrice: summary.state === 'ok' ? summary.data.firstPrice : null, now })
   if (!view) unread.push('Sessions not known')
   else if (view.missing.length) statuses.push({ status: 'missing', label: view.missing.length === 1 ? `${dayText(view.missing[0], now)} price missing` : `${view.missing.length} prices missing` })
-  else if (!view.days.length) unread.push(`No price stored in ${WINDOW_DAYS} days`)
+  else if (!view.days.length) unread.push(isWithoutPrices(readings, now) ? `No price stored in ${WINDOW_DAYS} days` : 'Sessions not known')
   else if (!view.proven) unread.push('Sessions not verified')
   return { statuses, unread }
 }

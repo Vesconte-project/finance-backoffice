@@ -29,7 +29,9 @@ function describe(item: SectionItem, now: string): { title: string; meta?: React
     }
     case 'statements': {
       const { row } = item
-      return { title: row.line, meta: periodOf(row) ?? undefined, stored: [number('Value', row.value), plain('Currency', row.currency), plain('Period', periodOf(row)), on('Period end', row.periodEnd), code('Why empty', row.emptyReason), code('Why no growth', row.growthReason)],
+      return { title: row.line, meta: periodOf(row) ?? undefined, stored: [number('Value', row.value), plain('Currency', row.currency), plain('Period', periodOf(row)), on('Period end', row.periodEnd),
+        // A value needs no reason.
+        ...(row.value === null || row.emptyReason ? [code('Why empty', row.emptyReason)] : []), ...(row.growthReason ? [code('Why no growth', row.growthReason)] : [])],
         origin: [at('Known at', row.knownAt), plain('Source', row.source), code('Accession', row.accession), code('Concept', row.concept), code('Definition', row.definition)] }
     }
     case 'filings': {

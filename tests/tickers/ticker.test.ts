@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { DataOpsJob } from '@/lib/data-ops-jobs'
-import { existence, isCalendarProven, sessionsNote, sessionsView, symbolOf, tickerListing, type TickerReadings } from '@/lib/universe/ticker'
+import { existence, isCalendarProven, sessionsNote, sessionsView, symbolOf, tickerListing, tickerStatuses, type TickerReadings } from '@/lib/universe/ticker'
 import { parseActions, parseEarnings, parseFilings, parseMetrics } from '@/lib/universe/ticker-answers'
 import { cleanTabAddress, numberText, readDate, readSectionAddress } from '@/lib/universe/ticker-tabs'
 import { jobNote, jobsOf, jobsWithoutTarget, tickerEvents } from '@/lib/universe/timeline'
@@ -66,6 +66,20 @@ test('pounds of the summary may be pence', () => {
   const summary = (currency: string): TickerReadings['summary'] => ({ state: 'ok', data: { lifecycle: 'active', suspensionReason: null, suspendedAt: null, reviewBy: null, firstPrice: null, lastPrice: null, listings: null, asset: { registryKey: null, region: 'eu', exchange: null, mic: 'XLON', currency } } })
   expect(tickerListing(readings({ summary: summary('GBP') }))).toMatchObject({ currency: null, currencyMissing: 'not_known' })
   expect(tickerListing(readings({ summary: summary('EUR') })).currency).toBe('EUR')
+})
+
+test('the header says that no price is stored only when something proves it', () => {
+  const summary = (lastPrice: string | null): TickerReadings['summary'] => ({ state: 'ok', data: { lifecycle: 'active', suspensionReason: null, suspendedAt: null, reviewBy: null, firstPrice: null, lastPrice, listings: null, asset: { registryKey: null, region: 'eu', exchange: null, mic: 'XPAR', currency: 'EUR' } } })
+  const said = (statuses: string[], overrides: Partial<TickerReadings> = {}, calendar = 'xpar_trading_sessions_v1') =>
+    tickerStatuses(readings({ sessions: { state: 'ok', data: { calendar, days: statuses.map((status, index) => ({ date: `2026-12-${14 + index}`, status })) } }, ...overrides }), NOW).unread
+  const NONE = 'No price stored in 95 days', UNKNOWN = 'Sessions not known'
+  for (const last of [null, '2026-09-17']) expect(said([], { summary: summary(last) })).toContain(NONE)
+  for (const last of ['2026-09-18', '2026-12-18']) expect(said(['missing'], { summary: summary(last) })).toContain(UNKNOWN)
+  expect(said(['missing', 'not_expected'])).toContain(NONE)
+  for (const statuses of [[], ['unknown'], ['missing', 'unknown'], ['not_expected']]) expect(said(statuses)).toContain(UNKNOWN)
+  expect(tickerStatuses(readings({}), NOW).unread).toContain(UNKNOWN)
+  expect(said(['ok'], { summary: summary('2026-12-14') }, 'xnys_trading_sessions_v1')).toContain('Sessions not verified')
+  expect(said(['ok'], { summary: summary('2026-12-14') })).not.toContain('Sessions not verified')
 })
 
 const job = (overrides: Partial<DataOpsJob>): DataOpsJob => ({

@@ -25,7 +25,7 @@ export default function CoveragePart({ symbol, tracked, now }: { symbol: string;
             columns={[
               { key: 'domain', label: 'Domain', rowHeader: true, render: domain => <TextLink kind="object" className={styles.wrap} href={tabHref(symbol, TAB_OF[domain])}>{DOMAIN_NAMES[domain]}</TextLink> },
               { key: 'newest', label: 'Newest record', width: 185, mono: true, render: domain => <CoverageCell domain={row.domains[domain]} now={now} /> },
-              { key: 'records', label: 'Records', width: 118, align: 'end', mono: true, render: domain => row.domains[domain].recordCount?.toLocaleString('en-US') ?? null },
+              { key: 'records', label: 'Records', width: 136, align: 'end', mono: true, render: domain => row.domains[domain].recordCount?.toLocaleString('en-US') ?? null },
               { key: 'source', label: 'Source', width: 168, hideBelow: 720, phone: 'hidden', render: domain => row.domains[domain].sources.join(', ')
                 || (coverageCell(row.domains[domain]).kind === 'unknown' ? <MissingValue reason="not_known" /> : <QuietFact fact="None" />) },
               { key: 'needed', label: 'Needed', width: 134, hideBelow: 520, muted: true, phone: 'hidden', render: domain => needName(row.domains[domain].coverageClass) },

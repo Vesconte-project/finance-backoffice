@@ -3,7 +3,7 @@ import PriceLine from '@/components/ui/PriceLine'
 import PromptPanel from '@/components/ui/PromptPanel'
 import SessionStrip, { SessionKey } from '@/components/ui/SessionStrip'
 import { readState, type ReadState } from '@/lib/ops/read'
-import { dayText, sessionsNote, sessionsView, tickerListing, WINDOW_DAYS, type TickerReadings } from '@/lib/universe/ticker'
+import { dayText, sessionsNote, sessionsView, tickerListing, WINDOW_DAYS, windowStart, type TickerReadings } from '@/lib/universe/ticker'
 import { parseCloses, type Close } from '@/lib/universe/ticker-answers'
 import PartFailure from './PartFailure'
 import styles from './Tickers.module.css'
@@ -36,6 +36,8 @@ export default async function ClosePart({ symbol, readings, now }: { symbol: str
 
 /** `never`: the summary has no stored price at all. Without it only the window is known. */
 function NoPrices({ prices, last, never, now }: { prices: ReadState<Close[]>; last: string | null; never: boolean; now: string }) {
+  // The summary has a price of these days, so only the adjusted ones are missing.
+  if (prices.state === 'ok' && last && last >= windowStart(now)) return <PromptPanel size="line" tone="warning" title={`No adjusted prices for the last ${WINDOW_DAYS} days.`} description={`The last price is from ${dayText(last, now)}.`} />
   if (prices.state === 'ok') return never ? <PromptPanel size="line" tone="empty" title="No prices stored" />
     : <PromptPanel size="line" tone="warning" title={`No prices stored in the last ${WINDOW_DAYS} days.`} description={last ? `The last one is from ${dayText(last, now)}.` : undefined} />
   if (prices.state === 'invalid' && prices.status === 409) return <PromptPanel size="line" tone="error" mark="failed" title="Adjusted prices can't be used." description="The stored input is not valid." />
