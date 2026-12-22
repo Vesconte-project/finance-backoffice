@@ -319,6 +319,17 @@
     padding-right: var(--edge);
   }
 
+  /* The whole header cell is the button and looks the same: 44 px high, without the line below it. */
+  .sort::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+
+  .table[data-layout='table'] thead th:has(.sort) {
+    height: 45px;
+  }
+
   .phoneLabel {
     display: inline;
   }
@@ -407,7 +418,8 @@
 
   .table[data-layout='strip'] thead th {
     display: none;
-    position: static;
+    position: relative;
+    top: auto;
     height: auto;
     padding: 0;
     overflow: visible;
@@ -417,6 +429,14 @@
 
   .table[data-layout='strip'] thead [data-phone='strip'] {
     display: block;
+  }
+
+  .table[data-layout='strip'] thead th:has(.sort) {
+    min-height: 28px;
+  }
+
+  .table[data-layout='strip'] .sort::after {
+    inset-block: -8px;
   }
 
   .note small {
