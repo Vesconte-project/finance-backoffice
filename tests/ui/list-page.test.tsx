@@ -302,6 +302,22 @@ test('a form of the page opens over the detail and closing it comes back', async
   expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Feature build' }))
 })
 
+test('a filter that uses the name of the open form keeps its value when a row is chosen', async () => {
+  window.history.replaceState(null, '', '/operations?view=attention')
+  const user = userEvent.setup()
+  render(<List filters={{ segments: { ...FILTERS.segments!, param: 'view' } }} facets={row => ({ values: { view: ['all', row.group] } })} />)
+  await user.click(rowOf('Feature build'))
+  expect([params().get('view'), params().get('selected')]).toEqual(['attention', 'feature-build-daily'])
+  await user.keyboard('{Escape}')
+  expect(window.location.search).toBe('?view=attention')
+  // The form of the list still leaves when another row is chosen.
+  cleanup()
+  window.history.replaceState(null, '', '/operations?view=form&selected=fx-daily')
+  render(<List />)
+  await user.click(rowOf('Feature build'))
+  expect(window.location.search).toBe('?selected=feature-build-daily')
+})
+
 test('the slash goes to the filter, except from a field', async () => {
   const user = userEvent.setup()
   render(<List />)
