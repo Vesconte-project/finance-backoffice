@@ -8,7 +8,7 @@ import { OPERATIONS, type Operation, type OperationId } from '../lib/admin-api/o
 const BACKEND = 'https://backend.fixture.invalid'
 const ORIGIN = 'https://backoffice.fixture.invalid'
 const PRIVATE = 'private-credential-never-echo'
-const JOB = { job_id: 'job-1', status: 'failed', analysis_type: 'data_ops_rebuild', params: { domain: 'market', mode: 'rebuild_missing_only' } }
+const JOB = { job_id: 'job-1', status: 'failed', analysis_type: 'data_ops_rebuild', params: { domain: 'market', mode: 'rebuild_missing_only', dry_run: true, scope: { scope_type: 'ticker', ticker: 'SPY' } } }
 
 let session: string | null
 let me: () => Response
@@ -38,7 +38,7 @@ const post = (path: string, body: BodyInit = '{}', headers: Record<string, strin
   route.POST(new Request(`${ORIGIN}/api/admin/${path}`, { method: 'POST', headers, body, duplex: 'half' } as RequestInit))
 
 // The smallest valid input of the operations that need one.
-const INPUT: Partial<Record<OperationId, { path?: string; body?: unknown; target?: string }>> = {
+const INPUT: Partial<Record<OperationId, { path?: string; body?: unknown }>> = {
   'resource-access': { body: { resource_type: 'ai_run', resource_id: 'one', reason: 'Fixture' } },
   'data-ops.coverage': { path: '?domain=market&entity_key=SPY' },
   'data-ops.coverage-gaps': { path: '?domain=market&entity_key=SPY' },
@@ -53,11 +53,63 @@ const INPUT: Partial<Record<OperationId, { path?: string; body?: unknown; target
   'tickers.remove': { body: { ticker: 'SPY' } },
   'market.technical-series': { path: '/SPY?indicators=sma_20' },
 }
+// Literal on purpose: a target read from the table would agree with a wrong path.
+const TARGETS: Record<OperationId, string> = {
+  'contracts.read': 'GET /v1/admin/contracts',
+  'resource-access': 'POST /v1/admin/resource-access',
+  'operational-state.read': 'GET /v1/admin/operational-state',
+  'operational-state.restricted': 'GET /v1/admin/operational-state?level=restricted',
+  'prefect.overview': 'GET /v1/admin/ops/prefect/overview',
+  'data-control.coverage': 'GET /v1/admin/data-control/coverage',
+  'data-control.sources': 'GET /v1/admin/data-control/sources',
+  'data-control.domains': 'GET /v1/admin/data-control/domains',
+  'data-control.calendar': 'GET /v1/admin/data-control/calendar',
+  'data-control.disclosures': 'GET /v1/admin/data-control/disclosures',
+  'data-ops.health': 'GET /v1/admin/analyst/data-ops/health',
+  'data-ops.inventory': 'GET /v1/admin/analyst/data-ops/inventory',
+  'data-ops.coverage': 'GET /v1/admin/analyst/data-ops/coverage?domain=market&entity_key=SPY',
+  'data-ops.coverage-gaps': 'GET /v1/admin/analyst/data-ops/coverage-gaps?domain=market&entity_key=SPY',
+  'data-ops.jobs.list': 'GET /v1/admin/analyst/data-ops/rebuild-jobs',
+  'data-ops.jobs.detail': 'GET /v1/admin/analyst/data-ops/rebuild-jobs/job-1',
+  'data-ops.jobs.create': 'POST /v1/admin/analyst/data-ops/rebuild-jobs',
+  'data-ops.jobs.retry': 'POST /v1/admin/analyst/data-ops/rebuild-jobs/job-1/retry',
+  'entities.resolve': 'GET /v1/admin/entities/resolve?symbol=SPY',
+  'entity-layer.summary': 'GET /v1/admin/analyst/entity-layer/summary',
+  'entity-layer.dedup': 'GET /v1/admin/analyst/entity-layer/dedup',
+  'entity-layer.tail': 'GET /v1/admin/analyst/entity-layer/tail',
+  'entity-layer.source-health': 'GET /v1/admin/analyst/entity-layer/source-health',
+  'entity-layer.review': 'GET /v1/admin/analyst/entity-layer/review',
+  'entity-layer.entities': 'GET /v1/admin/analyst/entity-layer/entities',
+  'relationship-map.source-health': 'GET /v1/admin/relationship-map/source-health',
+  'relationship-map.coverage': 'GET /v1/admin/analyst/relationship-map/coverage',
+  'relationship-map.frontier': 'GET /v1/admin/analyst/relationship-map/frontier',
+  'tickers.status': 'GET /v1/admin/tickers/status?ticker=SPY',
+  'tickers.onboarding-preview': 'GET /v1/admin/tickers/onboarding-preview?q=spy',
+  'tickers.request': 'POST /v1/admin/tickers/request',
+  'tickers.backfill-bulk': 'POST /v1/admin/tickers/backfill-bulk',
+  'tickers.remove': 'POST /v1/admin/tickers/remove',
+  'models.active-pointers': 'GET /v1/admin/analyst/registry/active-pointers?environment=production',
+  'models.daily-inference': 'GET /v1/admin/analyst/production/daily-inference?environment=production',
+  'market.index': 'GET /v1/tickers/index',
+  'market.profile': 'GET /v1/tickers/SPY/profile',
+  'market.summary': 'GET /v1/tickers/SPY/summary',
+  'market.readings': 'GET /v1/tickers/SPY/readings',
+  'market.scorecard': 'GET /v1/tickers/SPY/scorecard',
+  'market.history': 'GET /v1/tickers/SPY/history',
+  'market.ohlc': 'GET /v1/tickers/SPY/ohlc',
+  'market.technical-series': 'GET /v1/tickers/SPY/technical-series?indicators=sma_20',
+  'market.events': 'GET /v1/tickers/SPY/events',
+  'market.disclosures': 'GET /v1/tickers/SPY/disclosures',
+  'market.filings': 'GET /v1/tickers/SPY/filings',
+  'market.corporate-actions': 'GET /v1/tickers/SPY/corporate-actions',
+  'market.earnings-events': 'GET /v1/tickers/SPY/earnings-events',
+  'market.earnings-events.latest': 'GET /v1/tickers/SPY/earnings-events/latest',
+  'market.financial-statements': 'GET /v1/tickers/SPY/financial-statements',
+  'market.market-metrics': 'GET /v1/tickers/SPY/market-metrics',
+}
 const ALL = (Object.entries(OPERATIONS) as [OperationId, Operation][]).map(([id, operation]) => {
   const { path = operation.params.ticker ? '/SPY' : '', body } = INPUT[id] ?? {}
-  const [param, query] = path.split('?')
-  const search = new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(query)), ...operation.fixed }).toString()
-  return { id, operation, path: id + path, body, target: `${operation.method} ${operation.path.replace(/\{\w+\}/, param.slice(1))}${search ? `?${search}` : ''}` }
+  return { id, operation, path: id + path, body, target: TARGETS[id] }
 })
 const call = ({ operation, path, body }: typeof ALL[number]) => operation.method === 'GET' ? get(path) : post(path, JSON.stringify(body ?? {}))
 

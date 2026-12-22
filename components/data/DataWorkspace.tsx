@@ -615,7 +615,7 @@ function Field({ label, value }: { label: string; value: string }) {
   )
 }
 
-async function submitDryRunRepair(
+export async function submitDryRunRepair(
   selected: InventoryItem,
   selectedDay: CoverageDay | null,
   coverage: CoverageResponse | null,
