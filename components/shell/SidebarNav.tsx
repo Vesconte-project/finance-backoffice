@@ -96,7 +96,8 @@ export function TabBar({ groups, counts, location, drawerOpen, drawerId, onMore 
           <Icon name={group.icon} size={19} />{group.label}<Badge group={group} counts={counts} />
         </Link>
       ))}
-      <button type="button" className={styles.tab} aria-expanded={drawerOpen} aria-controls={drawerId} onClick={onMore}>
+      {/* The groups without a tab are behind it. */}
+      <button type="button" className={styles.tab} aria-current={location.group && !location.group.tab ? 'true' : undefined} aria-expanded={drawerOpen} aria-controls={drawerId} onClick={onMore}>
         <Icon name="menu" size={19} />More
       </button>
     </nav>

@@ -305,6 +305,18 @@ test('More opens the whole navigation, and a wider window frees the page', async
   expect(document.querySelector('[data-drawer], [inert]')).toBeNull()
 })
 
+test('More is where you are on the pages that have no place of their own in the bar', () => {
+  const marked = (pathname: string) => {
+    cleanup()
+    route.pathname = pathname
+    render(shell())
+    return [...document.querySelectorAll('[aria-label="Sections"] [aria-current]')].map(node => `${node.textContent} ${node.getAttribute('aria-current')}`)
+  }
+  for (const pathname of ['/access/audit', '/customers/1', '/models']) expect(marked(pathname)).toEqual(['More true'])
+  expect(marked('/operations')).toEqual(['Operations page'])
+  expect(marked('/account')).toEqual([])
+})
+
 test('the account is a link and nothing in the shell signs out', () => {
   render(shell())
   expect(screen.getByRole('link', { name: 'Ana Sousa, your account' }).getAttribute('href')).toBe('/account')
