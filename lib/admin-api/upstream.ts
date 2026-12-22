@@ -74,6 +74,15 @@ function operationUrl(baseUrl: string, operation: Operation, params: Record<stri
   } catch { throw new AdminApiError(503) }
 }
 
+// The identity provider refuses to renew a session that ended (4xx): the user has to
+// sign in again. Its other failures say nothing about the session.
+async function renewToken(getToken: GetToken): Promise<string | null> {
+  try { return await getToken({ expiresInSeconds: 60 }) } catch (error) {
+    const status = error && typeof error === 'object' && 'status' in error ? Number(error.status) : 0
+    throw new AdminApiError(status >= 400 && status < 500 && status !== 429 ? 401 : 503)
+  }
+}
+
 export async function sendUpstream(operation: Operation, { baseUrl, params = {}, query, body, getToken, signal, fetcher = fetch }: Options): Promise<Response> {
   const url = operationUrl(baseUrl, operation, params, query)
   // Access only transports this server-side request through the origin gate.
@@ -83,7 +92,7 @@ export async function sendUpstream(operation: Operation, { baseUrl, params = {},
   if (Boolean(accessId) !== Boolean(accessSecret)) throw new AdminApiError(503)
   for (let attempt = 0; attempt < 2; attempt++) {
     // A backend 401 renews the session token once.
-    const token = await getToken(attempt ? { expiresInSeconds: 60 } : undefined)
+    const token = attempt ? await renewToken(getToken) : await getToken()
     if (!token) throw new AdminApiError(401)
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
     if (accessId && accessSecret) {

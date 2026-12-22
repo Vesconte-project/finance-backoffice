@@ -39,6 +39,14 @@ test('a 401 renews the session once and then stops', async () => {
   }
 })
 
+test('a session that cannot be renewed asks to sign in, and a failure of the provider does not', async () => {
+  const renewal = (failure: Error) => sendUpstream(ADMISSION, { baseUrl: BASE, fetcher: async () => new Response(PRIVATE, { status: 401 }),
+    getToken: async options => { if (options) throw failure; return 'fixture' } })
+  for (const [status, expected] of [[404, 401], [401, 401], [429, 503], [500, 503]])
+    await assert.rejects(renewal(Object.assign(new Error(PRIVATE), { status })), refused(expected))
+  await assert.rejects(renewal(new TypeError(PRIVATE)), refused(503, 'Administrative service is unavailable.'))
+})
+
 test('only an https origin, or a local one, receives a session token', async () => {
   for (const baseUrl of ['', 'http://api.example.com', 'https://user:secret@api.example.com', 'https://api.example.com/v2', 'https://api.example.com?x=1', 'ftp://localhost'])
     await assert.rejects(sendUpstream(ADMISSION, { baseUrl, getToken, fetcher: async () => { throw Error('must not fetch') } }), refused(503))
