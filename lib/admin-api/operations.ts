@@ -1,4 +1,4 @@
-import { parseDataOpsJob, REPAIRABLE_DOMAINS, retryRefusal } from '../data-ops-jobs'
+import { parseDataOpsJob, REPAIR_MODES, REPAIR_SCOPES, REPAIRABLE_DOMAINS, retryRefusal, scopeRefusal } from '../data-ops-jobs'
 import {
   AdminInputError, boolean, choice, date, exchange, flag, identifier, integer, list, number, object, oneOf,
   prose, region, registryTicker, required, string, symbol, text, type BodyOf, type Param, type Shape,
@@ -83,22 +83,20 @@ export const OPERATIONS = {
   'data-ops.jobs.list': read('/v1/admin/analyst/data-ops/rebuild-jobs', { query: { domain: text(), status: text(), limit: limit(300) } }),
   'data-ops.jobs.detail': read('/v1/admin/analyst/data-ops/rebuild-jobs/{job_id}', { params: jobId }),
   // The backend defaults are a real run over the whole domain, so both the dry run
-  // and the scope must be stated. A series_key scope is not offered: for these
-  // domains the worker ignores the key and takes every active symbol.
+  // and the scope must be stated.
   'data-ops.jobs.create': write('/v1/admin/analyst/data-ops/rebuild-jobs', { body: {
     domain: required(choice(...REPAIRABLE_DOMAINS)),
-    mode: required(choice('rebuild_missing_only', 'rebuild_from_start_date')),
+    mode: required(choice(...REPAIR_MODES)),
     dry_run: required(boolean),
     requested_scope_label: string(text(300)),
-    scope: required(object({ scope_type: required(choice('ticker', 'region', 'date_range', 'whole_domain')),
+    scope: required(object({ scope_type: required(choice(...REPAIR_SCOPES)),
       ticker: string(registryTicker), region: string(region), start_date: string(date), end_date: string(date) }, scope => {
-      if ((scope.scope_type === 'ticker') !== Boolean(scope.ticker)) throw new AdminInputError('scope.ticker goes with the ticker scope, and only with it.')
-      if ((scope.scope_type === 'region') !== Boolean(scope.region)) throw new AdminInputError('scope.region goes with the region scope, and only with it.')
-      if (scope.scope_type === 'date_range' && !(scope.start_date && scope.end_date)) throw new AdminInputError('scope.start_date and scope.end_date are required for a date range.')
+      const refusal = scopeRefusal(scope)
+      if (refusal) throw new AdminInputError(refusal)
     })),
   } }),
-  // A retry repeats the stored parameters, so the job is read first: repeating a
-  // wipe would be the same as offering one.
+  // A retry repeats the stored parameters, so the job is read first and must be one that
+  // could be created here.
   'data-ops.jobs.retry': write('/v1/admin/analyst/data-ops/rebuild-jobs/{job_id}/retry', { params: jobId,
     permissions: ['POST /v1/admin/analyst/data-ops/rebuild-jobs/{job_id}/retry', 'GET /v1/admin/analyst/data-ops/rebuild-jobs/{job_id}'],
     precondition: { operation: 'data-ops.jobs.detail', refusal: payload => retryRefusal(parseDataOpsJob(payload)) } }),

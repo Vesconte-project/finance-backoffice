@@ -274,7 +274,8 @@ test('a repair states its scope and its dry run, and never wipes', async () => {
 })
 
 test('a retry is refused from the stored job, before the write', async () => {
-  for (const [job, status, message] of [[{ ...JOB, params: { domain: 'market', mode: 'wipe_rebuild' } }, 409, /wipe job/], [{ ...JOB, status: 'running' }, 409, /Only failed/], [{}, 502, /unavailable/]] as const) {
+  for (const [job, status, message] of [[{ ...JOB, params: { domain: 'market', mode: 'wipe_rebuild' } }, 409, /wipe job/],
+    [{ ...JOB, params: { ...JOB.params, dry_run: false, scope: { scope_type: 'series_key', series_key: 'X' } } }, 409, /exact scope/], [{ ...JOB, status: 'running' }, 409, /Only failed/], [{}, 502, /unavailable/]] as const) {
     calls = []; upstream = () => Response.json(job)
     const response = await post('data-ops.jobs.retry/job-1')
     assert.equal(response.status, status)

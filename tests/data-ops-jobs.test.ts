@@ -6,7 +6,8 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   job_id: 'dataops-1', status: 'failed', ticker: 'MARKET', region: null, exchange: null, analysis_type: 'data_ops_rebuild',
   created_at: '2026-12-01T10:00:00Z', started_at: null, finished_at: '2026-12-01T10:05:00Z', error_message: 'worker stopped',
   worker_job_id: 'task-1', result: { summary: 'x' },
-  params: { domain: 'market', mode: 'rebuild_missing_only', dry_run: true, requested_scope_label: 'market / SPY' }, ...overrides,
+  params: { domain: 'market', mode: 'rebuild_missing_only', dry_run: true, requested_scope_label: 'market / SPY',
+    scope: { scope_type: 'ticker', ticker: 'SPY', region: null, series_key: null, start_date: null, end_date: null } }, ...overrides,
 })
 
 test('reads a job with its domain, mode, scope and dry run', () => {
@@ -54,6 +55,18 @@ test('a retry is offered only for a failed repair the backend would accept', () 
     [{ params: { domain: 'market', mode: 'wipe_rebuild', confirm_phrase: 'WIPE market' } }, /wipe job/],
   ] as const
   for (const [overrides, reason] of refused) assert.match(retryRefusal(parseDataOpsJob(row(overrides))) ?? '', reason)
+})
+
+test('a retry needs the exact mode, dry run and scope a new job would need', () => {
+  const params = row().params
+  const refusal = (overrides: Record<string, unknown>) => retryRefusal(parseDataOpsJob(row({ params: { ...params, dry_run: false, ...overrides } })))
+  for (const scope of [{ scope_type: 'ticker', ticker: 'SPY' }, { scope_type: 'region', region: 'us', ticker: null }, { scope_type: 'whole_domain' },
+    { scope_type: 'date_range', start_date: '2026-01-01', end_date: '2026-01-31' }]) assert.equal(refusal({ scope }), null)
+  for (const scope of [undefined, null, {}, { scope_type: 'series_key', series_key: 'X' }, { scope_type: 'region' }, { scope_type: 'region', region: '' }, { scope_type: 'other' },
+    { scope_type: 'ticker' }, { scope_type: 'whole_domain', ticker: 'SPY' }, { scope_type: 'date_range', start_date: '2026-01-01' }])
+    assert.match(refusal({ scope }) ?? '', /exact scope/, JSON.stringify(scope))
+  assert.match(refusal({ dry_run: null }) ?? '', /dry run/)
+  assert.match(refusal({ mode: 'other' }) ?? '', /does not know/)
 })
 
 test('macro and release-calendar are not repairable (ENG-1298)', () => {
