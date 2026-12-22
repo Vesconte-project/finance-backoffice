@@ -142,6 +142,21 @@ test('a lost answer says so, leads to the list and does not offer to send again'
   expect(onConfirm).toHaveBeenCalledTimes(1)
 })
 
+test('the way to the list closes the dialog, also when the list is this page', async () => {
+  const onClose = vi.fn()
+  window.history.replaceState(null, '', '/data/jobs')
+  render(<Page onConfirm={async () => ({ outcome: 'unknown' })} onClose={onClose} />)
+  const user = await open()
+  await user.click(button('Start dry run'))
+  const link = screen.getByRole('link', { name: 'See repair jobs' })
+  // In another tab, the dialog stays in this one.
+  fireEvent.click(link, { ctrlKey: true })
+  expect(onClose).not.toHaveBeenCalled()
+  fireEvent.click(link)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(onClose.mock.calls).toEqual([['unknown']])
+})
+
 test('no answer in time counts as lost, and a late one is still heard', async () => {
   vi.useFakeTimers()
   const { onConfirm, answer } = pending()

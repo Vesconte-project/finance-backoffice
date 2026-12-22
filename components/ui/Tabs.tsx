@@ -11,7 +11,7 @@ export default function Tabs({ label, items, current }: TabsProps) {
   return (
     <nav aria-label={label} className={styles.tabs}>
       {items.map(item => (
-        <Link key={item.id} href={item.href} className={styles.tab} aria-current={item.id === current ? 'page' : undefined}>{item.label}</Link>
+        <Link key={item.id} href={item.href} prefetch={false} className={styles.tab} aria-current={item.id === current ? 'page' : undefined}>{item.label}</Link>
       ))}
     </nav>
   )

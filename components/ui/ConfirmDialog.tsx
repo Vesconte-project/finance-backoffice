@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import Button from './Button'
 import FactList, { type Fact } from './FactList'
 import Icon from './Icon'
@@ -128,6 +128,11 @@ function OpenDialog({
     settle(outcome)
   }
 
+  // The list may be the page under this dialog. In a new tab, the dialog stays in this one.
+  function closeOnLink(event: MouseEvent) {
+    if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) onClose('unknown')
+  }
+
   const facts: Fact[] = [
     { label: 'Target', value: target },
     ...details,
@@ -176,7 +181,7 @@ function OpenDialog({
           <div className={styles.actions}>
             <Button ref={cancel} className={styles.cancel} size="confirm" disabled={sending} onClick={dismiss}>{lost ? 'Close' : 'Cancel'}</Button>
             {lost
-              ? <LinkButton href={check.href} variant="primary" className={styles.check}>{check.label}</LinkButton>
+              ? <LinkButton href={check.href} variant="primary" className={styles.check} onClick={closeOnLink}>{check.label}</LinkButton>
               : <Button type="submit" size="confirm" variant="primary" pending={sending} disabled={!matches}>{confirmLabel}</Button>}
           </div>
         </div>

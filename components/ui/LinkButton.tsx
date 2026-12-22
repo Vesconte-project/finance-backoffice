@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { MouseEventHandler, ReactNode } from 'react'
 import Link from 'next/link'
 import { cn } from '@/lib/ui/cn'
 import type { ButtonVariant } from './Button'
@@ -13,10 +13,13 @@ type LinkProps = {
   /** Another site: opens in a new tab, with the icon and the words that say so. */
   external?: boolean
   className?: string
+  /** Only from a client component. The link still goes to its page. */
+  onClick?: MouseEventHandler<HTMLAnchorElement>
 }
 
 function BaseLink({ href, children, external, className, ...rest }: LinkProps & { [data: `data-${string}`]: string }) {
-  if (!external) return <Link href={href} className={className} {...rest}>{children}</Link>
+  // Reading an account or a ticker is recorded, so nothing is read before the link is opened.
+  if (!external) return <Link href={href} prefetch={false} className={className} {...rest}>{children}</Link>
   return (
     <a href={href} className={className} target="_blank" rel="noopener noreferrer" {...rest}>
       {children}

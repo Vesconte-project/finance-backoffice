@@ -27,3 +27,20 @@
   border-radius: var(--radius-missing);
   outline-offset: 2px;
 }
+
+/* 44 px to touch, without moving what is drawn. */
+@media (max-width: 767px) {
+  .link {
+    position: relative;
+  }
+
+  .link::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    content: '';
+    transform: translate(-50%, -50%);
+  }
+}
