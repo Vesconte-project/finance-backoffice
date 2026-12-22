@@ -1,7 +1,7 @@
 import { parseDataOpsJob, REPAIRABLE_DOMAINS, retryRefusal } from '../data-ops-jobs'
 import {
   AdminInputError, boolean, choice, date, exchange, flag, identifier, integer, list, number, object, oneOf,
-  region, registryTicker, required, string, symbol, text, type BodyOf, type Param, type Shape,
+  prose, region, registryTicker, required, string, symbol, text, type BodyOf, type Param, type Shape,
 } from './input'
 
 // The closed table of everything the backoffice may ask finance-backend. Nothing
@@ -63,7 +63,7 @@ export const OPERATIONS = {
   'contracts.read': read('/v1/admin/contracts'),
   'resource-access': write('/v1/admin/resource-access', { permissions: ['administration.resource-access'], stream: true, body: {
     resource_type: required(choice('ai_run', 'research_job', 'research_artifact', 'research_experiment', 'experiment_artifact')),
-    resource_id: required(string(identifier)), reason: required(string(text(500))) } }),
+    resource_id: required(string(identifier)), reason: required(string(prose(500))) } }),
 
   'operational-state.read': read('/v1/admin/operational-state', { query: { level: oneOf('general', 'operational'), emitter: text(64) } }),
   'operational-state.restricted': read('/v1/admin/operational-state', { query: { emitter: text(64) }, fixed: { level: 'restricted' },
@@ -121,7 +121,7 @@ export const OPERATIONS = {
     instrument_type_hint: string(text(64)), history_limit: number(1, 1000) } }),
   'tickers.backfill-bulk': write('/v1/admin/tickers/backfill-bulk', { maxBodyBytes: 16384, body: { tickers: required(list(registryTicker, 500)), ...listing, ...window,
     history_limit: number(1, 1000) } }),
-  'tickers.remove': write('/v1/admin/tickers/remove', { body: { ticker: required(string(registryTicker)), ...listing, reason: string(text(500)) } }),
+  'tickers.remove': write('/v1/admin/tickers/remove', { body: { ticker: required(string(registryTicker)), ...listing, reason: string(prose(500)) } }),
 
   'models.active-pointers': read('/v1/admin/analyst/registry/active-pointers', { query: { strategy_family: text(), universe: text() }, fixed: { environment: 'production' } }),
   'models.daily-inference': read('/v1/admin/analyst/production/daily-inference', { query: { status: text(), universe: text(), limit: limit(200), offset: integer(0, 5000) },

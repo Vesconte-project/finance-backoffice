@@ -203,6 +203,23 @@ test('a write from anywhere else is refused before any call', async () => {
   assert.equal((await post('tickers.request', '{"ticker":"SPY"}', { ...WRITE, Host: 'localhost:3101', Origin: 'http://localhost:3101' })).status, 200)
 })
 
+test('a written reason may have lines and tabs, and goes on as written', async () => {
+  const access = { resource_type: 'ai_run', resource_id: 'one' }
+  for (const reason of ['two\nlines', 'two\r\nlines', 'tab\there', 'x'.repeat(500)]) {
+    bodies = []
+    assert.equal((await post('resource-access', JSON.stringify({ ...access, reason }))).status, 200, JSON.stringify(reason))
+    assert.deepEqual(bodies, [{ ...access, reason }])
+  }
+  bodies = []
+  for (const reason of ['', ' \n\t', 'x'.repeat(501), 'nul\u0000', 'escape\u001b[31m', 'next\u0085line']) {
+    const response = await post('resource-access', JSON.stringify({ ...access, reason }))
+    assert.equal(response.status, 400, JSON.stringify(reason))
+    assert.match((await response.json()).message, /^reason must be text of 1 to 500 characters/)
+  }
+  assert.deepEqual(bodies, [])
+  assert.equal((await post('tickers.remove', JSON.stringify({ ticker: 'SPY', reason: 'two\nlines' }))).status, 200)
+})
+
 test('a body that is not bounded, valid JSON of the operation is refused', async () => {
   const ticker = (value: unknown) => JSON.stringify(value)
   const cases: [string, number, Record<string, string>?][] = [

@@ -9,8 +9,11 @@ const kinds = [
   ['experiment_artifact', 'Experiment artifact'],
 ] as const
 
-function refusalText(failure: unknown): string {
+export function refusalText(failure: unknown): string {
   const state = failure instanceof AdminRequestError ? failure.state : null
+  // The request itself was refused: the message says what to correct.
+  if (failure instanceof AdminRequestError && state === 'invalid') return failure.message
+  if (state === 'rate-limited') return 'Too many requests. Wait a minute and try again.'
   return state === 'forbidden' ? 'This access requires an explicit administrative permission.' :
     state === 'not-found' ? 'Resource not found.' : state === 'unauthorized' ? 'Sign in again to continue.' :
     'Exceptional access is unavailable. No privileged fallback is used.'

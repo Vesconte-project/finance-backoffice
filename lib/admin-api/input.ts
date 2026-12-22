@@ -34,8 +34,14 @@ export const flag = matching(/^(?:true|false)$/, 'must be true or false.')
 
 export const text = (maximum = 200) => param(value => {
   const normalized = value.trim()
-  if (!normalized || normalized.length > maximum || /\p{Cc}/u.test(normalized)) throw new AdminInputError(`must be text of 1 to ${maximum} characters.`)
+  if (!normalized || normalized.length > maximum || /\p{Cc}/u.test(normalized)) throw new AdminInputError(`must be one line of 1 to ${maximum} characters.`)
   return normalized
+})
+// What a person writes in a text area: line breaks and tabs are normal, and the
+// value goes on exactly as written.
+export const prose = (maximum: number) => param(value => {
+  if (!value.trim() || value.length > maximum || /[^\P{Cc}\n\r\t]/u.test(value)) throw new AdminInputError(`must be text of 1 to ${maximum} characters, without control characters.`)
+  return value
 })
 export const integer = (minimum: number, maximum: number) => param(value => {
   const number = /^\d{1,9}$/.test(value) ? Number(value) : NaN
