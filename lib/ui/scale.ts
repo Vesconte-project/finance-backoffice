@@ -67,6 +67,24 @@ export type NightRun = {
   start: string | null
   /** Null while it runs, or when the end is not known. */
   end?: string | null
+  /** The word of the last column, when the state has a closer one, as in "Cancelled". */
+  word?: string
+} | {
+  /** Unfinished and not running, or not counted: "Paused", "Cancelling", "Pending", "No run counted". Nothing is drawn. */
+  state: 'word_only'
+  word: string
+  start?: string | null
+  end?: null
+}
+
+/**
+ * The word of a run that is not drawn, or null for a run with a mark. A running one needs
+ * its start to be drawn. A state from outside the list proves nothing, so its word goes too.
+ */
+export function wordOnly(run: NightRun): string | null {
+  if (run.state === 'running') return instant(run.start) === null ? run.word?.trim() || 'Running' : null
+  if (run.state === 'word_only') return run.word?.trim() || 'Not verified'
+  return RUN_STATES.includes(run.state) ? null : 'Not verified'
 }
 
 export type PlacedRun = {
@@ -76,10 +94,11 @@ export type PlacedRun = {
 }
 
 /**
- * Where a run is drawn. Null when it cannot be placed: unreadable, or outside the window.
+ * Where a run is drawn. Null when it cannot be placed: unreadable, outside the window, or with only a word.
  * A run that began before the window and ended inside it is cut at the edge.
  */
 export function placeRun(run: NightRun, scale: TimeScale): PlacedRun | null {
+  if (wordOnly(run) !== null) return null
   const start = instant(run.start)
   if (start === null || start > scale.to) return null
   const share = (ms: number) => (ms - scale.from) / (scale.to - scale.from)
@@ -145,6 +164,11 @@ export function brokenLine(points: readonly ({ x: number; y: number } | null)[])
     open = point !== null
   })
   return path
+}
+
+/** Only the values without a neighbour, each as a point. */
+export function lonePoints(points: readonly ({ x: number; y: number } | null)[]): string {
+  return brokenLine(points.map((point, index) => (points[index - 1] || points[index + 1] ? null : point)))
 }
 
 export const SESSION_STATES = ['stored', 'missing', 'unknown'] as const

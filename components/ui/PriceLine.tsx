@@ -2,7 +2,7 @@
 
 import { useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { formatTimestamp, type Clock } from '@/lib/ui/format'
-import { brokenLine, indexAt, percent, sessionState, valueScale, type Session } from '@/lib/ui/scale'
+import { brokenLine, indexAt, lonePoints, percent, sessionState, valueScale, type Session } from '@/lib/ui/scale'
 import MissingValue from './MissingValue'
 import SessionStrip, { SessionKey } from './SessionStrip'
 import VisuallyHidden from './VisuallyHidden'
@@ -56,6 +56,8 @@ export default function PriceLine({ label, days, now, decimals = 2 }: PriceLineP
 
   const y = (value: number) => BOTTOM - ((value - scale.low) / (scale.high - scale.low)) * (BOTTOM - TOP)
   const x = (index: number) => ((index + 0.5) / days.length) * WIDTH
+  const points = days.map((item, index) => (hasClose(item) ? { x: x(index), y: y(item.close as number) } : null))
+  const alone = lonePoints(points)
   const withClose = days.filter(hasClose)
   const gaps = days.length - withClose.length
   const day = active === null ? undefined : days[active]
@@ -98,7 +100,9 @@ export default function PriceLine({ label, days, now, decimals = 2 }: PriceLineP
         >
           <svg className={styles.drawing} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
             {scale.ticks.map(tick => <path key={tick} className={styles.rule} d={`M0 ${Number(y(tick).toFixed(2))}H${WIDTH}`} />)}
-            <path className={styles.line} d={brokenLine(days.map((item, index) => (hasClose(item) ? { x: x(index), y: y(item.close as number) } : null)))} />
+            {/* As wide as the line, a close between two gaps would not be seen. */}
+            {alone ? <path className={styles.line} data-alone="" d={alone} /> : null}
+            <path className={styles.line} d={brokenLine(points)} />
           </svg>
           {day ? (
             <>

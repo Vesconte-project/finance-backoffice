@@ -33,7 +33,7 @@ describe('the scale of hours', () => {
 })
 
 describe('a run', () => {
-  const place = (run: Partial<NightRun>) => {
+  const place = (run: Partial<Exclude<NightRun, { state: 'word_only' }>>) => {
     const placed = placeRun({ state: 'ran', start: null, ...run }, scale)
     return placed && [percent(placed.left), placed.width === null ? null : percent(placed.width)]
   }

@@ -20,11 +20,12 @@ const SHAPES: Record<MarkName, ReactNode> = {
   queued: ring(styles.muted),
 }
 
-/** The mark alone, decorative. Put the word beside it, visible or in VisuallyHidden. */
+/** The mark alone, decorative. A name without a drawing is `unknown`. Put the word beside it, visible or in VisuallyHidden. */
 export default function StatusMark({ mark, size = 14 }: { mark: MarkName; size?: 12 | 14 }) {
+  const name = Object.hasOwn(SHAPES, mark) ? mark : 'unknown'
   return (
-    <svg className={styles.mark} viewBox="0 0 14 14" width={size} height={size} aria-hidden="true" focusable="false" data-mark={mark}>
-      {SHAPES[mark]}
+    <svg className={styles.mark} viewBox="0 0 14 14" width={size} height={size} aria-hidden="true" focusable="false" data-mark={name}>
+      {SHAPES[name]}
     </svg>
   )
 }

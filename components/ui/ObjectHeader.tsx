@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { StatusView } from '@/lib/ui/status'
+import { describeStatus, type StatusView } from '@/lib/ui/status'
 import StatusBadge from './StatusBadge'
 import Tabs, { type TabItem } from './Tabs'
 import styles from './ObjectHeader.module.css'
@@ -23,7 +23,7 @@ type ObjectHeaderProps = {
 }
 
 export default function ObjectHeader({ name, identifier, context, statuses = [], facts, actions, tabs }: ObjectHeaderProps) {
-  const shown = (statuses as readonly StatusView[]).filter(view => view.status !== 'normal')
+  const shown = (statuses as readonly StatusView[]).filter(view => describeStatus(view).status !== 'normal')
   return (
     <header className={styles.header}>
       <div className={styles.first}>

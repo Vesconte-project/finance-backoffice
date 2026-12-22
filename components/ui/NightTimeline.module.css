@@ -2,7 +2,10 @@
   --label: 128px;
   --word: 126px;
   --row-height: 29px;
+}
 
+/* Without the note, which can take any number of lines. */
+.figure {
   position: relative;
 }
 
@@ -52,7 +55,7 @@
 }
 
 .row {
-  /* The line above is part of the 29 px. */
+  /* The line above is part of the height. */
   height: calc(var(--row-height) - 1px);
 }
 
@@ -67,10 +70,6 @@ a.row:hover {
   right: calc(16px + var(--word));
   bottom: 0;
   left: calc(16px + var(--label));
-}
-
-.chart:has(> .note) .grid {
-  bottom: 35px;
 }
 
 .grid i {
@@ -181,7 +180,8 @@ a.row:hover {
   .chart {
     --label: 112px;
     --word: 116px;
-    --row-height: 32px;
+    /* 40 px to touch and the line. */
+    --row-height: 41px;
   }
 }
 

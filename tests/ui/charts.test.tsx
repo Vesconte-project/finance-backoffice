@@ -5,7 +5,6 @@ import { afterEach, expect, test, vi } from 'vitest'
 import CoverageBar from '@/components/ui/CoverageBar'
 import NightTimeline, { NightKey, type NightRow } from '@/components/ui/NightTimeline'
 import PriceLine, { type PriceDay } from '@/components/ui/PriceLine'
-import SessionLag from '@/components/ui/SessionLag'
 import SessionStrip, { SessionKey } from '@/components/ui/SessionStrip'
 import Timeline from '@/components/ui/Timeline'
 
@@ -62,11 +61,14 @@ test('a night with unknown states, times or window never looks complete', () => 
   ])
   const text = (label: string) => screen.getByText(label).closest('li')!.textContent
   expect(container.querySelector('[data-state="ran"]')?.parentElement?.getAttribute('aria-label')).toContain('duration not known')
-  expect(text('New state')).toContain('Output not verified')
+  expect(text('New state')).toBe('New stateNot verified')
+  expect(container.querySelector('[data-state="unverified"]')).toBeNull()
   expect(text('No end')).toBe('No endNot known')
   expect(text('No start')).toBe('No startTime not knownFailed')
   expect(text('Yesterday')).toBe('YesterdayOutside this windowMon 11:52')
   expect(text('No runs')).toBe('No runsNot known')
+  expect(screen.getByRole('img', { name: 'Last run not known' })).toBeTruthy()
+  expect(screen.queryByRole('img', { name: 'No runs' })).toBeNull()
   rerender(<NightTimeline rows={[]} from="soon" to={NOW} now={NOW} />)
   expect(container.textContent).toBe('Period not known')
 })
@@ -78,6 +80,30 @@ test('a run in progress and a closer word keep their own text', () => {
     { key: 'c', label: 'Sources', runs: [{ state: 'failed', start: '2026-12-21T23:10:00Z', end: '2026-12-21T23:32:00Z' }] },
   ])
   expect(screen.getAllByRole('listitem').map(row => row.textContent)).toEqual(['SourcesFailed 23:32', 'EarningsRunning', 'FXCancelled'])
+})
+
+test('a run that has only a word draws nothing', () => {
+  const start = '2026-12-21T20:00:00Z'
+  const { container } = night([
+    { key: 'a', label: 'A', runs: [{ state: 'word_only', word: 'Paused', start }] },
+    { key: 'b', label: 'B', runs: [{ state: 'word_only', word: 'Cancelling', start }] },
+    { key: 'c', label: 'C', runs: [{ state: 'word_only', word: 'Pending' }] },
+    { key: 'd', label: 'D', runs: [{ state: 'word_only', word: 'Not started', start: null }] },
+    { key: 'e', label: 'E', runs: [{ state: 'word_only', word: 'No run counted', start: null }] },
+    { key: 'f', label: 'F', runs: [{ state: 'running', start: null }] },
+    { key: 'g', label: 'G', runs: [{ state: 'zzz' as never, word: 'Healthy', start, end: '2026-12-21T21:00:00Z' }] },
+    { key: 'h', label: 'H', runs: [{ state: 'word_only', word: ' ', start }] },
+  ])
+  expect(screen.getAllByRole('listitem').map(row => row.textContent).sort()).toEqual([
+    'APaused', 'BCancelling', 'CPending', 'DNot started', 'ENo run counted', 'FRunning', 'GNot verified', 'HNot verified'])
+  expect(container.querySelector('[data-state], [data-missing]')).toBeNull()
+})
+
+test('the note of the night is outside the figure, so no line crosses it', () => {
+  render(<NightTimeline rows={[]} from="2026-12-21T18:00:00Z" to={NOW} now={NOW} note="Asia prices ran earlier." />)
+  const figure = screen.getByRole('list').parentElement!
+  expect(figure.querySelector('[aria-hidden] > i')).not.toBeNull()
+  expect(figure.contains(screen.getByText('Asia prices ran earlier.'))).toBe(false)
 })
 
 test('the key of the night always has its five names', () => {
@@ -129,6 +155,18 @@ test('the price line breaks at a session without a close', () => {
   expect(plot().getAttribute('aria-label')).toBe('Close, EUR, 5 sessions to Dec 21, from 625.45 to 630.08. 2 without a close. Arrow keys read each session.')
 })
 
+test('a close between two gaps has a mark of its own', () => {
+  const marks = (days: PriceDay[]) => {
+    const { container, unmount } = render(<PriceLine label="Close, EUR" days={days} now={NOW} />)
+    const d = container.querySelector('path[data-alone]')?.getAttribute('d') ?? null
+    unmount()
+    return d
+  }
+  expect(marks(DAYS)!.match(/h0/g)).toHaveLength(1)
+  expect(marks([DAYS[0]])!.match(/h0/g)).toHaveLength(1)
+  expect(marks(DAYS.slice(0, 2))).toBeNull()
+})
+
 test('the arrows read every session, also the ones without a close', async () => {
   const user = userEvent.setup()
   const { container } = render(<PriceLine label="Close, EUR" days={DAYS} now={NOW} />)
@@ -164,26 +202,6 @@ test('without a single close there is no line, and the sessions still show', () 
   expect(screen.getByRole('img', { name: /sessions stored/ })).toBeTruthy()
 })
 
-const SESSIONS = ['2026-11-30', '2026-12-01', '2026-12-18', '2026-12-21']
-
-test('what readers see is measured against the last closed session', () => {
-  const { container } = render(<SessionLag now={NOW} sessions={SESSIONS} rows={[
-    { label: 'Technicals', shown: '2026-12-18', expected: '2026-12-21' },
-    { label: 'Scorecards', shown: '2026-12-21', expected: '2026-12-21' },
-    { label: 'Ticker pages', shown: null, expected: '2026-12-21' },
-    { label: 'Rankings', shown: '2026-11-02', expected: '2026-12-21' },
-    { label: 'Charts', shown: '2026-12-18', expected: null },
-  ]} />)
-  expect(screen.getAllByRole('img').map(node => node.getAttribute('aria-label'))).toEqual([
-    'Technicals show Dec 18, last closed session Dec 21',
-    'Scorecards show Dec 21, the last closed session',
-    'Charts show Dec 18, last closed session not known',
-  ])
-  expect([...container.querySelectorAll('[aria-hidden] > span')].map(node => node.textContent)).toEqual(['Nov 30', 'Dec 1', '18', '21'])
-  expect(container.textContent).toContain('Ticker pagesNot known')
-  expect(container.textContent).toContain('Shows Nov 2, outside these sessions')
-})
-
 test('a timeline links its events and says what was read when there are none', () => {
   const { container, rerender } = render(<Timeline now={NOW} empty="No repair job names MC.PA." more="Older jobs may exist" events={[
     { key: 'a', at: '2026-12-22T07:44:00Z', text: 'Prices dry run completed', link: { href: '/data/jobs/a', label: 'Repair job' } },
@@ -194,4 +212,13 @@ test('a timeline links its events and says what was read when there are none', (
   expect(container.textContent).toContain('Older jobs may exist')
   rerender(<Timeline now={NOW} empty="No repair job names MC.PA." events={[]} />)
   expect(container.textContent).toBe('No repair job names MC.PA.')
+})
+
+test('an event with a state outside the list has the unknown mark', () => {
+  const { container } = render(<Timeline now={NOW} empty="None" events={[
+    { key: 'a', at: null, text: 'New', status: { status: 'WEIRD' } as never },
+    { key: 'b', at: null, text: 'Calm', status: { status: 'normal' } as never },
+    { key: 'c', at: null, text: 'Done', status: { status: 'normal', label: 'Completed' } },
+  ]} />)
+  expect([...container.querySelectorAll('li')].map(item => item.querySelector('svg')?.dataset.mark ?? null)).toEqual(['unknown', 'unknown', null])
 })

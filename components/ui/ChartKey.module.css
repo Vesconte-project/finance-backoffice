@@ -53,12 +53,8 @@
   border: 1.6px solid var(--down);
 }
 
-.shape:is([data-shape='unknown'], [data-shape='expected']) {
+.shape[data-shape='unknown'] {
   border: 1.4px dashed var(--text);
-}
-
-.shape[data-shape='shown'] {
-  background: var(--text);
 }
 
 @media (forced-colors: active) {

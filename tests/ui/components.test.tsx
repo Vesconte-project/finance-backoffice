@@ -18,6 +18,7 @@ import SegmentedControl, { type Segment } from '@/components/ui/SegmentedControl
 import SelectField from '@/components/ui/SelectField'
 import Skeleton from '@/components/ui/Skeleton'
 import StatusBadge from '@/components/ui/StatusBadge'
+import StatusMark from '@/components/ui/StatusMark'
 import Tabs from '@/components/ui/Tabs'
 import TextField from '@/components/ui/TextField'
 import Timestamp from '@/components/ui/Timestamp'
@@ -236,4 +237,18 @@ test('the brand has one name and placeholders say nothing', () => {
   const { container } = render(<><BrandLogo /><BrandSymbol decorative /><Skeleton /></>)
   expect(screen.getAllByRole('img', { name: 'Vesconte' })).toHaveLength(1)
   expect(container.textContent).toBe('')
+})
+
+test('a mark without a drawing is the unknown one', () => {
+  for (const mark of ['HEALTHY', 'constructor', 'normal']) {
+    const { container, unmount } = render(<StatusMark mark={mark as never} />)
+    const svg = container.querySelector('svg')!
+    expect([svg.dataset.mark, svg.childElementCount > 0]).toEqual(['unknown', true])
+    unmount()
+  }
+})
+
+test('an object header hides only a normal state that brings its word', () => {
+  const { container } = render(<ObjectHeader name="LVMH" statuses={[{ status: 'normal' } as unknown as StatusView, { status: 'normal', label: 'Off' }]} />)
+  expect(container.querySelector('header')?.textContent).toBe('LVMHNot verified')
 })

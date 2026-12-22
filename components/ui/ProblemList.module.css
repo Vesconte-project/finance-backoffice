@@ -27,6 +27,7 @@
 .row {
   position: relative;
   min-height: 56px;
+  padding-block: 8px;
   border-top: 1px solid var(--line-soft);
 }
 
@@ -37,7 +38,7 @@
 .mark {
   align-self: start;
   height: 14px;
-  margin-top: 12px;
+  margin-top: 4px;
 }
 
 .mark > * {
@@ -50,7 +51,7 @@
   z-index: 1;
   top: 29px;
   left: 22.25px;
-  height: 39px;
+  height: calc(100% - 16px);
   border-left: 1.5px solid var(--down);
   content: '';
 }
@@ -128,9 +129,6 @@
     display: none;
   }
 
-  .row {
-    padding-block: 8px;
-  }
 }
 
 @media (max-width: 767px) {

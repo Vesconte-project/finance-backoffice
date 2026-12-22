@@ -37,6 +37,10 @@
   vector-effect: non-scaling-stroke;
 }
 
+.line[data-alone] {
+  stroke-width: 4;
+}
+
 .rule {
   stroke: var(--line-soft);
   stroke-width: 1;

@@ -1,7 +1,7 @@
 import type { RunState, SessionState } from '@/lib/ui/scale'
 import styles from './ChartKey.module.css'
 
-export type KeyShape = RunState | SessionState | 'shown' | 'expected'
+export type KeyShape = RunState | SessionState
 
 /** The names of what a chart draws. The same shapes are drawn in the chart itself. */
 export default function ChartKey({ items, className }: { items: readonly { shape: KeyShape; label: string }[]; className?: string }) {

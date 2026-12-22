@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Clock } from '@/lib/ui/format'
-import type { StatusView } from '@/lib/ui/status'
+import { describeStatus, type StatusView } from '@/lib/ui/status'
 import { TextLink } from './LinkButton'
 import StatusMark from './StatusMark'
 import Timestamp from './Timestamp'
@@ -15,6 +15,8 @@ export type TimelineEvent = {
   status?: StatusView
   link?: { href: string; label: string }
 }
+
+const markOf = (status: StatusView | undefined) => (status ? describeStatus(status).mark : null)
 
 type TimelineProps = {
   events: readonly TimelineEvent[]
@@ -31,16 +33,17 @@ export default function Timeline({ events, now, empty, more }: TimelineProps) {
     <>
       {events.length === 0 ? <p className={styles.note}>{empty}</p> : (
         <ol className={styles.line}>
-          {events.map(event => (
-            <li key={event.key} className={styles.event}>
-              <span className={styles.time}><Timestamp value={event.at} format="datetime" now={now} missing="not_recorded" /></span>
-              {event.status && event.status.status !== 'normal'
-                ? <StatusMark mark={event.status.status} />
-                : <span className={styles.dot} aria-hidden="true" />}
-              <span className={styles.text}>{event.text}</span>
-              {event.link ? <TextLink href={event.link.href} className={styles.link}>{event.link.label}</TextLink> : null}
-            </li>
-          ))}
+          {events.map(event => {
+            const mark = markOf(event.status)
+            return (
+              <li key={event.key} className={styles.event}>
+                <span className={styles.time}><Timestamp value={event.at} format="datetime" now={now} missing="not_recorded" /></span>
+                {mark ? <StatusMark mark={mark} /> : <span className={styles.dot} aria-hidden="true" />}
+                <span className={styles.text}>{event.text}</span>
+                {event.link ? <TextLink href={event.link.href} className={styles.link}>{event.link.label}</TextLink> : null}
+              </li>
+            )
+          })}
         </ol>
       )}
       {more ? <p className={styles.note}>{more}</p> : null}

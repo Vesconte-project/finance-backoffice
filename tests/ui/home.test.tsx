@@ -58,6 +58,18 @@ test('a row without a value shows the missing mark and keeps a zero', () => {
   expect(backup.querySelector('[data-missing]')).toBeTruthy()
 })
 
+test('a value that would be drawn as a blank is missing', () => {
+  const values = [undefined, '', '  ', false, Number.NaN, []]
+  render(<RowList items={values.map((value, index) => ({ label: `Row ${index}`, value }))} />)
+  expect(screen.getAllByRole('listitem').map(row => row.textContent)).toEqual(values.map((_, index) => `Row ${index}Not known`))
+})
+
+test('the owner has its own column, which is not blank when nobody knows it', () => {
+  const { container } = render(<ProblemList items={[{ ...problem, owner: null, clearsWhen: null }]} />)
+  expect([...container.querySelectorAll('li > div')].map(node => node.textContent).filter(text => /^(?:Owner|Clears when) /.test(text!)))
+    .toEqual(['Owner Not known', 'Clears when Not known'])
+})
+
 test('an error is shown as it came', () => {
   render(<ErrorText>Worker did not answer in 30 s.</ErrorText>)
   expect(screen.getByText('Worker did not answer in 30 s.')).toBeTruthy()
