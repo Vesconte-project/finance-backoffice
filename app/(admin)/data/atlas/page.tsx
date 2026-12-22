@@ -55,7 +55,7 @@ function Health({ health, now }: { health: WeeklyHealth; now: string }) {
     <>
       <FactList items={[
         { label: 'State', value: view ? <StatusBadge {...view} /> : week },
-        { label: 'Expected week', value: <>Starts {day(expectedWeekStart)}</> },
+        { label: 'Expected week', value: <span>Starts {day(expectedWeekStart)}</span> },
         { label: 'Expected date', value: day(expectedAsOf) },
         { label: 'Newest map', value: day(latestAsOf) ?? none },
         { label: 'Companies', value: latestAsOf ? companyCount : none, mono: true },

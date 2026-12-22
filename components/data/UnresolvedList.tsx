@@ -64,7 +64,7 @@ export function UnresolvedList({ tail, entities, chosen, filters, ...frame }: Li
       </> : undefined}
       columns={[
         ...COMPANY,
-        { key: 'country', label: 'Country', width: 140, phone: 'start', render: row => <><span className={styles.onPhone}>{countryText(row)}, {groupReason(row.tail)}</span><span className={styles.offPhone}><Country entity={row.entity} /></span></> },
+        { key: 'country', label: 'Country', width: 140, hideBelow: 840, phone: 'start', render: row => <><span className={styles.onPhone}>{countryText(row)}, {groupReason(row.tail)}</span><span className={styles.offPhone}><Country entity={row.entity} /></span></> },
         { key: 'largest', label: 'Largest by value', width: 128, phone: 'hidden', hideBelow: 1000, render: ({ tail }) => largestName(tail) },
         { key: 'reason', label: 'Reason', width: 240, phone: 'hidden', render: ({ tail }) => <Reason text={groupReason(tail)} /> },
       ]}
@@ -92,7 +92,7 @@ export function FoundList({ entities, filters, ...frame }: ListProps & { entitie
       notices={read && read.total > read.rows.length ? <PromptPanel size="line" tone="warning" title={`Showing ${read.rows.length} of ${read.total}.`} description="Narrow the search." /> : undefined}
       columns={[
         ...COMPANY,
-        { key: 'country', label: 'Country', width: 140, phone: 'start', render: row => <Country entity={row.entity} /> },
+        { key: 'country', label: 'Country', width: 140, hideBelow: 840, phone: 'start', render: row => <Country entity={row.entity} /> },
         { key: 'state', label: 'State', width: 220, phone: 'start', render: ({ entity }) => resolvedText(entity!.listings) ?? <StatusBadge status="unknown" /> },
       ]}
       rows={pageOf(rows, frame.offset)} rowKey={({ key }) => key} panel={row => <EntityPanel row={row} />}

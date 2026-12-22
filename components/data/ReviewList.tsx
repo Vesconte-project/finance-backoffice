@@ -17,12 +17,12 @@ const orNotRecorded = (value: ReactNode) => value ?? <MissingValue reason="not_r
 
 const REVIEW: Column<ReviewRow>[] = [
   { key: 'symbol', label: 'Symbol', width: 110, mono: true, strong: true, phone: 'title', render: ({ symbol }) => symbol },
-  { key: 'candidate', label: 'Candidate', phone: 'start', render: ({ name }) => orNotRecorded(name) },
-  { key: 'lei', label: 'LEI', width: 196, mono: true, phone: 'start', phoneLabel: 'LEI', hideBelow: 840, render: ({ lei }) => orNotRecorded(lei) },
-  { key: 'reason', label: 'Reason', width: 240, mono: true, phone: 'start', render: ({ reason }) => orNotRecorded(reason) },
+  { key: 'candidate', label: 'Candidate', phone: 'start', render: ({ name }) => orNotRecorded(name && <span title={name}>{name}</span>) },
+  { key: 'lei', label: 'LEI', width: 170, mono: true, phone: 'start', phoneLabel: 'LEI', hideBelow: 840, render: ({ lei }) => orNotRecorded(lei) },
+  { key: 'reason', label: 'Reason', width: 224, mono: true, phone: 'start', render: ({ reason }) => orNotRecorded(reason) },
   // A confidence of 0 arrives as null.
-  { key: 'confidence', label: 'Confidence', width: 116, align: 'end', mono: true, phone: 'start', phoneLabel: 'Confidence', render: ({ confidence }) => orNotRecorded(confidence) },
-  { key: 'state', label: 'State', width: 176, phone: 'badge', render: ({ state }) => state === null ? orNotRecorded(null) : stateName(state) ?? <StatusBadge status="unknown" /> },
+  { key: 'confidence', label: 'Confidence', width: 132, align: 'end', mono: true, phone: 'start', phoneLabel: 'Confidence', render: ({ confidence }) => orNotRecorded(confidence) },
+  { key: 'state', label: 'State', width: 140, phone: 'badge', render: ({ state }) => state === null ? orNotRecorded(null) : stateName(state) ?? <StatusBadge status="unknown" /> },
 ]
 
 /** Read only: the decisions are made elsewhere. */
@@ -45,12 +45,12 @@ export function ReviewList({ review, filters, actions, offset }: ListProps & { r
   )
 }
 
-const counted = (key: 'expected' | 'found' | 'notFound' | 'errors' | 'gaps', label: string): Column<SourceRow> =>
-  ({ key, label, width: 120, align: 'end', mono: true, phone: 'strip', render: row => row[key] })
+const counted = (key: 'expected' | 'found' | 'notFound' | 'errors' | 'gaps', label: string, phone: 'start' | 'end' = 'start'): Column<SourceRow> =>
+  ({ key, label, width: 112, hideBelow: key === 'gaps' ? 840 : undefined, align: 'end', mono: true, phone, phoneLabel: label, render: row => row[key] })
 const SOURCES: Column<SourceRow>[] = [
   { key: 'source', label: 'Source', phone: 'title', render: ({ source }) => sourceName(source) },
-  { key: 'state', label: 'State', width: 130, phone: 'end', render: ({ read }) => read ? <span className={styles.muted}>Read</span> : <StatusBadge status="unknown" /> },
-  counted('expected', 'Expected'), counted('found', 'Found'), counted('notFound', 'Not found'), counted('errors', 'Errors'), counted('gaps', 'Gaps'),
+  { key: 'state', label: 'State', width: 120, phone: 'badge', render: ({ read }) => read ? <span className={styles.muted}>Read</span> : <StatusBadge status="unknown" /> },
+  counted('expected', 'Expected'), counted('found', 'Found', 'end'), counted('notFound', 'Not found'), counted('errors', 'Errors', 'end'), counted('gaps', 'Gaps'),
 ]
 
 /** What each outside source has answered for the tracked listings. */

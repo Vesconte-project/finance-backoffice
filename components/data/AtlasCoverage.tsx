@@ -22,14 +22,14 @@ export default function AtlasCoverage({ coverage, now }: { coverage: ReadState<W
   const onMap = (value: number | null) => data.asOf === null ? null : value
   const columns: Column<WeeklyCountryCoverage>[] = [
     { key: 'country', label: 'Country', phone: 'title', render: ({ country, region }) => <>{countryName(country) ?? <MissingValue reason="not_recorded" />}<span className={styles.onPhone}>, {regionText(region)}</span></> },
-    { key: 'region', label: 'Region', width: 130, phone: 'hidden', render: ({ region }) => regionText(region) },
+    { key: 'region', label: 'Region', width: 130, hideBelow: 640, phone: 'hidden', render: ({ region }) => regionText(region) },
     { key: 'tracked', label: 'Tracked', width: 100, align: 'end', mono: true, phone: 'hidden', render: ({ universeCount }) => universeCount },
     { key: 'map', label: 'On the map', width: 116, align: 'end', mono: true, phone: 'start', render: ({ nodeCount, universeCount }) => {
       const count = onMap(nodeCount)
       return <><span className={styles.onPhone}>{count === null ? `${universeCount} tracked, map not known` : `${count} of ${universeCount} on the map`}</span><span className={styles.offPhone}>{count ?? <MissingValue reason="not_known" />}</span></>
     } },
-    { key: 'left', label: 'Left out', width: 100, align: 'end', mono: true, phone: 'hidden', render: ({ excludedCount }) => onMap(excludedCount) },
-    { key: 'share', label: 'Share', width: 76, align: 'end', mono: true, phone: 'hidden', render: ({ coverageRatio }) => {
+    { key: 'left', label: 'Left out', width: 100, hideBelow: 520, align: 'end', mono: true, phone: 'hidden', render: ({ excludedCount }) => onMap(excludedCount) },
+    { key: 'share', label: 'Share', width: 76, hideBelow: 400, align: 'end', mono: true, phone: 'hidden', render: ({ coverageRatio }) => {
       const share = onMap(coverageRatio)
       return share === null ? null : `${Math.round(share * 100)}%`
     } },

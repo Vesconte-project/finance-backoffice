@@ -349,8 +349,8 @@ test('a source that was not read has no counts', async () => {
   const counts = { cachedSuccess: 0, cachedNotFound: 0, cachedError: 0, cacheGaps: 0 }
   answers[`${ANALYST}/entity-layer/source-health`] = { batchId: null, sources: [{ source: 'gleifEntity', available: false, reason: sample.SENTINEL, expectedCount: 5, counts, sampleGaps: ['X'] }, { source: 'listingIsin', available: true, expectedCount: null, counts }] }
   await showEntities({ view: 'sources' })
-  expect(screen.getByText('GLEIF entity').closest('tr')!.textContent).toBe('GLEIF entityNot verified' + 'Not known'.repeat(5))
-  expect(screen.getByText('Listing ISIN').closest('tr')!.textContent).toBe('Listing ISINReadNot known0000')
+  expect(screen.getByText('GLEIF entity').closest('tr')!.textContent).toBe('GLEIF entityNot verified' + ['Expected', 'Found', 'Not found', 'Errors', 'Gaps'].map(name => `${name} Not known`).join(''))
+  expect(screen.getByText('Listing ISIN').closest('tr')!.textContent).toBe('Listing ISINReadExpected Not knownFound 0Not found 0Errors 0Gaps 0')
   expect(screen.getByText('Batch not known')).toBeTruthy()
 })
 
