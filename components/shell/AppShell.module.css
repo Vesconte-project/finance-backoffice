@@ -127,7 +127,8 @@
 .main {
   display: grid;
   grid-area: main;
-  grid-template-columns: minmax(0, 1fr);
+  /* A list fills the sheet and scrolls inside it. Any other page scrolls here. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
   overflow: auto;

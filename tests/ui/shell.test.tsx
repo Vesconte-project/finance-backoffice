@@ -9,7 +9,6 @@ import AccessScreen from '@/components/shell/AccessScreen'
 import AppShell, { type AppShellProps } from '@/components/shell/AppShell'
 import { groupProblems, locate, NAVIGATION, readCount, visibleNavigation } from '@/components/shell/navigation'
 import { ShellData, usePageShortcuts } from '@/components/shell/ShellContext'
-import { installDialog } from './dialog'
 
 const route = vi.hoisted(() => ({ pathname: '/', push: vi.fn() }))
 vi.mock('next/navigation', () => ({ usePathname: () => route.pathname, useRouter: () => ({ push: route.push }) }))
@@ -25,6 +24,17 @@ function resize(next: boolean) {
     narrow = next
     for (const listener of widthListeners) listener()
   })
+}
+
+// jsdom has no showModal. This keeps the open state only: the top layer, the backdrop and
+// the inert page need a real browser.
+function installDialog() {
+  HTMLDialogElement.prototype.showModal = function showModal() { this.open = true }
+  HTMLDialogElement.prototype.close = function close() {
+    if (!this.open) return
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
 }
 
 beforeAll(installDialog)

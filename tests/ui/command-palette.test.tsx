@@ -5,7 +5,17 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import CommandPalette, { type LoadPaletteIndex } from '@/components/ui/CommandPalette'
 import { isInternalRoute, mayBeRemembered, parseRecent, RECENT_KEY, searchPalette, withRecent, type PaletteItem } from '@/lib/ui/palette'
-import { installDialog } from './dialog'
+
+// jsdom has no showModal. This keeps the open state only: the top layer, the backdrop and
+// the inert page need a real browser.
+function installDialog() {
+  HTMLDialogElement.prototype.showModal = function showModal() { this.open = true }
+  HTMLDialogElement.prototype.close = function close() {
+    if (!this.open) return
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
+}
 
 beforeAll(installDialog)
 beforeEach(() => localStorage.clear())

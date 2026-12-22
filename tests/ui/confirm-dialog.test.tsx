@@ -4,7 +4,17 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import ConfirmDialog, { type ConfirmOutcome } from '@/components/ui/ConfirmDialog'
-import { installDialog } from './dialog'
+
+// jsdom has no showModal. This keeps the open state only: the top layer, the backdrop and
+// the inert page need a real browser.
+function installDialog() {
+  HTMLDialogElement.prototype.showModal = function showModal() { this.open = true }
+  HTMLDialogElement.prototype.close = function close() {
+    if (!this.open) return
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
+}
 
 beforeAll(installDialog)
 afterEach(() => {
