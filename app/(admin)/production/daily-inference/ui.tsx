@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { readOperation } from '@/lib/admin-api/client'
-import { unwrapList } from '@/lib/payload'
+import { asRecord } from '@/lib/payload'
 import { ApiErrorBox, EvidenceGap, JsonBlock, formatUnknown } from '@/app/components/workspace-data'
 
 type JobRow = Record<string, unknown>
@@ -11,7 +11,7 @@ export default function DailyInferenceWorkspace() {
   const [date, setDate] = useState('')
   const [environment, setEnvironment] = useState('production')
   const [payload, setPayload] = useState<unknown>(null)
-  const [jobs, setJobs] = useState<JobRow[]>([])
+  const [jobs, setJobs] = useState<JobRow[] | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -22,8 +22,10 @@ export default function DailyInferenceWorkspace() {
       // The backend has no date filter and answers only for production, so neither field is sent.
       const response = await readOperation('models.daily-inference', { query: { limit: 200 } })
       setPayload(response)
-      setJobs(normalizeJobs(response))
+      setJobs(readJobs(response))
     } catch (requestError) {
+      setPayload(null)
+      setJobs(null)
       setError(requestError instanceof Error ? requestError.message : 'Failed to load daily inference jobs.')
     } finally {
       setLoading(false)
@@ -41,7 +43,7 @@ export default function DailyInferenceWorkspace() {
     return () => window.clearTimeout(timer)
   }, [])
 
-  const summary = useMemo(() => summarize(jobs), [jobs])
+  const summary = useMemo(() => jobs && summarize(jobs), [jobs])
 
   return (
     <div className="page-stack">
@@ -71,10 +73,10 @@ export default function DailyInferenceWorkspace() {
       </form>
 
       <div className="metric-grid">
-        <Metric label="Jobs" value={jobs.length} />
-        <Metric label="Succeeded" value={summary.succeeded} />
-        <Metric label="Running" value={summary.running} />
-        <Metric label="Failed" value={summary.failed} />
+        <Metric label="Jobs" value={jobs?.length ?? 'Unknown'} />
+        <Metric label="Succeeded" value={summary?.succeeded ?? 'Unknown'} />
+        <Metric label="Running" value={summary?.running ?? 'Unknown'} />
+        <Metric label="Failed" value={summary?.failed ?? 'Unknown'} />
       </div>
 
       <div className="card">
@@ -83,9 +85,11 @@ export default function DailyInferenceWorkspace() {
             <h2>Production daily inference jobs</h2>
             <p className="small">Status, dispatch date, worker job ID, errors, and last success are backend fields.</p>
           </div>
-          <span className="small">{loading ? 'Refreshing...' : `${jobs.length} jobs`}</span>
+          <span className="small">{loading ? 'Refreshing...' : `${jobs?.length ?? 'unknown'} jobs`}</span>
         </div>
-        {jobs.length === 0 ? (
+        {!jobs ? (
+          <p className="small">{loading ? 'Loading...' : 'The jobs were not read, so their number and state are unknown.'}</p>
+        ) : jobs.length === 0 ? (
           <EvidenceGap
             reason="No daily inference jobs were returned for the selected environment/date."
             expected="Rows from /analyst/production/daily-inference once production inference has run."
@@ -140,8 +144,11 @@ function JobTable({ jobs }: { jobs: JobRow[] }) {
   )
 }
 
-function normalizeJobs(payload: unknown): JobRow[] {
-  return unwrapList<JobRow>(payload, ['jobs', 'daily_inference_jobs', 'items', 'results'])
+// An answer without a job list is malformed, never an empty history.
+function readJobs(payload: unknown): JobRow[] {
+  const jobs = asRecord(payload)?.jobs
+  if (!Array.isArray(jobs)) throw new Error('The answer does not have a list of jobs.')
+  return jobs as JobRow[]
 }
 
 function summarize(jobs: JobRow[]) {

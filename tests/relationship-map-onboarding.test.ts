@@ -234,3 +234,8 @@ test('manual onboarding preview no-match cannot produce a request payload', () =
   assert.equal(preview.candidates.length, 0)
   assert.equal(preview.reason, 'no_canonical_identity_match')
 })
+
+test('a preview without a list is malformed, never a search without matches', () => {
+  assert.throws(() => normalizeOnboardingPreview({}), /expected format/)
+  assert.throws(() => normalizeOnboardingPreview(null), /expected format/)
+})

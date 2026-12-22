@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { readOperation } from '@/lib/admin-api/client'
-import { asRecord, firstList, type RowRecord } from '@/lib/payload'
+import { asRecord, firstList, NOT_READ, readRowCount, type RowRecord } from '@/lib/payload'
 
 type Props = {
   adminActor: string
@@ -130,7 +130,7 @@ export function MarketMetricsWorkspace({ adminActor }: Props) {
             </thead>
             <tbody>
               {loading ? <EmptyRow message="Loading market metric observations..." /> : null}
-              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Market metrics read model is unavailable.' : 'No market metric observations match these filters.'} /> : null}
+              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Market metrics read model is unavailable.' : response.count === null ? NOT_READ : 'No market metric observations match these filters.'} /> : null}
               {!loading && !error ? response.rows.map((row, index) => (
                 <tr key={`${row.symbol}-${row.metric}-${row.observationDate}-${row.knownAt}-${index}`}>
                   <td><strong>{row.metric}</strong></td>
@@ -168,7 +168,7 @@ function normalizeResponse(payload: unknown): MarketMetricsResponse {
     available: readBoolean(record?.available),
     reason: readString(record, ['reason']),
     symbol: readString(record, ['symbol']),
-    count: record?.available === false ? null : readNumber(record?.count) ?? (Array.isArray(record?.rows) ? rows.length : null),
+    count: readRowCount(payload),
     rows,
   }
 }

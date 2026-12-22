@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { readOperation, writeOperation } from '@/lib/admin-api/client'
-import { asRecord, firstList, type RowRecord } from '@/lib/payload'
+import { asRecord, NOT_READ, type RowRecord } from '@/lib/payload'
 import {
   baseOnboardingRow,
   buildOnboardingRequestPayload,
@@ -28,11 +28,10 @@ type FrontierCandidate = RelationshipMapOnboardingCandidate
 type FrontierTheme = {
   theme: string
   etfs: string[]
-  totalConstituents: number
-  trackedConstituents: number
-  coverageRatio: number
-  coverageGap: number
-  onboardableCount: number
+  totalConstituents: number | null
+  coverageRatio: number | null
+  coverageGap: number | null
+  onboardableCount: number | null
 }
 
 type FrontierPayload = {
@@ -43,8 +42,9 @@ type FrontierPayload = {
     candidateCount: number | null
     untappedThemeCount: number | null
   }
-  adjacentCandidates: FrontierCandidate[]
-  untappedThemes: FrontierTheme[]
+  // null when the answer has no such list.
+  adjacentCandidates: FrontierCandidate[] | null
+  untappedThemes: FrontierTheme[] | null
 }
 
 export function RelationshipMapFrontierPanel() {
@@ -233,6 +233,7 @@ export function RelationshipMapFrontierPanel() {
     setPreviewError(null)
     setPreviewCandidates([])
     setPreviewReason(null)
+    setPreviewQuery('')
     setSelectedPreviewKey(null)
     try {
       const response = await readOperation('tickers.onboarding-preview', { query: { q: query } })
@@ -427,7 +428,7 @@ export function RelationshipMapFrontierPanel() {
                 ) : null}
                 {!loading && candidates.length === 0 ? (
                   <tr>
-                    <td className="small" colSpan={10}>{unavailable ? 'Relationship-map frontier is unavailable.' : 'No adjacent candidates were returned.'}</td>
+                    <td className="small" colSpan={10}>{unavailable ? 'Relationship-map frontier is unavailable.' : payload?.adjacentCandidates ? 'No adjacent candidates were returned.' : NOT_READ}</td>
                   </tr>
                 ) : null}
                 {!loading ? candidates.map((candidate) => {
@@ -516,7 +517,7 @@ export function RelationshipMapFrontierPanel() {
                 ) : null}
                 {!loading && themes.length === 0 ? (
                   <tr>
-                    <td className="small" colSpan={6}>{unavailable ? 'Relationship-map frontier is unavailable.' : 'No untapped themes were returned.'}</td>
+                    <td className="small" colSpan={6}>{unavailable ? 'Relationship-map frontier is unavailable.' : payload?.untappedThemes ? 'No untapped themes were returned.' : NOT_READ}</td>
                   </tr>
                 ) : null}
                 {!loading ? themes.map((theme) => (
@@ -524,8 +525,8 @@ export function RelationshipMapFrontierPanel() {
                     <td><strong>{theme.theme}</strong></td>
                     <td>{theme.etfs.join(', ') || '-'}</td>
                     <td>{formatRatio(theme.coverageRatio)}</td>
-                    <td>{theme.onboardableCount}</td>
-                    <td>{theme.totalConstituents}</td>
+                    <td>{theme.onboardableCount ?? '-'}</td>
+                    <td>{theme.totalConstituents ?? '-'}</td>
                     <td>{formatRatio(theme.coverageGap)}</td>
                   </tr>
                 )) : null}
@@ -753,9 +754,13 @@ export function normalizeFrontierPayload(payload: unknown): FrontierPayload {
       candidateCount: readNumber(summary, ['candidateCount', 'candidate_count']),
       untappedThemeCount: readNumber(summary, ['untappedThemeCount', 'untapped_theme_count']),
     },
-    adjacentCandidates: firstList(payload, ['adjacentCandidates', 'adjacent_candidates']).map(normalizeCandidate).filter((row): row is FrontierCandidate => Boolean(row)),
-    untappedThemes: firstList(payload, ['untappedThemes', 'untapped_themes']).map(normalizeTheme).filter((row): row is FrontierTheme => Boolean(row)),
+    adjacentCandidates: readList(record.adjacentCandidates ?? record.adjacent_candidates, normalizeCandidate),
+    untappedThemes: readList(record.untappedThemes ?? record.untapped_themes, normalizeTheme),
   }
+}
+
+function readList<T>(value: unknown, normalize: (row: unknown) => T | null): T[] | null {
+  return Array.isArray(value) ? value.map(normalize).filter((row): row is NonNullable<typeof row> => row !== null) : null
 }
 
 function normalizeCandidate(row: unknown): FrontierCandidate | null {
@@ -780,9 +785,9 @@ function normalizeCandidate(row: unknown): FrontierCandidate | null {
     homeCountry: readString(record, ['homeCountry', 'home_country']),
     themes: readStringList(record.themes),
     etfs: readStringList(record.etfs),
-    adjacency: readNumber(record, ['adjacency']) ?? 0,
-    score: readNumber(record, ['score']) ?? 0,
-    weight: readNumber(record, ['weight']) ?? 0,
+    adjacency: readNumber(record, ['adjacency']),
+    score: readNumber(record, ['score']),
+    weight: readNumber(record, ['weight']),
     readiness: readinessFromRecord(record),
   }
 }
@@ -794,11 +799,10 @@ function normalizeTheme(row: unknown): FrontierTheme | null {
   return {
     theme,
     etfs: readStringList(record.etfs),
-    totalConstituents: readNumber(record, ['totalConstituents', 'total_constituents']) ?? 0,
-    trackedConstituents: readNumber(record, ['trackedConstituents', 'tracked_constituents']) ?? 0,
-    coverageRatio: readNumber(record, ['coverageRatio', 'coverage_ratio']) ?? 0,
-    coverageGap: readNumber(record, ['coverageGap', 'coverage_gap']) ?? 0,
-    onboardableCount: readNumber(record, ['onboardableCount', 'onboardable_count']) ?? 0,
+    totalConstituents: readNumber(record, ['totalConstituents', 'total_constituents']),
+    coverageRatio: readNumber(record, ['coverageRatio', 'coverage_ratio']),
+    coverageGap: readNumber(record, ['coverageGap', 'coverage_gap']),
+    onboardableCount: readNumber(record, ['onboardableCount', 'onboardable_count']),
   }
 }
 
@@ -857,13 +861,13 @@ function summaryValue(value: number | null | undefined, loading: boolean, unavai
   return String(value)
 }
 
-function formatRatio(value: number): string {
-  if (!Number.isFinite(value)) return '-'
+function formatRatio(value: number | null): string {
+  if (value === null) return '-'
   return `${Math.round(value * 100)}%`
 }
 
-function formatScore(value: number): string {
-  if (!Number.isFinite(value)) return '-'
+function formatScore(value: number | null): string {
+  if (value === null) return '-'
   if (value === 0) return '0'
   return value.toFixed(5)
 }

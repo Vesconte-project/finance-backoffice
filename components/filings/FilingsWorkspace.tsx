@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { readOperation } from '@/lib/admin-api/client'
-import { asRecord, firstList, type RowRecord } from '@/lib/payload'
+import { asRecord, firstList, NOT_READ, readRowCount, type RowRecord } from '@/lib/payload'
 
 type Props = { adminActor: string }
 
@@ -150,7 +150,7 @@ export function FilingsWorkspace({ adminActor }: Props) {
             </thead>
             <tbody>
               {loading ? <EmptyRow message="Loading canonical filings..." /> : null}
-              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Filings read model is unavailable.' : 'Sem filings canonical para este filtro.'} /> : null}
+              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Filings read model is unavailable.' : response.count === null ? NOT_READ : 'No canonical filings match these filters.'} /> : null}
               {!loading && !error ? response.rows.map((row) => (
                 <tr key={row.eventId}>
                   <td><strong>{row.formType ?? '-'}</strong><div className="small">{row.accessionNumber ?? '-'}</div></td>
@@ -189,7 +189,7 @@ function normalizeResponse(payload: unknown): FilingsResponse {
     available: typeof record?.available === 'boolean' ? record.available : null,
     reason: readString(record, ['reason']),
     symbol: readString(record, ['symbol']),
-    count: record?.available === false ? null : readNumber(record?.count) ?? (Array.isArray(record?.rows) ? rows.length : null),
+    count: readRowCount(payload),
     rows,
   }
 }
@@ -226,12 +226,6 @@ function readString(record: RowRecord | undefined | null, keys: string[]): strin
     const value = record?.[key]
     if (typeof value === 'string' && value.trim()) return value.trim()
   }
-  return null
-}
-
-function readNumber(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) return value
-  if (typeof value === 'string' && value.trim() && Number.isFinite(Number(value))) return Number(value)
   return null
 }
 

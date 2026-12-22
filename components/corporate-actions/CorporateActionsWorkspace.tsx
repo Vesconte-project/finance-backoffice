@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { readOperation } from '@/lib/admin-api/client'
-import { asRecord, firstList, type RowRecord } from '@/lib/payload'
+import { asRecord, firstList, NOT_READ, readRowCount, type RowRecord } from '@/lib/payload'
 
 type Props = { adminActor: string }
 
@@ -153,7 +153,7 @@ export function CorporateActionsWorkspace({ adminActor }: Props) {
             </thead>
             <tbody>
               {loading ? <EmptyRow message="Loading canonical corporate actions..." /> : null}
-              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Corporate actions read model is unavailable.' : 'Sem corporate actions canonical seguros para este filtro.'} /> : null}
+              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Corporate actions read model is unavailable.' : response.count === null ? NOT_READ : 'No safe canonical corporate actions match these filters.'} /> : null}
               {!loading && !error ? response.rows.map((row) => (
                 <tr key={row.eventId}>
                   <td><span className="badge muted">{row.actionType}</span></td>
@@ -190,7 +190,7 @@ function normalizeResponse(payload: unknown): CorporateActionsResponse {
     available: typeof record?.available === 'boolean' ? record.available : null,
     reason: readString(record, ['reason']),
     symbol: readString(record, ['symbol']),
-    count: record?.available === false ? null : readNumber(record?.count) ?? (Array.isArray(record?.rows) ? rows.length : null),
+    count: readRowCount(payload),
     rows,
   }
 }

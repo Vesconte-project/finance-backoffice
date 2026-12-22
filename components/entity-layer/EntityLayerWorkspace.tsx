@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { readOperation } from '@/lib/admin-api/client'
 import { ENTITY_QUERY_KEYS, type EntityQueryParam } from '@/lib/entity-query'
-import { asRecord, firstList, type RowRecord } from '@/lib/payload'
+import { asRecord, firstList, NOT_READ, type RowRecord } from '@/lib/payload'
 
 type Props = {
   adminActor: string
@@ -116,7 +116,6 @@ export function EntityLayerWorkspace({ adminActor }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const summary = useMemo(() => normalizeSummary(state.summary), [state.summary])
   const dedupGroups = useMemo(() => normalizeDedupGroups(state.dedup), [state.dedup])
   const tailRows = useMemo(() => normalizeTailRows(state.tail), [state.tail])
   const sourceHealth = useMemo(() => normalizeSourceHealth(state.sourceHealth), [state.sourceHealth])
@@ -155,7 +154,7 @@ export function EntityLayerWorkspace({ adminActor }: Props) {
       {Object.keys(state.errors).length > 0 ? <EndpointErrorPanel errors={state.errors} /> : null}
       {degradedEndpoints.length > 0 ? <DegradedPanel endpoints={degradedEndpoints} /> : null}
 
-      <CoverageSummaryPanel loading={state.loading} summary={summary} />
+      <CoverageSummaryPanel loading={state.loading} payload={state.summary} />
       <DedupPanel groups={dedupGroups} loading={state.loading} payload={state.dedup} />
       <TailPanel loading={state.loading} rows={tailRows} tailPayload={state.tail} />
       <SourceHealthPanel loading={state.loading} rows={sourceHealth} payload={state.sourceHealth} />
@@ -194,7 +193,9 @@ export function EntityLayerWorkspace({ adminActor }: Props) {
   )
 }
 
-function CoverageSummaryPanel({ loading, summary }: { loading: boolean; summary: ReturnType<typeof normalizeSummary> }) {
+export function CoverageSummaryPanel({ loading, payload }: { loading: boolean; payload: unknown }) {
+  const summary = useMemo(() => normalizeSummary(payload), [payload])
+  const unresolvedRead = !loading && wasRead(payload) && summary.unresolvedCount !== '-'
   return (
     <section className="card">
       <div className="split-row">
@@ -209,15 +210,15 @@ function CoverageSummaryPanel({ loading, summary }: { loading: boolean; summary:
         <KpiCard label="Batch" value={loading ? '...' : summary.batchId} sub={summary.scope} />
         <KpiCard label="Entity master" value={loading ? '...' : summary.entityMasterCount} sub="master records" />
         <KpiCard label="Listings" value={loading ? '...' : summary.listingCount} sub="entity listings" />
-        <KpiCard label="Resolved" value={loading ? '...' : summary.resolvedCount} sub={summary.resolvedPercent} status="completed" />
-        <KpiCard label="Provisional" value={loading ? '...' : summary.provisionalCount} sub={summary.provisionalPercent} status="running" />
-        <KpiCard label="Unresolved" value={loading ? '...' : summary.unresolvedCount} sub={summary.unresolvedPercent} status={summary.unresolvedCount === '0' ? 'completed' : 'failed'} />
+        <KpiCard label="Resolved" value={loading ? '...' : summary.resolvedCount} sub={summary.resolvedPercent} />
+        <KpiCard label="Provisional" value={loading ? '...' : summary.provisionalCount} sub={summary.provisionalPercent} />
+        <KpiCard label="Unresolved" value={loading ? '...' : summary.unresolvedCount} sub={summary.unresolvedPercent} status={!unresolvedRead ? undefined : summary.unresolvedCount === '0' ? 'completed' : 'failed'} />
       </div>
 
       <div className="entity-layer-three-column">
-        <BreakdownBlock title="Attach method breakdown" rows={summary.attachMethods} />
-        <BreakdownBlock title="Confidence distribution" rows={summary.confidenceDistribution} />
-        <TrendBlock rows={summary.batchTrend} />
+        <BreakdownBlock title="Attach method breakdown" rows={summary.attachMethods} empty={breakdownEmptyText(loading, payload)} />
+        <BreakdownBlock title="Confidence distribution" rows={summary.confidenceDistribution} empty={breakdownEmptyText(loading, payload)} />
+        <BreakdownBlock title="Batch trend" rows={summary.batchTrend} empty={breakdownEmptyText(loading, payload)} />
       </div>
     </section>
   )
@@ -307,8 +308,8 @@ export function TailPanel({
       </div>
 
       <div className="entity-layer-two-column">
-        <BreakdownBlock title="Reason buckets" rows={displayReasonRows} />
-        <BreakdownBlock title="Segment" rows={displaySegmentRows} />
+        <BreakdownBlock title="Reason buckets" rows={displayReasonRows} empty={breakdownEmptyText(loading, tailPayload)} />
+        <BreakdownBlock title="Segment" rows={displaySegmentRows} empty={breakdownEmptyText(loading, tailPayload)} />
       </div>
 
       <div className="table-wrap">
@@ -495,7 +496,7 @@ function KpiCard({
   label: string
   value: string
   sub: string
-  status?: 'completed' | 'running' | 'failed'
+  status?: 'completed' | 'failed'
 }) {
   return (
     <div className="card compact-card">
@@ -507,29 +508,13 @@ function KpiCard({
   )
 }
 
-function BreakdownBlock({ title, rows }: { title: string; rows: CountRow[] }) {
+function BreakdownBlock({ title, rows, empty }: { title: string; rows: CountRow[]; empty: string }) {
   return (
     <div className="entity-layer-breakdown">
       <h3>{title}</h3>
-      {rows.length === 0 ? <p className="small">No breakdown returned.</p> : null}
+      {rows.length === 0 ? <p className="small">{empty}</p> : null}
       {rows.map((row) => (
         <div className="entity-layer-breakdown-row" key={`${title}-${row.label}`}>
-          <span>{row.label}</span>
-          <strong>{row.value}</strong>
-          {row.detail ? <small>{row.detail}</small> : null}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function TrendBlock({ rows }: { rows: CountRow[] }) {
-  return (
-    <div className="entity-layer-breakdown">
-      <h3>Batch trend</h3>
-      {rows.length === 0 ? <p className="small">No batch trend returned.</p> : null}
-      {rows.map((row) => (
-        <div className="entity-layer-breakdown-row" key={`trend-${row.label}`}>
           <span>{row.label}</span>
           <strong>{row.value}</strong>
           {row.detail ? <small>{row.detail}</small> : null}
@@ -929,7 +914,11 @@ function wasRead(payload: unknown): boolean {
 }
 
 function emptyText(read: boolean, text: string): string {
-  return read ? text : 'Not read, so this could not be confirmed.'
+  return read ? text : NOT_READ
+}
+
+function breakdownEmptyText(loading: boolean, payload: unknown): string {
+  return loading ? 'Loading...' : emptyText(wasRead(payload), 'No rows returned.')
 }
 
 function readQueueAvailable(payload: unknown): boolean | null {

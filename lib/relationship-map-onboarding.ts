@@ -19,9 +19,10 @@ export type RelationshipMapOnboardingCandidate = {
   homeCountry?: string | null
   themes: string[]
   etfs: string[]
-  adjacency: number
-  score: number
-  weight: number
+  // null when the backend did not send them.
+  adjacency: number | null
+  score: number | null
+  weight: number | null
   readiness: TickerReadinessBadge
 }
 
@@ -250,9 +251,9 @@ export function rowToCandidate(row: OnboardingRow): RelationshipMapOnboardingCan
     alreadyTracked: row.status === 'ready',
     themes: [],
     etfs: [],
-    adjacency: 0,
-    score: 0,
-    weight: 0,
+    adjacency: null,
+    score: null,
+    weight: null,
     readiness: row.readiness,
   }
 }
@@ -260,7 +261,8 @@ export function rowToCandidate(row: OnboardingRow): RelationshipMapOnboardingCan
 function readPreviewCandidates(payload: unknown): RelationshipMapOnboardingCandidate[] {
   const record = asRecord(payload)
   const value = Array.isArray(payload) ? payload : record?.candidates
-  if (!Array.isArray(value)) return []
+  // Without a list nothing proves that no listing matches.
+  if (!Array.isArray(value)) throw new Error('The preview does not have the expected format.')
   return value.map(normalizePreviewCandidate).filter((candidate): candidate is RelationshipMapOnboardingCandidate => Boolean(candidate))
 }
 
@@ -292,9 +294,9 @@ function normalizePreviewCandidate(row: unknown): RelationshipMapOnboardingCandi
     homeCountry: readString(record, ['home_country', 'homeCountry']),
     themes: [],
     etfs: [],
-    adjacency: 0,
-    score: 0,
-    weight: 0,
+    adjacency: null,
+    score: null,
+    weight: null,
     readiness: readinessFromRecord(record, readinessState),
   }
   return candidate

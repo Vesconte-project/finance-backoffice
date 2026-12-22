@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { readOperation } from '@/lib/admin-api/client'
-import { asRecord, firstList, type RowRecord } from '@/lib/payload'
+import { asRecord, firstList, NOT_READ, readRowCount, type RowRecord } from '@/lib/payload'
 
 type Props = {
   adminActor: string
@@ -143,7 +143,7 @@ export function FinancialStatementsWorkspace({ adminActor }: Props) {
             </thead>
             <tbody>
               {loading ? <EmptyRow message="Loading financial statement rows..." /> : null}
-              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Financial statements read model is unavailable.' : 'No financial statement rows match these filters.'} /> : null}
+              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Financial statements read model is unavailable.' : response.count === null ? NOT_READ : 'No financial statement rows match these filters.'} /> : null}
               {!loading && !error ? response.rows.map((row, index) => (
                 <tr key={`${row.symbol}-${row.statementType}-${row.lineItemId}-${row.periodType}-${row.periodEnd}-${row.knownAt}-${index}`}>
                   <td><strong>{row.displayLabel || row.lineItemId}</strong><div className="small">{row.statementType} · {row.lineItemId}</div></td>
@@ -181,7 +181,7 @@ function normalizeResponse(payload: unknown): StatementResponse {
     available: readBoolean(record?.available),
     reason: readString(record, ['reason']),
     symbol: readString(record, ['symbol']),
-    count: record?.available === false ? null : readNumber(record?.count) ?? (Array.isArray(record?.rows) ? rows.length : null),
+    count: readRowCount(payload),
     rows,
   }
 }
