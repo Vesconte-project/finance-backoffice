@@ -201,7 +201,7 @@ test('the state of the server is read from its own emitter only', () => {
   assert.equal(parseHostState({ emitters: [] }), null)
   assert.equal(parseHostState({ emitters: [{ emitter: 'another' }] }), null)
   const host = parseHostState(hostPayload({ sections: { backups: unavailable } }))!
-  assert.deepEqual([host.fresh, host.backups, host.failedUnits.data], [true, { code: 'BACKUP_RECEIPT_UNREADABLE', observedAt: null, data: null }, { count: 0 }])
+  assert.deepEqual([host.fresh, host.backups, host.failedUnits.data], [true, { code: 'BACKUP_RECEIPT_UNREADABLE', observedAt: null, data: null }, []])
   for (const wrong of [{}, { emitters: [{ emitter: 'finance-production' }] }, hostPayload({ fresh: 'yes' }), hostPayload({ sections: { failed_units: observed(null) } }), hostPayload({ sections: { monitor: undefined } })]) assert.throws(() => parseHostState(wrong))
 })
 

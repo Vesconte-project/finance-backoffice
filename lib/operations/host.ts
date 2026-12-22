@@ -37,5 +37,8 @@ export function otherAlarms({ fresh, monitor }: Pick<HostState, 'fresh' | 'monit
   return OTHER.some(([kind]) => waits(kind)) ? { state: 'waiting' } : { state: 'none' }
 }
 
-// Observed, but not whole.
-export const isPartial = ({ code, data }: HostSection<unknown>): boolean => data !== null && code !== 'OBSERVED'
+// An empty list proves it only in a whole reading that is still current.
+export const noUnitFailed = ({ fresh, failedUnits }: Pick<HostState, 'fresh' | 'failedUnits'>): boolean => fresh && !isPartial(failedUnits) && failedUnits.data?.length === 0
+
+// Observed, but not whole. Without the commit, the list of host files is still whole.
+export const isPartial = ({ code, data }: HostSection<unknown>): boolean => data !== null && !['OBSERVED', 'INFRA_SOURCE_SHA_UNRECORDED'].includes(code)

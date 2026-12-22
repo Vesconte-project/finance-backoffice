@@ -7,13 +7,13 @@ import { writtenAt } from '@/lib/operations/written'
 import { elapsedSeconds } from '@/lib/ui/format'
 import styles from './Facts.module.css'
 
-function Backup({ result: { result, utc }, now }: { result: HostResult; now: string }) {
+export function Backup({ result: { result, utc }, now }: { result: HostResult; now: string }) {
   if (result === 'ok') return <Timestamp value={utc} format="datetime" now={now} missing="not_recorded" />
   if (result === 'failed') return <><StatusBadge status="failed" />{utc ? <Timestamp value={utc} format="datetime" now={now} /> : null}</>
   return <MissingValue reason="not_known" />
 }
 
-function Restore({ backups: { restore: { result, utc }, restoreMatchesBackup: matches }, now }: { backups: HostBackups; now: string }) {
+export function Restore({ backups: { restore: { result, utc }, restoreMatchesBackup: matches }, now }: { backups: HostBackups; now: string }) {
   if (result === 'failed') return <StatusBadge status="failed" label={`Restore failed${utc ? ` ${writtenAt(now).day(utc)}` : ''}`} />
   if (result !== 'ok') return <MissingValue reason="not_known" />
   if (matches === false) return <StatusBadge status="unknown" label="Not from a recorded backup" />

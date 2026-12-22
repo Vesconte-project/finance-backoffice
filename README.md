@@ -16,13 +16,15 @@ application, separate from the public site, and talks only to `finance-backend`.
 | `/filings`, `/financial-statements`, `/market-metrics`, `/earnings-events`, `/corporate-actions` | Data of one ticker |
 | `/production`, `/production/daily-inference` | Published model pointers and inference jobs |
 | `/operations` | Health of each pipeline, with its evidence and next step (read-only) |
+| `/operations/runs` | The latest Prefect runs, failures and refusals (read-only) |
+| `/operations/system` | State of the server, backups, releases, backend contract and configuration (read-only) |
 | `/contracts`, `/diagnostics` | Backend contract and connectivity checks |
 | `/research` | Exceptional access to one private resource, with a mandatory reason |
 
-`/` and `/operations` are new. The others are in `app/(admin)/(old)`, with their own sheet, always light. The new pages
-replace them one by one: a new page deletes the old one at its address. The shell around
-them (`components/shell`) already lists the new addresses, so a link can open "No page at
-this address".
+`/` and `/operations`, with its pages, are new. The others are in `app/(admin)/(old)`,
+with their own sheet, always light. The new pages replace them one by one: a new page
+deletes the old one at its address. The shell around them (`components/shell`) already
+lists the new addresses, so a link can open "No page at this address".
 
 ## Access and privacy
 

@@ -1,20 +1,19 @@
 import AtlasWeek from '@/components/operations/Atlas'
+import { NoHostState, OldHostState, SectionLines } from '@/components/operations/Host'
 import { ReadingLine } from '@/components/operations/Reading'
 import Recovery from '@/components/operations/Recovery'
 import CoverageBar from '@/components/ui/CoverageBar'
 import { HomeSection } from '@/components/ui/HomePage'
 import MissingValue from '@/components/ui/MissingValue'
-import PromptPanel from '@/components/ui/PromptPanel'
 import RowList from '@/components/ui/RowList'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
 import { readCoverage } from '@/lib/home/readings'
 import { domainCount } from '@/lib/ops/coverage'
 import { DOMAIN_NAMES } from '@/lib/ops/names'
-import { isPartial, otherAlarms } from '@/lib/operations/host'
+import { noUnitFailed, otherAlarms } from '@/lib/operations/host'
 import type { HostState } from '@/lib/operations/operational-state'
 import { readAtlas, readHostState } from '@/lib/operations/readings'
-import { writtenAt } from '@/lib/operations/written'
 import { sectionOf } from './HomeLoading'
 import styles from './Home.module.css'
 
@@ -39,24 +38,21 @@ export async function Coverage() {
 export async function RecoverySection({ now }: { now: string }) {
   const host = await readHostState()
   if (host.state !== 'ok') return <HomeSection {...sectionOf('recovery')}><ReadingLine name="Host state" failure={host} /></HomeSection>
-  if (!host.data) return <HomeSection {...sectionOf('recovery')}><div data-notices><PromptPanel size="line" tone="warning" title="No host state received." description="Nothing arrived since the backend started, or for 24 hours." /></div></HomeSection>
-  const { backups, fresh, generatedAt } = host.data, { time } = writtenAt(now)
+  if (!host.data) return <HomeSection {...sectionOf('recovery')}><NoHostState /></HomeSection>
+  const { backups } = host.data
   return (
     <HomeSection {...sectionOf('recovery')} note={backups.observedAt ? <>Read <Timestamp value={backups.observedAt} format="time" now={now} /></> : null}>
-      <div data-notices>
-        {fresh ? null : <PromptPanel size="line" tone="warning" title={`Host last read at ${time(generatedAt)}.`} description="It may have changed." />}
-        {isPartial(backups) ? <PromptPanel size="line" tone="warning" title="Only part was read" description={<span className={styles.mono}>{backups.code}</span>} /> : null}
-        {backups.data ? null : <PromptPanel size="line" tone="error" title="Recovery could not be read" description={<span className={styles.mono}>{backups.code}</span>} />}
-      </div>
+      <OldHostState host={host.data} now={now} />
+      <SectionLines name="Recovery" section={backups} />
       {backups.data ? <Recovery backups={backups.data} now={now} /> : null}
     </HomeSection>
   )
 }
 
-function HostUnits({ host: { failedUnits, fresh } }: { host: HostState }) {
-  const count = failedUnits.data?.count
+function HostUnits({ host }: { host: HostState }) {
+  const count = host.failedUnits.data?.length
   if (count) return <StatusBadge status="failed" label={`${count} failed`} />
-  return count === 0 && fresh && !isPartial(failedUnits) ? <span className={styles.muted}>None failed</span> : <MissingValue reason="not_known" />
+  return noUnitFailed(host) ? <span className={styles.muted}>None failed</span> : <MissingValue reason="not_known" />
 }
 
 function HostAlarms({ alarms }: { alarms: ReturnType<typeof otherAlarms> }) {
