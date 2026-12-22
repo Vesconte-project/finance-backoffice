@@ -42,6 +42,9 @@ application, separate from the public site, and talks only to `finance-backend`.
   administrator's own account.
   `/v1/admin/tickers/{ticker}/*` has the same reads without those limits, and the backend
   records each one.
+- A server page reads through `readState` in `lib/ops/read.ts`, which gives one closed state
+  for each reading. `lib/answers/*` checks the answers that several pages use: free text of
+  the backend stops there, and what was not read is never an empty list or a zero.
 - The backoffice only asks for a dry run of a repair. It never retries a job or deletes rows.
 - A refusal shows the reason the backend wrote for statuses 400, 404, 409, 410 and
   422. Every other failure has a fixed message, so no upstream body reaches a page.
