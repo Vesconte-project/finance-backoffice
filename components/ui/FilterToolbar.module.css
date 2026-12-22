@@ -1,0 +1,47 @@
+.tools {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: var(--toolbar-height);
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+@media (max-width: 767px) {
+  .tools {
+    position: static;
+    flex-wrap: wrap;
+    height: auto;
+    padding: 10px 16px;
+  }
+
+  .search,
+  .end {
+    flex: 1 1 100%;
+  }
+
+  .select {
+    flex: 1;
+  }
+
+  .end {
+    flex-wrap: wrap;
+  }
+
+  .segments {
+    flex: 1 1 100%;
+  }
+}

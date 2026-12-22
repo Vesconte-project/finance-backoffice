@@ -1,0 +1,90 @@
+'use client'
+
+import type { ReactNode } from 'react'
+import Link from 'next/link'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { CURSOR_PARAM, OFFSET_PARAM, offsetPage } from '@/lib/ui/pagination'
+import { changedSearch, type ParamChanges } from '@/lib/ui/url'
+import Icon, { type IconName } from './Icon'
+import VisuallyHidden from './VisuallyHidden'
+import styles from './Pagination.module.css'
+
+type PaginationProps = {
+  /** One short sentence about the whole list, up to 10 words. */
+  note?: ReactNode
+} & (
+  | { mode: 'offset'; offset: number; limit: number; /** Rows on this page. */ count: number; /** Null when it was not read. */ total: number | null }
+  | {
+    mode: 'cursor'
+    /** The cursor of the page after this one. Null on the last page. */
+    nextCursor: string | null
+    /** Values that must not change between pages, such as the end of the period. They leave with the last cursor. */
+    pinned?: Record<string, string>
+  }
+  /** A route without pages that stops at a limit. */
+  | { mode: 'cut'; count: number; limit: number }
+)
+
+function Step({ href, icon, label, words, rel }: { href: string | null; icon: IconName; label: string; words?: boolean; rel: 'prev' | 'next' }) {
+  const mark = <Icon name={icon} size={words ? 14 : 16} />
+  const content = words ? (rel === 'prev' ? <>{mark}{label}</> : <>{label}{mark}</>) : <>{mark}<VisuallyHidden>{label}</VisuallyHidden></>
+  const shape = { className: styles.step, 'data-words': words || undefined, 'data-rel': rel }
+  return href === null
+    ? <button type="button" disabled {...shape}>{content}</button>
+    // Without prefetch: reading a page costs the backend a request.
+    : <Link href={href} rel={rel} prefetch={false} {...shape}>{content}</Link>
+}
+
+/** Pages in the URL, for a list read on the server. No infinite scroll. */
+export default function Pagination(props: PaginationProps) {
+  const pathname = usePathname()
+  const search = useSearchParams()
+  // The open detail belongs to the page being left.
+  const to = (changes: ParamChanges) => `${pathname}${changedSearch(search.toString(), { selected: null, ...changes })}`
+  const note = props.note ? <span className={styles.note}>{props.note}</span> : null
+
+  if (props.mode === 'cut') {
+    return (
+      <div className={styles.bar}>
+        <span><b className={styles.range}>{props.count}</b> read</span>
+        {props.count >= props.limit ? <span>More may exist</span> : null}
+        {note}
+      </div>
+    )
+  }
+
+  if (props.mode === 'cursor') {
+    const used = search.getAll(CURSOR_PARAM)
+    const pins = props.pinned ?? {}
+    const unpinned = Object.fromEntries(Object.keys(pins).map(name => [name, null]))
+    const newer = used.length === 0 ? null : to({ [CURSOR_PARAM]: used.slice(0, -1), ...(used.length === 1 ? unpinned : pins) })
+    const older = props.nextCursor === null ? null : to({ [CURSOR_PARAM]: [...used, props.nextCursor], ...pins })
+    return (
+      <nav aria-label="Pages" className={styles.bar}>
+        {note}
+        <span className={styles.steps}>
+          <Step href={newer} icon="chevron-left" label="Newer" words rel="prev" />
+          <Step href={older} icon="chevron-right" label="Older" words rel="next" />
+        </span>
+      </nav>
+    )
+  }
+
+  const { range, page, pages, previous, next, mayHaveMore } = offsetPage(props)
+  const at = (offset: number | null) => (offset === null ? null : to({ [OFFSET_PARAM]: offset === 0 ? null : String(offset) }))
+  return (
+    <nav aria-label="Pages" className={styles.bar}>
+      <span>
+        {range ? <b className={styles.range}>{range}</b> : 'No rows on this page'}
+        {pages === null ? ', total not known' : range ? ` of ${props.total}` : null}
+      </span>
+      {mayHaveMore ? <span>More may exist</span> : null}
+      {note}
+      <span className={styles.steps}>
+        <span className={styles.page}>{pages === null ? `Page ${page}` : `Page ${page} of ${pages}`}</span>
+        <Step href={at(previous)} icon="chevron-left" label="Previous page" rel="prev" />
+        <Step href={at(next)} icon="chevron-right" label="Next page" rel="next" />
+      </span>
+    </nav>
+  )
+}

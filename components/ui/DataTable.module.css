@@ -1,0 +1,430 @@
+.frame {
+  flex: none;
+  container: data-table / inline-size;
+}
+
+.table {
+  --row-height: var(--row);
+  --edge: 16px;
+
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.table[data-density='28'] {
+  --row-height: var(--row-dense);
+}
+
+.table[data-embedded] {
+  --edge: 0;
+}
+
+.table caption {
+  height: 0;
+}
+
+.table :is(th, td) {
+  height: var(--row-height);
+  padding: 0 8px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line-soft);
+  font-weight: 400;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table :is(th, td):first-child {
+  padding-left: var(--edge);
+}
+
+.table :is(th, td):last-child {
+  padding-right: var(--edge);
+}
+
+.table :is(th, td)[data-align='end'] {
+  text-align: right;
+}
+
+.table thead th {
+  position: sticky;
+  z-index: 2;
+  top: var(--table-top, 0);
+  border-bottom-color: var(--line);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.table[data-embedded] thead th {
+  position: static;
+  height: 24px;
+}
+
+.table[data-embedded] tbody:last-child tr:last-child > * {
+  border-bottom: 0;
+}
+
+.table[data-tall] thead th {
+  height: 46px;
+  padding-top: 6px;
+  line-height: 16px;
+  vertical-align: top;
+}
+
+.note {
+  display: block;
+  margin-top: 1px;
+  color: var(--text-small);
+  font: 400 11px/16px var(--font-mono);
+}
+
+.note small {
+  color: var(--text-muted);
+  font-size: inherit;
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-missing);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sort:hover,
+.sort[data-on] {
+  color: var(--text);
+}
+
+.sort[data-on] {
+  font-weight: 500;
+}
+
+.table [data-mono] {
+  color: var(--text-small);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.table [data-muted] {
+  color: var(--text-muted);
+}
+
+.table [data-strong] {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.table [data-mono][data-strong] {
+  font-size: 12.5px;
+}
+
+/* A word between dates is read at the size of the dates. */
+.table [data-mono] [data-status] {
+  font: 500 12px/18px var(--font-sans);
+}
+
+.table [data-mono] [data-status='normal'] {
+  font-weight: 400;
+}
+
+.row[data-interactive] {
+  cursor: pointer;
+}
+
+.row[data-interactive]:hover > * {
+  background: var(--surface-soft);
+}
+
+.row[aria-selected='true'] > *,
+.row[aria-selected='true']:hover > * {
+  background: var(--row-selected);
+}
+
+.row[aria-selected='true'] > :first-child {
+  box-shadow: inset 2px 0 var(--accent);
+}
+
+.rowLink {
+  color: inherit;
+}
+
+.rowLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.table .group :is(th, td) {
+  height: 28px;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* The note may run over the empty cells beside it. */
+.table .group th {
+  overflow: visible;
+}
+
+.groupName {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.groupCount {
+  margin-left: 4px;
+  font-family: var(--font-mono);
+}
+
+.groupNote {
+  margin-left: 10px;
+}
+
+.phoneLabel {
+  display: none;
+  color: var(--text-muted);
+  font: 400 12px/18px var(--font-sans);
+}
+
+.empty {
+  max-width: 480px;
+  margin: 32px auto;
+  padding: 0 16px;
+}
+
+.frame[data-embedded] .empty {
+  margin: 8px 0;
+  padding: 0;
+}
+
+@container data-table (max-width: 1200px) {
+  .table [data-hide='1200'] {
+    display: none;
+  }
+}
+
+@container data-table (max-width: 1000px) {
+  .table [data-hide='1000'] {
+    display: none;
+  }
+}
+
+@container data-table (max-width: 840px) {
+  .table [data-hide='840'] {
+    display: none;
+  }
+}
+
+@container data-table (max-width: 720px) {
+  .table [data-hide='720'] {
+    display: none;
+  }
+}
+
+@container data-table (max-width: 640px) {
+  .table [data-hide='640'] {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  /* The phone form decides what shows, not the width of the table. */
+  .frame {
+    container: none;
+  }
+
+  .table .row > *,
+  .table .row[aria-selected='true'] > * {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .table [data-phone='hidden'] {
+    display: none;
+  }
+
+  .table:not([data-layout='table']),
+  .table:not([data-layout='table']) tbody {
+    display: block;
+  }
+
+  .table:not([data-layout='table']) :is(caption, colgroup),
+  .table:is([data-layout='card'], [data-layout='rail']) thead,
+  .table:not([data-layout='table']) .group td {
+    display: none;
+  }
+
+  .table:not([data-layout='table']) .group {
+    display: block;
+  }
+
+  .table:not([data-layout='table']) .group th {
+    display: flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 16px;
+    overflow: hidden;
+  }
+
+  .table:not([data-layout='table']) .row {
+    display: grid;
+    padding: 9px var(--edge);
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .table:not([data-layout='table']) .row > * {
+    height: 22px;
+    padding: 0;
+    border: 0;
+    line-height: 22px;
+  }
+
+  .table .row > [data-phone='hidden'] {
+    display: none;
+  }
+
+  .phoneLabel {
+    display: inline;
+  }
+
+  .table[data-layout='card'] .row {
+    grid-auto-flow: row dense;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+
+  .table[data-layout='card'] .row > * {
+    order: 3;
+    grid-column: 1;
+    text-align: left;
+  }
+
+  .table[data-layout='card'] .row > [data-phone='title'] {
+    order: 1;
+    font-size: 14px;
+  }
+
+  .table[data-layout='card'] .row > [data-phone='badge'] {
+    order: 2;
+    grid-column: 2;
+    text-align: right;
+  }
+
+  .table[data-layout='card'] .row > [data-phone='end'] {
+    grid-column: 2;
+    text-align: right;
+  }
+
+  .table[data-layout='rail'] .row {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+
+  .table[data-layout='rail'] .row > * {
+    grid-column: 2;
+    height: auto;
+    min-height: 21px;
+    line-height: 21px;
+    overflow-wrap: anywhere;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .table[data-layout='rail'] .row > [data-phone='rail'] {
+    grid-row: 1;
+    grid-column: 1;
+    white-space: nowrap;
+  }
+
+  .table[data-layout='strip'] {
+    --columns: 5;
+    --title-end: 3;
+  }
+
+  .table[data-strip='2'] {
+    --columns: 2;
+    --title-end: 2;
+  }
+
+  .table[data-strip='3'] {
+    --columns: 3;
+    --title-end: 2;
+  }
+
+  .table[data-strip='4'] {
+    --columns: 4;
+  }
+
+  .table[data-strip='6'] {
+    --columns: 6;
+  }
+
+  .table[data-layout='strip'] thead {
+    display: block;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .table[data-layout='strip'] :is(thead tr, .row) {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    padding: 8px var(--edge);
+  }
+
+  .table[data-layout='strip'] thead th {
+    display: none;
+    position: static;
+    height: auto;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    font-size: 11px;
+  }
+
+  .table[data-layout='strip'] thead [data-phone='strip'] {
+    display: block;
+  }
+
+  .note small {
+    display: none;
+  }
+
+  .table[data-layout='strip'] .row > * {
+    order: 3;
+  }
+
+  .table[data-layout='strip'] .row > [data-phone='title'] {
+    order: 1;
+    grid-column: 1 / var(--title-end);
+  }
+
+  .table[data-layout='strip'] .row > [data-phone='end'] {
+    order: 2;
+    grid-column: var(--title-end) / -1;
+    text-align: right;
+  }
+
+  .table[data-layout='strip'] .row > [data-phone='strip'] {
+    overflow: visible;
+    font-size: 11.5px;
+  }
+
+  .table[data-layout='strip'] [data-phone='strip'] [data-status] {
+    gap: 3px;
+    font-size: 11.5px;
+  }
+}
+
+@media (forced-colors: active) {
+  .row[aria-selected='true'] > * {
+    border-block: 1px solid Highlight;
+  }
+}
