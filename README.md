@@ -45,6 +45,9 @@ application, separate from the public site, and talks only to `finance-backend`.
 - A server page reads through `readState` in `lib/ops/read.ts`, which gives one closed state
   for each reading. `lib/answers/*` checks the answers that several pages use: free text of
   the backend stops there, and what was not read is never an empty list or a zero.
+- The other files of `lib/ops` hold the rules that several pages share, such as the health
+  of a pipeline and the end of a ticker request. Pages read the runs of Prefect with
+  `parseRuns`, never with `parsePrefectOverview`: the latter keeps the raw message of a run.
 - The backoffice only asks for a dry run of a repair. It never retries a job or deletes rows.
 - A refusal shows the reason the backend wrote for statuses 400, 404, 409, 410 and
   422. Every other failure has a fixed message, so no upstream body reaches a page.
