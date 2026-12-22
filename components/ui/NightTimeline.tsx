@@ -74,13 +74,15 @@ function Track({ row, scale, now }: { row: NightRow; scale: TimeScale; now: Cloc
   )
 }
 
-function Ended({ row, now }: { row: NightRow; now: Clock }) {
+function Ended({ row, scale, now }: { row: NightRow; scale: TimeScale; now: Clock }) {
   const run = lastRun(row.runs)
   if (!run) return <MissingValue reason="not_known" />
+  // Inside the window the axis already says the day. Outside it the weekday stays.
+  const clock = run.end && scale.at(run.end) !== null ? run.end : now
   const state = known(run.state)
-  if (state === 'ran') return <Timestamp value={run.end} format="time" now={now} />
+  if (state === 'ran') return <Timestamp value={run.end} format="time" now={clock} />
   if (state === 'failed') {
-    const end = formatTimestamp(run.end, { format: 'time', now })
+    const end = formatTimestamp(run.end, { format: 'time', now: clock })
     return <span className={styles.word} data-bad>{run.word ?? WORDS.failed}{end.state === 'ok' ? ` ${end.text}` : null}</span>
   }
   if (state === 'unverified' && !run.word) {
@@ -114,7 +116,7 @@ export default function NightTimeline({ rows, from, to, now, note }: NightTimeli
       </div>
       <ul className={styles.rows}>
         {byFirstRun(rows).map(row => {
-          const content = <><span className={styles.label}>{row.label}</span><Track row={row} scale={scale} now={now} /><span className={styles.ended}><Ended row={row} now={now} /></span></>
+          const content = <><span className={styles.label}>{row.label}</span><Track row={row} scale={scale} now={now} /><span className={styles.ended}><Ended row={row} scale={scale} now={now} /></span></>
           return <li key={row.key} className={styles.item}>{row.href ? <Link href={row.href} prefetch={false} className={styles.row}>{content}</Link> : <span className={styles.row}>{content}</span>}</li>
         })}
       </ul>

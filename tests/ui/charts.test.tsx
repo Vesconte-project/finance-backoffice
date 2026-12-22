@@ -77,7 +77,7 @@ test('a run in progress and a closer word keep their own text', () => {
     { key: 'b', label: 'FX', runs: [{ state: 'unverified', word: 'Cancelled', start: '2026-12-22T08:10:00Z', end: '2026-12-22T08:11:00Z' }] },
     { key: 'c', label: 'Sources', runs: [{ state: 'failed', start: '2026-12-21T23:10:00Z', end: '2026-12-21T23:32:00Z' }] },
   ])
-  expect(screen.getAllByRole('listitem').map(row => row.textContent)).toEqual(['SourcesFailed Mon 23:32', 'EarningsRunning', 'FXCancelled'])
+  expect(screen.getAllByRole('listitem').map(row => row.textContent)).toEqual(['SourcesFailed 23:32', 'EarningsRunning', 'FXCancelled'])
 })
 
 test('the key of the night always has its five names', () => {

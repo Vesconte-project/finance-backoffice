@@ -25,7 +25,7 @@ export default function CoverageBar({ label, covered, total, unit = 'tickers' }:
         data-unknown={known ? undefined : ''}
       >
         {/* While something is missing, the end of the bar stays open. */}
-        {known ? <i className={styles.fill} data-gap={known.missing > 0 || undefined} data-none={known.share === 0 || undefined} style={{ width: percent(known.share) }} /> : null}
+        {known ? <i className={styles.fill} data-gap={known.missing > 0 || undefined} data-none={known.share === 0 || undefined} style={{ width: known.missing > 0 ? percent(known.share) : undefined }} /> : null}
       </span>
       <span className={styles.value}>{known ? `${known.missing} missing` : <MissingValue reason="not_known" />}</span>
     </div>

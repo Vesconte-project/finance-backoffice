@@ -62,6 +62,10 @@
     left: 68.5px;
   }
 
+  .time {
+    grid-row: span 2;
+  }
+
   .time time {
     white-space: normal;
   }
