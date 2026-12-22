@@ -34,9 +34,10 @@ export function isPaletteItem(value: unknown): value is PaletteItem {
     && isInternalRoute(value.href)
 }
 
-/** The start of an id is enough to recognise it, and its end to tell it apart. */
+/** The start of an id is enough to recognise it, and its end to tell it apart. Every repair job starts with the same word. */
 export function shortId(id: string): string {
-  return id.length > 16 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id
+  const own = id.replace(/^dataops-(?=[\da-f]{8}-)/i, '')
+  return own.length > 16 ? `${own.slice(0, 8)}…${own.slice(-4)}` : own
 }
 
 /**
