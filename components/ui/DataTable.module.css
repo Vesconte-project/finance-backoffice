@@ -48,6 +48,11 @@
   text-align: right;
 }
 
+/* A number does not touch the words of the next column. */
+.table :is(th, td)[data-align='end']:not(:last-child) {
+  padding-right: 32px;
+}
+
 .table thead th {
   position: sticky;
   z-index: 2;
@@ -131,6 +136,7 @@
 
 /* A word between dates is read at the size of the dates. */
 .table [data-mono] [data-status] {
+  gap: 6px;
   font: 500 12px/18px var(--font-sans);
 }
 
@@ -182,7 +188,7 @@
 }
 
 .groupCount {
-  margin-left: 4px;
+  margin-left: 3px;
   font-family: var(--font-mono);
 }
 
@@ -291,6 +297,23 @@
 
   .table .row > [data-phone='hidden'] {
     display: none;
+  }
+
+  /* The widths are for a wide screen. Here the words decide. */
+  .table[data-layout='table'] {
+    table-layout: auto;
+  }
+
+  .table[data-layout='table'] col {
+    width: auto !important;
+  }
+
+  .table[data-layout='table'] :is(th, td)[data-align='end'] {
+    padding-right: 8px;
+  }
+
+  .table[data-layout='table'] :is(th, td):not(:has(~ :not([data-phone='hidden']))) {
+    padding-right: var(--edge);
   }
 
   .phoneLabel {
@@ -420,6 +443,11 @@
   .table[data-layout='strip'] [data-phone='strip'] [data-status] {
     gap: 3px;
     font-size: 11.5px;
+  }
+
+  .table[data-layout='strip'] [data-phone='strip'] [data-status] svg {
+    width: 11px;
+    height: 11px;
   }
 }
 

@@ -119,4 +119,9 @@
   .actions > * {
     flex: 1;
   }
+
+  /* 44 px to touch, in the height of the title. */
+  .first .close {
+    margin: -10px -14px -10px auto;
+  }
 }

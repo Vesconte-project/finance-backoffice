@@ -52,7 +52,8 @@
 }
 
 .row {
-  height: var(--row-height);
+  /* The line above is part of the 29 px. */
+  height: calc(var(--row-height) - 1px);
 }
 
 a.row:hover {

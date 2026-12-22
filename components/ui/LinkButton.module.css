@@ -16,6 +16,7 @@
 .link[data-kind='object'] {
   border-bottom: 1px solid var(--line-strong);
   color: var(--text);
+  line-height: 18px;
 }
 
 .link[data-kind='object']:hover {

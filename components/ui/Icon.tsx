@@ -36,6 +36,9 @@ const ICONS = {
   wait: Hourglass,
 } satisfies Record<string, LucideIcon>
 
+/** Drawings that already leave room in their own box. */
+const SMALL = new Set<string>(['close', 'check', 'arrow-up', 'arrow-down', 'plus'])
+
 export type IconName = keyof typeof ICONS
 
 type IconProps = { name: IconName; /** Side in pixels. */ size?: 12 | 13 | 14 | 16 | 19; className?: string }
@@ -46,5 +49,13 @@ type IconProps = { name: IconName; /** Side in pixels. */ size?: 12 | 13 | 14 | 
  */
 export default function Icon({ name, size = 16, className }: IconProps) {
   const Glyph = ICONS[name]
-  return <Glyph className={cn(styles.icon, className)} size={size} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" focusable="false" />
+  // Room around each drawing, so it weighs as much as the 13 px text. The line stays 1.5 px.
+  const room = SMALL.has(name) ? 0 : 2
+  const box = 24 + room * 2
+  return (
+    <Glyph
+      className={cn(styles.icon, className)} data-icon={name} size={size} viewBox={`${-room} ${-room} ${box} ${box}`}
+      strokeWidth={(1.5 * box) / size} aria-hidden="true" focusable="false"
+    />
+  )
 }

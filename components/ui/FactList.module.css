@@ -38,6 +38,13 @@
   overflow-wrap: anywhere;
 }
 
+.text:has(> [data-status], > time) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+
 .mono {
   font-family: var(--font-mono);
   font-size: 12px;

@@ -9,7 +9,7 @@ type SidePanelProps = {
   /** Symbol or short id, on a plate. */
   identifier?: string
   status?: StatusView
-  /** One short line beside the state, as in "last run Mon 23:10". */
+  /** Beside the identifier when there is one, after the state otherwise, as in "last run Mon 23:10". */
   meta?: ReactNode
   next?: {
     text: string
@@ -42,8 +42,9 @@ export default function SidePanel({ title, identifier, status, meta, next, child
         {identifier || status || meta ? (
           <div className={styles.second}>
             {identifier ? <span className={styles.plate}>{identifier}</span> : null}
+            {identifier && meta ? <span>{meta}</span> : null}
             {status ? <StatusBadge {...status} /> : null}
-            {meta ? <span>{meta}</span> : null}
+            {!identifier && meta ? <span>{meta}</span> : null}
           </div>
         ) : null}
       </header>
