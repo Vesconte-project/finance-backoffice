@@ -1,0 +1,28 @@
+.note {
+  flex: none;
+  margin: auto 0 0;
+  padding: 7px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+}
+
+/* There is no panel here with the whole value, so a long name takes more lines. */
+tr[data-row-key] > :has(> :is(.beside, .whole)) {
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+@media (max-width: 767px) {
+  /* A long universe takes more lines, and leaves the strategy whole. */
+  .beside {
+    display: block;
+    margin-left: auto;
+    max-width: 45vw;
+  }
+
+  tr[data-row-key] > [data-phone]:has(> :is(.beside, .whole)) {
+    height: auto;
+    padding-block: 0;
+  }
+}
