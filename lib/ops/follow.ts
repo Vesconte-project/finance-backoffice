@@ -23,7 +23,7 @@ export type FollowRequest = {
 
 export type Followed = {
   // The words of the component that shows a write. `completed` is the only good end.
-  phase: 'accepted' | 'running' | 'completed' | 'failed' | 'refused' | 'suspended' | 'not_applied' | 'unknown'
+  phase: 'accepted' | 'running' | 'completed' | 'failed' | 'refused' | 'rejected' | 'suspended' | 'not_applied' | 'unknown'
   lines: string[]
   startedAt: string | null
   // The run was refused, which is not a failure. The page writes it, so `lines` is empty.
@@ -75,9 +75,10 @@ function result(action: FollowRequest['action'], ticker: string, entry: TickerRe
   const state = currentState(ticker, entry), onboard = action === 'onboard'
   switch (entry.status) {
     case 'active': return onboard ? { phase: 'completed', lines: [state, 'Check its data.'] } : { phase: 'not_applied', lines: [`${ticker} was not changed. It is active.`] }
-    case 'rejected': return { phase: onboard ? 'not_applied' : 'completed', lines: [`${ticker} was rejected.`] }
+    case 'rejected': return { phase: onboard ? 'rejected' : 'completed', lines: [`${ticker} was rejected.`] }
     case 'suspended': return onboard ? { phase: 'suspended', lines: [`No data was loaded. ${state}`] } : { phase: 'not_applied', lines: [`${ticker} was not changed. It is suspended.`] }
-    case 'pending_validation': return { phase: 'not_applied', lines: [state] }
+    // The entry of an onboarding changed and says nothing of its result.
+    case 'pending_validation': return { phase: onboard ? 'unknown' : 'not_applied', lines: [state] }
     default: return { phase: 'unknown', lines: [state] }
   }
 }

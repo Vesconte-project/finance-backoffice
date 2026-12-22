@@ -110,9 +110,9 @@ const says = (given: Case) => { const { phase, lines } = followed(given); return
 
 test('only the registry proves how a completed run ended', () => {
   assert.deepEqual(says({}), ['completed', 'ABC is active.', 'Check its data.'])
-  assert.deepEqual(says({ status: 'rejected' }), ['not_applied', 'ABC was rejected.'])
+  assert.deepEqual(says({ status: 'rejected' }), ['rejected', 'ABC was rejected.'])
   assert.deepEqual(says({ status: 'suspended' }), ['suspended', 'No data was loaded. ABC is suspended.'])
-  assert.deepEqual(says({ status: 'pending_validation' }), ['not_applied', 'The run ended. ABC is still pending.'])
+  assert.deepEqual(says({ status: 'pending_validation' }), ['unknown', 'The run ended. ABC is still pending.'])
   assert.deepEqual(says({ entry: null }), ['unknown', 'ABC was not found in the registry.'])
   assert.deepEqual(says({ entry: undefined }), ['unknown', 'The result is not known. Check the ticker.'])
   assert.deepEqual(says({ status: 'new' }), ['unknown', 'The registry state of ABC is not known.'])
