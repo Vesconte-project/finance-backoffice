@@ -16,9 +16,9 @@ export type BodyOf<S extends Shape> =
   { [K in keyof S as S[K] extends Field<unknown, true> ? never : K]?: (S[K] extends Field<infer T> ? T : never) | null }
 
 const param = (parse: (value: string) => string): Param<false> => ({ required: false, parse })
-const matching = (pattern: RegExp, message: string, normalize = (value: string) => value.trim()) => param(value => {
+const matching = (pattern: RegExp, message: string, normalize = (value: string) => value.trim(), exists: (value: string) => boolean = () => true) => param(value => {
   const normalized = normalize(value)
-  if (!pattern.test(normalized)) throw new AdminInputError(message)
+  if (!pattern.test(normalized) || !exists(normalized)) throw new AdminInputError(message)
   return normalized
 })
 
@@ -34,9 +34,15 @@ export const region = matching(/^[a-z][a-z0-9_-]{0,31}$/, 'must be a region code
 // The narrower form of the request list.
 export const requestRegion = matching(/^[a-z]{2,16}$/, 'must be a region code.')
 export const exchange = matching(/^[A-Z0-9][A-Z0-9 ._-]{0,31}$/, 'must be an exchange code.', value => value.trim().toUpperCase())
-export const date = matching(/^\d{4}-\d{2}-\d{2}$/, 'must be a date as YYYY-MM-DD.')
+// A day of the calendar: Date moves February 31 to March instead of refusing it.
+const isDay = (value: string) => {
+  const time = Date.parse(`${value}T00:00:00Z`)
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value)
+}
+export const date = matching(/^\d{4}-\d{2}-\d{2}$/, 'must be a date as YYYY-MM-DD.', undefined, isDay)
 // Without a time zone the backend would refuse it, so it is refused here.
-export const instant = matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/, 'must be a date and time with its time zone.')
+export const instant = matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/, 'must be a date and time with its time zone.',
+  undefined, value => isDay(value.slice(0, 10)) && !Number.isNaN(Date.parse(value)))
 export const month = matching(/^20\d{2}-(?:0[1-9]|1[0-2])$/, 'must be a month as YYYY-MM.')
 export const uuid = matching(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, 'must be a UUID.', value => value.trim().toLowerCase())
 export const flag = matching(/^(?:true|false)$/, 'must be true or false.')
@@ -128,10 +134,11 @@ export function parseQuery(rules: Record<string, Param>, query: URLSearchParams)
 }
 
 // The query of a call as it goes in the address. A list repeats its key; null and
-// undefined are absent.
+// undefined are absent. An empty list goes as an empty value, which its rule refuses:
+// without the key the backend would apply its own filter.
 export function toQuery(query: Record<string, unknown>): URLSearchParams {
   return new URLSearchParams(Object.entries(query).flatMap(([key, value]) =>
-    (Array.isArray(value) ? value : [value]).flatMap(item => item === undefined || item === null ? [] : [[key, String(item)]])))
+    (Array.isArray(value) ? value.length ? value : [''] : [value]).flatMap(item => item === undefined || item === null ? [] : [[key, String(item)]])))
 }
 
 export function parseParams(rules: Record<string, Param>, values: string[]): Record<string, string> {

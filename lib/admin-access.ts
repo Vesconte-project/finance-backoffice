@@ -10,7 +10,7 @@ export type AdminAccess =
 export async function resolveAdminAccess(check = requireAdminUser): Promise<AdminAccess> {
   try { return { status: 'authorized', ...(await check()) } }
   catch (error) {
-    if (error instanceof AdminApiError && error.status === 401) return { status: 'signed-out' }
+    if (error instanceof AdminApiError && error.status === 401 && error.code !== 'SESSION_NOT_ACCEPTED') return { status: 'signed-out' }
     if (error instanceof AdminApiError && error.status === 403) return { status: 'denied' }
     return { status: 'unavailable' }
   }

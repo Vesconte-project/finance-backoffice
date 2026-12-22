@@ -1,4 +1,5 @@
 import { REPAIR_MODES, REPAIR_SCOPES, REPAIRABLE_DOMAINS, scopeRefusal } from '../data-ops-jobs'
+import { REGIONS } from '../ops/names'
 import {
   AdminInputError, choice, date, exchange, flag, identifier, instant, integer, list, listedTicker, month, number, object, oneOf,
   onlyTrue, prose, region, registryTicker, repeated, requestRegion, required, string, symbol, text, uuid, type BodyOf, type Param, type Shape,
@@ -104,7 +105,7 @@ export const OPERATIONS = {
     dry_run: required(onlyTrue),
     requested_scope_label: string(text(300)),
     scope: required(object({ scope_type: required(choice(...REPAIR_SCOPES)),
-      ticker: string(registryTicker), region: string(region), start_date: required(string(date)), end_date: required(string(date)) }, scope => {
+      ticker: string(registryTicker), region: choice(...REGIONS.map(([code]) => code)), start_date: required(string(date)), end_date: required(string(date)) }, scope => {
       const refusal = scopeRefusal(scope)
       if (refusal) throw new AdminInputError(refusal)
     })),

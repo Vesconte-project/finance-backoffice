@@ -70,6 +70,9 @@ test('an input outside the table is refused before the backend, and says which',
   assert.deepEqual(calls, [])
   await readState('tickers.requests', { query: { status: ['active', 'suspended'] } }, identity, admin)
   assert.deepEqual(calls, ['/v1/admin/tickers/requests'])
+  // Without the key the backend would apply its own filter.
+  const empty = await readState('tickers.requests', { query: { status: [] } }, identity, admin)
+  assert.deepEqual([empty.state, calls.length], ['invalid', 1])
 })
 
 test('only a session that ended is thrown', async () => {
@@ -79,6 +82,13 @@ test('only a session that ended is thrown', async () => {
   assert.deepEqual(await readState('ops.pipelines', {}, identity, admin), { state: 'unavailable' })
   sessionFailure = Object.assign(Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;replace;/sign-in;307;' })
   await assert.rejects(readState('ops.pipelines', {}, identity, admin), /NEXT_REDIRECT/)
+})
+
+test('a live session that the backend refuses is not a session that ended', async () => {
+  answer = refuse(401)
+  assert.deepEqual(await readState('ops.pipelines', {}, identity, admin), { state: 'unavailable' })
+  me = refuse(401)
+  assert.deepEqual(await readState('ops.pipelines', {}, identity), { state: 'unavailable' })
 })
 
 test('a failure of the admission says nothing about the route', async () => {

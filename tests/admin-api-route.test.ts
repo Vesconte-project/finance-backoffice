@@ -309,10 +309,11 @@ test('a repair is a dry run with its scope and dates, and never wipes', async ()
     { ...job, dry_run: undefined }, { ...job, dry_run: false }, { ...job, dry_run: 'true' }, { ...job, scope: undefined }, { ...job, scope: {} }, { ...job, scope: { ...scope, ticker: undefined } },
     { ...job, scope: { ...scope, scope_type: 'whole_domain' } }, { ...job, scope: { ...dates, scope_type: 'series_key', series_key: 'X' } }, { ...job, scope: { ...dates, scope_type: 'region' } },
     { ...job, scope: { ...dates, scope_type: 'date_range' } }, { ...job, scope: { ...scope, start_date: undefined } }, { ...job, scope: { ...scope, end_date: null } },
-    { ...job, scope: { ...scope, start_date: '2026-02-01' } }]
+    { ...job, scope: { ...scope, start_date: '2026-02-01' } }, { ...job, scope: { ...scope, end_date: '2026-02-31' } }, { ...job, scope: { ...scope, end_date: '2026-99-99' } }, { ...job, scope: { ...scope, start_date: '2025-02-29' } },
+    { ...job, scope: { ...dates, scope_type: 'region', region: 'mars' } }]
   for (const body of refusals) assert.equal((await post('data-ops.jobs.create', JSON.stringify(body))).status, 400, JSON.stringify(body))
   assert.deepEqual(bodies, [])
-  const accepted = [job, { ...job, scope: { ...dates, scope_type: 'region', region: 'eu' } }, { ...job, scope: { ...dates, scope_type: 'whole_domain' } }]
+  const accepted = [job, { ...job, scope: { ...dates, scope_type: 'region', region: 'eu' } }, { ...job, scope: { ...dates, scope_type: 'whole_domain' } }, { ...job, scope: { ...scope, start_date: '2024-02-29' } }]
   for (const body of accepted) assert.equal((await post('data-ops.jobs.create', JSON.stringify(body))).status, 200)
   assert.deepEqual(bodies, accepted)
   assert.equal((await post('data-ops.jobs.retry/job-1')).status, 404)
@@ -333,7 +334,7 @@ test('identifiers, instants and months are exact', async () => {
   await get('usage.monthly?to_month=2026-11&months=12')
   assert.equal(calls.at(-1), 'GET /v1/admin/usage/monthly?to_month=2026-11&months=12')
   calls = []
-  for (const path of ['accounts.detail/one', `accounts.detail/${ACCOUNT}0`, 'access.audit?from=2026-12-01', 'access.audit?from=2026-12-01T00:00:00', 'access.audit?actor_user_id=1',
+  for (const path of ['accounts.detail/one', `accounts.detail/${ACCOUNT}0`, 'access.audit?from=2026-12-01', 'access.audit?from=2026-12-01T00:00:00', 'access.audit?from=2026-02-31T00:00:00Z', 'access.audit?from=2026-12-01T25:00:00Z', 'access.audit?actor_user_id=1',
     'usage.monthly?to_month=2026-13', 'usage.monthly?to_month=2026-1', 'usage.monthly?months=13', 'tickers.summary/%5EGSPC', 'tickers.summary/A_B', 'tickers.ohlc/SPY?page=1', 'tickers.ohlc/SPY?startDate=2026-01-01'])
     assert.equal((await get(path)).status, 400, path)
   assert.ok(calls.every(entry => entry === 'GET /v1/admin/me'))

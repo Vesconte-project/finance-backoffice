@@ -51,6 +51,8 @@ function readFailure(error: unknown, id: ReadOperationId): ReadFailure {
   unstable_rethrow(error)
   if (!(error instanceof AdminApiError)) return { state: 'unavailable' }
   const { status, code, message, retryAfter } = error
+  // The sign-in would send a live session straight back here.
+  if (code === 'SESSION_NOT_ACCEPTED') return { state: 'unavailable' }
   if (status === 401) throw error
   if (code === 'MALFORMED_RESPONSE') return { state: 'malformed' }
   if (status === 403) return { state: 'no_permission', permissions: OPERATIONS[id].permissions }

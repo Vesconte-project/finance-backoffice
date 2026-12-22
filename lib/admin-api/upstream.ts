@@ -22,7 +22,9 @@ function fixedMessage(status: number): string {
   return 'Administrative service is unavailable.'
 }
 
-export type AdminErrorCode = 'ADMINISTRATIVE_REQUEST_REFUSED' | 'INVALID_REQUEST' | 'UNKNOWN_OPERATION' | 'ORIGIN_REFUSED' | 'MALFORMED_RESPONSE'
+// SESSION_NOT_ACCEPTED: the identity provider gave a new token and the backend refused
+// that one too. The session is alive, so to sign in again would change nothing.
+export type AdminErrorCode = 'ADMINISTRATIVE_REQUEST_REFUSED' | 'SESSION_NOT_ACCEPTED' | 'INVALID_REQUEST' | 'UNKNOWN_OPERATION' | 'ORIGIN_REFUSED' | 'MALFORMED_RESPONSE'
 
 export class AdminApiError extends Error {
   readonly code: AdminErrorCode
@@ -106,7 +108,10 @@ export async function sendUpstream(operation: Operation, { baseUrl, params = {},
       response = await fetcher(url, { method: operation.method, headers, credentials: 'omit', cache: 'no-store', redirect: 'error',
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) })
     } catch { throw new AdminApiError(502) }
-    if (response.status === 401 && attempt === 0) continue
+    if (response.status === 401) {
+      if (attempt === 0) continue
+      throw new AdminApiError(401, { code: 'SESSION_NOT_ACCEPTED' })
+    }
     if (!response.ok) throw new AdminApiError(response.status, { retryAfter: readRetryAfter(response), message: await readRefusalReason(response) })
     return response
   }
