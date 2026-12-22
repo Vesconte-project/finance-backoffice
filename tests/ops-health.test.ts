@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { classify, dataDate, GROUPS, headline, isRunning, nextStep, order, otherRuns, readReason, reportedNoRows, statusOf, stepKey, STEPS, type HealthRow } from '../lib/ops/health'
+import { classify, dataDate, GROUPS, headline, isRunning, nextStep as stepOf, order, otherRuns, readReason, reportedNoRows, statusOf, stepKey, STEPS, type HealthRow } from '../lib/ops/health'
 import { REFUSED_REASONS } from '../lib/ops/refusal'
 
 type Run = NonNullable<HealthRow['last_run']>
@@ -12,9 +12,11 @@ const run = (overrides: Partial<Run> = {}): Run => ({ state_type: 'RUNNING', sta
 // The reasons that say the run finished.
 const FINISHED = ['run_returned_rows', 'output_not_verified', 'partial_output', 'receipt_ambiguous', 'output_source_unavailable']
 const row = (reason: string, headline: string, critical: boolean, overrides: Partial<HealthRow> = {}): HealthRow => ({
-  key: 'x', critical, headline, reason, triggered_by: null, expected_at: null, receiptsRead: true, evidence: [],
+  key: 'x', critical, headline, reason, triggered_by: null, expected_at: null, receiptsRead: true, evidence: [], schedule: { live_state: 'inactive' },
   last_run: reason === 'run_in_progress' ? run({ started_at: AT }) : FINISHED.includes(reason) ? run({ state_type: 'COMPLETED' }) : null, ...overrides,
 })
+// The step of a row that asks for something.
+const nextStep = (...input: Parameters<typeof stepOf>) => { const step = stepOf(...input); assert.ok(step, input[0].reason); return step }
 const title = (rows: HealthRow[], reading: Partial<Reading> = {}) => headline(rows, { alarms: [], hostRead: true, summary: 'UNKNOWN', allSourcesRead: true, ...reading })
 
 // reason, headline, group and part if critical, group if not
@@ -93,6 +95,9 @@ test('no problems needs every source, and HEALTHY everywhere', () => {
   assert.equal(title(healthy, { summary: 'HEALTHY', allSourcesRead: false }).h1, 'No known pipeline problems')
   assert.equal(title([...healthy, ...ok], { summary: 'HEALTHY' }).h1, 'No known pipeline problems')
   assert.equal(title([]).h1, 'No known pipeline problems')
+  // HEALTHY over a reason that does not prove it.
+  for (const reason of ['run_failed', 'a_new_code', 'run_in_progress', 'waiting_for_parent', 'partial_output', 'run_refused']) for (const critical of [true, false])
+    assert.doesNotMatch(title([...healthy, row(reason, 'HEALTHY', critical)], { summary: 'HEALTHY' }).h1, /^No pipeline problems/, reason)
 })
 
 test('without Prefect the pipelines count once, and the groups keep them all', () => {
@@ -223,6 +228,37 @@ test('every row that needs attention has a whole next step, and an unknown reaso
   for (const [key, step] of STEPS) assert.equal(step.length, 5, key)
 })
 
+// Every reason of the contract at 4dbdef4 (app/platform_admin_ops_api.py), those of C2, and the codes of a refusal.
+const CONTRACT = ['disabled_on_purpose', 'run_source_unavailable', 'run_failed', 'run_in_progress', 'run_cancelled', 'waiting_for_parent', 'not_triggered_or_not_seen', 'schedule_not_active', 'no_run_seen_tolerance_undecided',
+  'output_source_unavailable', 'receipt_ambiguous', 'receipt_failed', 'build_failed', 'partial_output', 'run_returned_rows', 'output_not_verified',
+  'run_refused', 'run_awaiting_retry', 'run_cancelling', 'run_not_started', 'schedule_retired', ...REFUSED_REASONS]
+const HEADLINES = ['STUCK', 'FAILED', 'MISSED_RUN', 'FALSE_SUCCESS', 'STALE', 'UNKNOWN', 'NOT_DUE', 'HEALTHY', 'NEW']
+
+test('only a reason outside the contract is one not known here, and a quiet row has no next step', () => {
+  const states = [undefined, null, ...['RUNNING', 'PENDING', 'PAUSED', 'CANCELLING', 'SCHEDULED', 'COMPLETED', 'FAILED', 'NEW'].map(state_type => run({ state_type }))]
+  for (const reason of [...CONTRACT, 'a_new_code']) for (const name of HEADLINES) for (const critical of [true, false]) for (const live_state of ['active', 'inactive', 'unknown']) for (const last_run of states) {
+    const one = row(reason, name, critical, { schedule: { live_state }, ...(last_run === undefined ? {} : { last_run }) }), said = JSON.stringify(one), step = stepOf(one)
+    assert.equal(step === null, ['progress', 'ran', 'off'].includes(classify(one).group), said)
+    assert.equal(stepKey(one) === null, step === null, said)
+    if (reason !== 'a_new_code') assert.ok(step?.key !== 'unknown' && !/reason not known|reason this page/.test(`${step?.line} ${step?.pane}`), said)
+    else if (step && ['FAILED', 'UNKNOWN', 'NOT_DUE', 'HEALTHY', 'NEW'].includes(name)) assert.equal(step.line, 'gave a reason not known here', said)
+  }
+  for (const [reason, name] of [['run_in_progress', 'UNKNOWN'], ['waiting_for_parent', 'UNKNOWN'], ['run_awaiting_retry', 'UNKNOWN'], ['run_returned_rows', 'UNKNOWN'], ['disabled_on_purpose', 'NOT_DUE'], ['schedule_retired', 'NOT_DUE']]) assert.equal(stepOf(row(reason, name, true)), null, reason)
+  for (const [reason, name] of [['run_returned_rows', 'NEW'], ['waiting_for_parent', 'FAILED']]) assert.equal(nextStep(row(reason, name, true)).line, 'gave a state that its reason does not explain')
+})
+
+test('a pipeline that is off, with an active schedule, is not verified', () => {
+  for (const critical of [true, false]) {
+    const at = (live_state: string, headline = 'NOT_DUE') => row('disabled_on_purpose', headline, critical, { schedule: { live_state } })
+    for (const live_state of ['inactive', 'missing', 'unknown']) assert.deepEqual([classify(at(live_state)).group, statusOf(at(live_state)).label], ['off', 'Off'], live_state)
+    assert.deepEqual(classify(at('active')), critical ? { group: 'attention', part: 'unverified' } : { group: 'unverified', part: null })
+    assert.deepEqual(statusOf(at('active')), { status: 'unknown', label: 'Not verified' })
+    assert.equal(nextStep(at('active')).pane, 'The registry says this pipeline is off, but its schedule is active.')
+    assert.equal(title([row('run_returned_rows', 'HEALTHY', true), at('active')], { summary: 'HEALTHY' }).h1, critical ? 'No known pipeline problems, 1 not verified' : 'No known pipeline problems')
+  }
+  for (const reason of ['off_but_active', 'unexplained']) assert.equal(readReason(row(reason, 'UNKNOWN', true)), 'unknown', 'a name made here')
+})
+
 test('since is a served time, or it says that nothing serves it', () => {
   const due = '2026-12-21T23:10:00Z', parent = { expected_at: due, last_run: run({ state_type: 'COMPLETED', ended_at: '2026-12-21T23:32:00Z' }) }, words = { parent: 'Nightly sources' }
   const child = row('not_triggered_or_not_seen', 'UNKNOWN', true, { expected_at: due })
@@ -273,8 +309,8 @@ test('the order is parent, child, then by severity, and never drops a row', () =
 
 test('the severity order is the one of the specification, then weight, age and key', () => {
   const list = [['STUCK', 'run_failed'], ['FAILED', 'run_failed'], ['FAILED', 'build_failed'], ['FAILED', 'receipt_failed'], ['MISSED_RUN', 'x'], ['FALSE_SUCCESS', 'x'], ['STALE', 'x'], ['UNKNOWN', 'run_refused'], ['UNKNOWN', 'not_triggered_or_not_seen'],
-    ['UNKNOWN', 'no_run_seen_tolerance_undecided'], ['UNKNOWN', 'run_not_started'], ['UNKNOWN', 'schedule_not_active'], ['UNKNOWN', 'run_cancelled'], ['UNKNOWN', 'run_cancelling'], ['UNKNOWN', 'output_not_verified'], ['UNKNOWN', 'partial_output'],
-    ['UNKNOWN', 'receipt_ambiguous'], ['UNKNOWN', 'output_source_unavailable'], ['UNKNOWN', 'run_source_unavailable'], ['UNKNOWN', 'new']].map(([name, reason], index) => row(reason, name, true, { key: `k${index}` }))
+    ['UNKNOWN', 'no_run_seen_tolerance_undecided'], ['UNKNOWN', 'run_not_started'], ['UNKNOWN', 'schedule_not_active'], ['NOT_DUE', 'disabled_on_purpose'], ['UNKNOWN', 'run_cancelled'], ['UNKNOWN', 'run_cancelling'], ['UNKNOWN', 'output_not_verified'], ['UNKNOWN', 'partial_output'],
+    ['UNKNOWN', 'receipt_ambiguous'], ['UNKNOWN', 'output_source_unavailable'], ['UNKNOWN', 'run_source_unavailable'], ['NEW', 'run_returned_rows'], ['UNKNOWN', 'new']].map(([name, reason], index) => row(reason, name, true, { key: `k${index}`, schedule: { live_state: 'active' } }))
   assert.deepEqual(order([...list].reverse()).map(({ key }) => key), list.map(({ key }) => key))
   const failed = (key: string, critical: boolean, ended_at: string | null) => row('run_failed', 'FAILED', critical, { key, last_run: run({ state_type: 'FAILED', ended_at }) })
   assert.deepEqual(order([failed('d', false, '2026-12-20T00:00:00Z'), failed('c', true, null), failed('b', true, null), failed('a', true, AT)]).map(({ key }) => key), ['a', 'b', 'c', 'd'])

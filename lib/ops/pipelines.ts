@@ -1,5 +1,5 @@
 import { newestSession, type OpsPipelines, type PipelineRow } from '../answers/ops-pipelines'
-import { classify, dataDate, nextStep, NO_WRITE_CHECK, readReason, stepKey, type HealthRow, type NextStep } from './health'
+import { classify, dataDate, isQuiet, nextStep, NO_WRITE_CHECK, readReason, stepKey, type HealthRow, type NextStep } from './health'
 
 // What the backoffice says about each pipeline, by the key of the backend registry. A key
 // that is not here shows itself.
@@ -48,7 +48,8 @@ export function flowName(flow: string): string {
 export type Written = { time: (instant: string) => string | null; day: (date: string) => string | null; duration: (seconds: number) => string | null }
 
 // The next step of a row with its values: the only way to write it, here and in every page.
-export function pipelineStep(row: PipelineRow, { pipelines, settled_sessions }: Pick<OpsPipelines, 'pipelines' | 'settled_sessions'>, written: Written): NextStep {
+// Null when the row asks for nothing.
+export function pipelineStep(row: PipelineRow, { pipelines, settled_sessions }: Pick<OpsPipelines, 'pipelines' | 'settled_sessions'>, written: Written): NextStep | null {
   const { started_at: started, ended_at: ended } = row.last_run ?? { started_at: null, ended_at: null }
   const seconds = started && ended ? (Date.parse(ended) - Date.parse(started)) / 1000 : -1
   const data = dataDate(row), session = newestSession(settled_sessions ?? [], row.key)
@@ -81,14 +82,15 @@ function nightOf(row: PipelineRow, pipelines: readonly PipelineRow[]): string | 
 // "Clears when". Null: not known. Undefined: the row is running, ran or is off, so it
 // waits for nothing.
 export function clearsWhen(row: PipelineRow, { pipelines, settled_sessions }: Pick<OpsPipelines, 'pipelines' | 'settled_sessions'>, day: Written['day']): string | null | undefined {
-  if (!['attention', 'unverified'].includes(classify(row).group)) return undefined
+  if (isQuiet(row)) return undefined
   if (row.key === 'feature-build-daily') {
     const night = nightOf(row, pipelines), date = night && day(night)
     return date ? `All three builds for ${date} succeed` : 'All three builds succeed'
   }
   switch (stepKey(row)) {
-    case 'unknown': return null
+    case 'unknown': case 'unexplained': return null
     case 'refused': return 'A run is admitted and completes'
+    case 'off_but_active': return 'The registry and the schedule agree'
     case 'schedule_not_active': return 'The schedule is active and a run is seen'
     case 'run_source_unavailable': case 'output_source_unavailable': return 'The source answers again'
     case 'STALE': {

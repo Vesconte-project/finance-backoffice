@@ -6,7 +6,7 @@ import { isRefused } from './refusal'
 
 type Run = Pick<PipelineRun, 'state_type' | 'state_name' | 'started_at' | 'ended_at' | 'outcome' | 'state_since'>
 type Proof = Pick<PipelineProof, 'source' | 'kind' | 'status' | 'value'>
-export type HealthRow = Pick<PipelineRow, 'key' | 'critical' | 'headline' | 'reason' | 'triggered_by' | 'expected_at' | 'receiptsRead'> & { last_run: Run | null; evidence: readonly Proof[] }
+export type HealthRow = Pick<PipelineRow, 'key' | 'critical' | 'headline' | 'reason' | 'triggered_by' | 'expected_at' | 'receiptsRead'> & { last_run: Run | null; evidence: readonly Proof[]; schedule: Pick<PipelineRow['schedule'], 'live_state'> }
 
 export const GROUPS = ['attention', 'progress', 'unverified', 'ran', 'off'] as const
 export type Group = typeof GROUPS[number]
@@ -20,14 +20,16 @@ export const NO_WRITE_CHECK: readonly string[] = ['dataops-daily']
 // or CANCELLING, so the state of the run decides what is said (C2: `outcome`). Everything
 // below reads the reason through here. The names made here are not codes of the backend:
 // one that is served is not known.
-const MADE = ['run_pending', 'run_paused', 'run_state_unknown', 'refused', 'no_rows']
+const MADE = ['run_pending', 'run_paused', 'run_state_unknown', 'refused', 'no_rows', 'off_but_active', 'unexplained']
 const BY_STATE = new Map([['RUNNING', 'run_in_progress'], ['PENDING', 'run_pending'], ['PAUSED', 'run_paused'], ['CANCELLING', 'run_cancelling'], ['AWAITING_RETRY', 'run_awaiting_retry'], ['NOT_STARTED', 'run_not_started']])
 
 const FINISHED = ['run_returned_rows', 'output_not_verified', 'partial_output', 'receipt_ambiguous', 'output_source_unavailable']
 
-export function readReason({ reason, last_run: run }: Pick<HealthRow, 'reason' | 'last_run'>): string {
+export function readReason({ reason, last_run: run, schedule }: Pick<HealthRow, 'reason' | 'last_run' | 'schedule'>): string {
   const state = String(run?.outcome ?? run?.state_type ?? '').toUpperCase()
   if (MADE.includes(reason)) return 'unknown'
+  // The registry says off, and Prefect still starts it: neither is taken as the truth.
+  if (reason === 'disabled_on_purpose' && schedule.live_state === 'active') return 'off_but_active'
   if (reason === 'run_in_progress') {
     if (run && state === 'SCHEDULED' && run.outcome == null) {
       if (run.state_name === 'AwaitingRetry') return 'run_awaiting_retry'
@@ -43,7 +45,7 @@ export function readReason({ reason, last_run: run }: Pick<HealthRow, 'reason' |
 }
 
 // "{duration} so far" and the open bar.
-export const isRunning = (row: Pick<HealthRow, 'reason' | 'last_run'>): boolean => readReason(row) === 'run_in_progress' && Boolean(row.last_run?.started_at)
+export const isRunning = (row: Pick<HealthRow, 'reason' | 'last_run' | 'schedule'>): boolean => readReason(row) === 'run_in_progress' && Boolean(row.last_run?.started_at)
 
 const BAD = ['STUCK', 'FAILED', 'MISSED_RUN', 'FALSE_SUCCESS', 'STALE']
 const NOT_BAD = ['UNKNOWN', 'NOT_DUE', 'HEALTHY']
@@ -66,6 +68,9 @@ export function classify(row: HealthRow): { group: Group; part: Part | null } {
   // An unknown reason ends here too.
   return unverified
 }
+
+// A row that is running, waits, ran or is off asks for nothing.
+export const isQuiet = (row: HealthRow): boolean => !['attention', 'unverified'].includes(classify(row).group)
 
 // The mark and the word of a row.
 export type HealthStatus =
@@ -136,7 +141,7 @@ export function headline(rows: readonly HealthRow[], { alarms, hostRead, summary
   // A bad summary, or one with a word not known here, that nothing in the list explains.
   const unexplained = !problems && !suspected && !NOT_BAD.includes(summary) && !(summary === 'FAILED' && refused)
   if (!problems && !suspected) {
-    const clean = !parts.length && allSourcesRead && rows.length > 0 && rows.every((row, index) => row.headline === 'HEALTHY' || classes[index].group === 'off')
+    const clean = !parts.length && allSourcesRead && rows.length > 0 && rows.every((row, index) => classes[index].group === 'off' || (classes[index].group === 'ran' && row.headline === 'HEALTHY'))
     parts.unshift(unexplained ? 'Pipeline problem reported, not listed' : clean ? 'No pipeline problems' : 'No known pipeline problems')
   }
   return { h1: parts.join(', '), groups, total: rows.length, problems, suspected, refused, unverified, unread, unexplained }
@@ -167,6 +172,7 @@ export const STEPS: ReadonlyMap<string, Step> = new Map<string, Step>([
   ['not_triggered_or_not_seen', ['no run seen. {parent} starts it', 'parent', 'See {parent}', 'parent', '{parent} starts this pipeline, and no run was seen after it.']],
   ['no_run_seen_tolerance_undecided', ['no run seen, due {due}', 'expected_at', RECENT, 'runs', 'A run was due and none was seen.']],
   ['schedule_not_active', ['its schedule is not active', 'none', RECENT, 'runs', 'Prefect does not report an active schedule. Ask {owner} if this is planned.']],
+  ['off_but_active', ['is off in the registry, but its schedule is active', 'none', RECENT, 'runs', 'The registry says this pipeline is off, but its schedule is active.']],
   ['run_source_unavailable', ['could not be checked', 'none', 'Read again', 'reload', 'Prefect did not answer, so the last run is not known.']],
   // These four follow the headline, whatever the reason says.
   ['STUCK', ['is stuck', 'started_at', RUN, 'run', 'The run started and is not moving.']],
@@ -174,6 +180,8 @@ export const STEPS: ReadonlyMap<string, Step> = new Map<string, Step>([
   ['FALSE_SUCCESS', ['finished without new data', 'ended_at', RUN, 'run', 'The run finished, but its data did not move.']],
   // `as_of` of the session is when a run last looked at the calendar, not when the data fell behind.
   ['STALE', ['is behind. Data stops at {data}', 'none', RUN, 'run', 'The newest price is from {data}. The {session} session has closed.']],
+  // The reason is known, and it does not ask for attention: the headline does, or is not known.
+  ['unexplained', ['gave a state that its reason does not explain', 'none', RECENT, 'runs', 'The backend gave a state that its reason does not explain.']],
   ['unknown', ['gave a reason not known here', 'none', RECENT, 'runs', 'The backend gave a reason this page does not know. The code is below.']],
 ])
 
@@ -193,14 +201,16 @@ export function reportedNoRows({ evidence, receiptsRead }: Pick<HealthRow, 'evid
   return receiptsRead && written.length > 0 && written.every(({ status, value }) => ['fresh', 'success'].includes(status) && /^0+$/.test(value ?? ''))
 }
 
-// The entry of the table for a row.
-export function stepKey(row: HealthRow): string {
+// The entry of the table for a row. Null when the row asks for nothing.
+export function stepKey(row: HealthRow): string | null {
+  if (isQuiet(row)) return null
   const reason = readReason(row)
   if (wasRefused(row)) return 'refused'
   if (['STUCK', 'MISSED_RUN', 'FALSE_SUCCESS', 'STALE'].includes(row.headline)) return row.headline
   if (reason === 'output_not_verified' && reportedNoRows(row)) return 'no_rows'
   // A headline is not a reason.
-  return STEPS.has(reason) && !HEADLINES.has(reason) ? reason : 'unknown'
+  if (STEPS.has(reason) && !HEADLINES.has(reason)) return reason
+  return REASONS.has(reason) || isRefused(reason) ? 'unexplained' : 'unknown'
 }
 
 type Parent = Pick<HealthRow, 'expected_at' | 'last_run'> | null
@@ -228,8 +238,9 @@ export type NextStep = {
   pane: string
 }
 
-export function nextStep(row: HealthRow, { parent = null, words = {} }: { parent?: Parent; words?: StepWords } = {}): NextStep {
+export function nextStep(row: HealthRow, { parent = null, words = {} }: { parent?: Parent; words?: StepWords } = {}): NextStep | null {
   let key = stepKey(row)
+  if (key === null) return null
   if (key === 'not_triggered_or_not_seen' && !words.parent) key = 'no_run_seen_tolerance_undecided'
   const [text, since, action, to, sentence] = STEPS.get(key)!
   let line = text, pane = sentence
@@ -254,16 +265,19 @@ function fill(text: string, words: StepWords): string {
 // ---- The order of what needs attention. The alarms of the host stand before all of it.
 
 const RANK = ['STUCK', 'run_failed', 'build_failed', 'receipt_failed', 'MISSED_RUN', 'FALSE_SUCCESS', 'STALE', 'refused', 'not_triggered_or_not_seen', 'no_run_seen_tolerance_undecided', 'run_not_started',
-  'schedule_not_active', 'run_cancelled', 'run_cancelling', 'run_paused', 'no_rows', 'output_not_verified', 'partial_output', 'receipt_ambiguous', 'output_source_unavailable', 'run_source_unavailable',
-  'run_state_unknown', 'unknown']
+  'schedule_not_active', 'off_but_active', 'run_cancelled', 'run_cancelling', 'run_paused', 'no_rows', 'output_not_verified', 'partial_output', 'receipt_ambiguous', 'output_source_unavailable', 'run_source_unavailable',
+  'run_state_unknown', 'unexplained', 'unknown']
 
 // `cause` is the row right above, when it should have started this one.
 export function order(rows: readonly HealthRow[]): { key: string; cause: string | null }[] {
   const all = new Map(rows.map(row => [row.key, row]))
-  // An unknown reason of a failure stands with the failures.
-  const rank = (row: HealthRow) => row.headline === 'FAILED' && stepKey(row) === 'unknown' ? 1 : RANK.indexOf(stepKey(row))
+  // A failure that its reason does not explain stands with the failures.
+  const rank = (row: HealthRow) => {
+    const key = stepKey(row) ?? 'unknown'
+    return row.headline === 'FAILED' && ['unexplained', 'unknown'].includes(key) ? 1 : RANK.indexOf(key)
+  }
   const time = (row: HealthRow) => {
-    const since = nextStep(row, { parent: all.get(row.triggered_by ?? '') ?? null, words: { parent: 'x' } }).since
+    const since = nextStep(row, { parent: all.get(row.triggered_by ?? '') ?? null, words: { parent: 'x' } })?.since
     return since ? Date.parse(since) : Infinity
   }
   const compare = (a: HealthRow, b: HealthRow) => rank(a) - rank(b) || Number(b.critical) - Number(a.critical) || (time(a) === time(b) ? 0 : time(a) - time(b)) || (a.key < b.key ? -1 : 1)

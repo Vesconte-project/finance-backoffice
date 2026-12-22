@@ -63,7 +63,7 @@ test('a flow has the name of its pipeline, unless several share it', () => {
 })
 
 test('the next step takes its values from the row and its parent', () => {
-  const step = (rows: Row[], overrides: Row = {}) => { const read = answer(rows, overrides); return pipelineStep(read.pipelines[0], read, written) }
+  const step = (rows: Row[], overrides: Row = {}) => { const read = answer(rows, overrides); const next = pipelineStep(read.pipelines[0], read, written); assert.ok(next); return next }
   assert.equal(step([pipeline('fx-daily', 'run_failed', { headline: 'FAILED' })]).line, 'failed after 21 min')
   for (const last_run of [run({ started_at: null }), run({ ended_at: '2026-12-21T17:00:00Z' })]) assert.equal(step([pipeline('fx-daily', 'run_failed', { headline: 'FAILED', last_run })]).line, 'failed')
   const child = pipeline('feature-build-daily', 'not_triggered_or_not_seen', { last_run: null }), waiting = step([child, pipeline('dataops-daily', 'run_failed')])
@@ -74,6 +74,20 @@ test('the next step takes its values from the row and its parent', () => {
   assert.deepEqual([behind.line, behind.since, behind.sinceServed, behind.pane], ['is behind. Data stops at day 2026-12-18', null, false, 'The newest price is from day 2026-12-18. The day 2026-12-21 session has closed.'])
   assert.equal(step([stale], { settled_sessions: [] }).pane, 'The data is older than the last closed session.')
   assert.equal(step([pipeline('fx-daily', 'schedule_not_active')]).pane, 'Prefect does not report an active schedule. Ask data-ops if this is planned.')
+})
+
+test('a row that asks for nothing has no next step, and nothing to clear', () => {
+  const running = { last_run: run({ state_type: 'RUNNING', state_name: 'Running', ended_at: null }) }, idle = pipeline('fx-daily', 'x').schedule as Row
+  for (const [key, reason, overrides] of [['earnings-daily', 'run_in_progress', running], ['macro-daily', 'run_in_progress', { last_run: run({ state_type: 'PENDING' }) }], ['feature-build-daily', 'waiting_for_parent', { last_run: null }], ['fx-daily', 'run_returned_rows', {}],
+    ['listing-lifecycle-probe', 'output_not_verified', {}], ['daily-production-inference', 'disabled_on_purpose', { headline: 'NOT_DUE', schedule: { ...idle, live_state: 'inactive' } }]] as const) {
+    const read = answer([pipeline(key, reason, overrides)])
+    assert.deepEqual([pipelineStep(read.pipelines[0], read, written), clearsWhen(read.pipelines[0], read, written.day)], [null, undefined], key)
+  }
+  const read = answer([pipeline('daily-production-inference', 'disabled_on_purpose', { headline: 'NOT_DUE', last_run: null })])
+  assert.equal(statusOf(read.pipelines[0]).label, 'Not verified')
+  assert.equal(pipelineStep(read.pipelines[0], read, written)?.pane, 'The registry says this pipeline is off, but its schedule is active.')
+  assert.equal(clearsWhen(read.pipelines[0], read, written.day), 'The registry and the schedule agree')
+  assert.equal(clears('fx-daily', 'run_returned_rows', { headline: 'NEW' }), null)
 })
 
 test('what clears a row follows its reason and its proof', () => {
@@ -116,7 +130,7 @@ test('how long the data is behind does not follow the last look at the calendar'
 
 test('the label of the effect and the note of a quiet row follow the group', () => {
   const read = (key: string, reason: string, overrides: Row = {}) => answer([pipeline(key, reason, overrides)]).pipelines[0]
-  assert.deepEqual([['fx-daily', 'run_cancelled'], ['fx-daily', 'waiting_for_parent'], ['listing-lifecycle-probe', 'run_cancelled'], ['fx-daily', 'run_returned_rows'], ['fx-daily', 'disabled_on_purpose']].map(([key, reason]) => effectLabel(read(key, reason))),
+  assert.deepEqual([['fx-daily', 'run_cancelled'], ['fx-daily', 'waiting_for_parent'], ['listing-lifecycle-probe', 'run_cancelled'], ['fx-daily', 'run_returned_rows'], ['event-observations-daily', 'schedule_retired']].map(([key, reason]) => effectLabel(read(key, reason))),
     ['Effect on readers', 'Effect on readers', 'Effect on readers', 'If it fails', 'If it fails'])
   assert.equal(stateNote(read('fx-daily', 'run_in_progress', { last_run: run({ state_type: 'PENDING' }) })), 'The run is pending in Prefect.')
   assert.equal(stateNote(read('fx-daily', 'run_awaiting_retry')), 'The run stopped and will be tried again.')
