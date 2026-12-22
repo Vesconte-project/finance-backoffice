@@ -140,9 +140,9 @@ const ALL = (Object.entries(OPERATIONS) as [OperationId, Operation][]).map(([id,
 })
 const call = ({ operation, path, body }: typeof ALL[number]) => !operation.browser ? onServer(path) : operation.method === 'GET' ? get(path) : post(path, JSON.stringify(body ?? {}))
 
-test('the app has one operation route and one aggregate, and no other handler', () => {
+test('the app has one operation route and no other handler', () => {
   const files = readdirSync('app', { recursive: true, encoding: 'utf8' }).filter(file => /(?:^|\/)route\.[jt]sx?$/.test(file)).sort()
-  assert.deepEqual(files, ['api/admin/[...operation]/route.ts', 'api/sidebar-state/route.ts'])
+  assert.deepEqual(files, ['api/admin/[...operation]/route.ts'])
   assert.deepEqual(Object.keys(route).sort(), ['GET', 'POST'])
 })
 

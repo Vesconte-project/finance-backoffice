@@ -77,11 +77,6 @@ export function openResource(body: OperationInput<'resource-access'>['body']): P
   return send('POST', 'resource-access', { body })
 }
 
-// The navigation dots, one answer built by the server from several operations.
-export async function readSidebarState(): Promise<unknown> {
-  return readJson(await request('/api/sidebar-state', 'GET', undefined))
-}
-
 export type OperationState<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: FailureState; error: AdminRequestError }
 
 // One reading as a state. When `parse` throws, the state is malformed.

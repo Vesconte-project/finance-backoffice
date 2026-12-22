@@ -1,146 +1,12 @@
+/*
+ * The sheet of the old pages, only inside them: the shell around them has its own.
+ * They have no dark version, so their layout keeps them light. Goes away with this folder.
+ */
 @layer legacy {
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
-  background:
-    radial-gradient(circle at top left, rgba(125, 211, 252, 0.12), transparent 24%),
-    linear-gradient(180deg, #eef4fb 0%, #f6f8fc 40%, #f8fafc 100%);
-  color: #0f172a;
-}
-
-.app-shell {
-  display: flex;
-  height: 100vh;
-  min-width: 0;
-}
-
-.app-main {
-  flex: 1;
-  min-width: 0;
-  overflow-y: auto;
-}
-
-.auth-row {
-  display: flex;
-  justify-content: flex-end;
-  padding: 12px 16px 0;
-}
-
-.sidebar-shell {
-  width: 192px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  overflow-y: auto;
-  border-right: 1px solid #27272a;
-  background: #09090b;
-  color: #f4f4f5;
-}
-
-.sidebar-brand {
-  padding: 16px;
-  border-bottom: 1px solid #27272a;
-}
-
-.sidebar-title {
-  color: #71717a;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.sidebar-env {
-  display: inline-flex;
-  width: auto;
-  margin-top: 8px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: #27272a;
-  color: #a1a1aa;
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.sidebar-nav {
-  flex: 1;
-  padding: 8px 0;
-}
-
-.sidebar-section {
-  margin-bottom: 4px;
-}
-
-.sidebar-section-label {
-  padding: 6px 16px;
-  color: #52525b;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.sidebar-link {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 6px;
-  padding: 7px 10px;
-  border-radius: 4px;
-  color: #71717a;
-  font-size: 12px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.sidebar-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  flex-shrink: 0;
-  border-radius: 999px;
-}
-
-.sidebar-dot.green {
-  background: #34d399;
-}
-
-.sidebar-dot.amber {
-  background: #fbbf24;
-}
-
-.sidebar-dot.red {
-  background: #f87171;
-}
-
-.sidebar-dot.gray {
-  background: #52525b;
-}
-
-.sidebar-link:hover {
-  background: #18181b;
-  color: #d4d4d8;
-}
-
-.sidebar-link.active {
-  background: #27272a;
-  color: #f4f4f5;
-}
-
-.sidebar-link-label {
-  flex: 1;
-  min-width: 0;
-}
-
-.sidebar-footer {
-  padding: 12px 16px;
-  border-top: 1px solid #27272a;
-  color: #52525b;
-  font-size: 10px;
-}
+.old-pages {
+align-self: start;
+min-width: 0;
+min-height: 100%;
 
 .container {
   width: min(100% - 32px, 1580px);
@@ -488,6 +354,7 @@ button:disabled {
 
 .relationship-map-tabs {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 6px;
   width: auto;
   max-width: 100%;
@@ -1220,16 +1087,6 @@ details summary {
   color: transparent;
 }
 
-@keyframes skeleton-pulse {
-  0% {
-    background-position: 200% 0;
-  }
-
-  100% {
-    background-position: -200% 0;
-  }
-}
-
 .calendar-swatch.not-expected {
   background: #f8fafc;
   border-color: #e2e8f0;
@@ -1256,25 +1113,6 @@ details summary {
 }
 
 @media (max-width: 900px) {
-  .app-shell {
-    display: block;
-    height: auto;
-  }
-
-  .app-main {
-    overflow: visible;
-  }
-
-  .sidebar-shell {
-    width: 100%;
-    height: auto;
-  }
-
-  .sidebar-nav {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .row {
     grid-template-columns: 1fr;
   }
@@ -1309,6 +1147,17 @@ details summary {
 
   .detail-panel {
     position: static;
+  }
+}
+}
+
+@keyframes skeleton-pulse {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
   }
 }
 }

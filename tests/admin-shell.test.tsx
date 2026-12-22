@@ -3,12 +3,14 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import type { AppShellProps } from '@/components/shell/AppShell'
 import { afterEach, beforeEach, test, vi } from 'vitest'
 
 const scenarios = ['admin', 'denied', 'missing-permission', 'malformed', 'signed-out', 'token-refused', 'unavailable'] as const
 type Scenario = typeof scenarios[number]
 
 const counts = { sessionReads: 0, backendCalls: 0, navigationImports: 0 }
+let shell: Partial<AppShellProps>
 
 // Only Clerk, the backend and the navigation are replaced: the layout, the
 // admission and the backend client under test are the real modules.
@@ -21,12 +23,13 @@ function arrange(scenario: Scenario) {
   vi.doMock('@clerk/nextjs', () => ({
     SignInButton: ({ children }: { children: ReactNode }) => <div data-sign-in="">{children}</div>,
     SignOutButton: ({ children }: { children: ReactNode }) => <div data-sign-out="">{children}</div>,
-    UserButton: () => <button type="button">Account</button>,
   }))
-  vi.doMock('@/components/layout/Sidebar', () => {
+  vi.doMock('next/headers', () => ({ cookies: async () => ({ get: (name: string) => ({ value: name === 'vesconte_sidebar' ? 'rail' : 'other' }) }) }))
+  vi.doMock('@/components/shell/LazyShell', () => {
     counts.navigationImports++
-    return { Sidebar: () => <nav>Administrative navigation</nav> }
+    return { default: ({ children, ...props }: AppShellProps) => { shell = props; return <><nav>Administrative navigation</nav>{children}</> } }
   })
+  vi.doMock('@/components/shell/ShellReadings', () => ({ default: () => <i>Readings</i> }))
   vi.stubGlobal('fetch', async (url: URL) => {
     counts.backendCalls++
     assert.equal(String(url), 'https://backend.fixture.invalid/v1/admin/me')
@@ -48,7 +51,7 @@ const expectedCalls = (scenario: Scenario) => ({ 'signed-out': 0, 'token-refused
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
-  for (const id of ['@clerk/nextjs/server', '@clerk/nextjs', '@/components/layout/Sidebar']) vi.doUnmock(id)
+  for (const id of ['@clerk/nextjs/server', '@clerk/nextjs', 'next/headers', '@/components/shell/LazyShell', '@/components/shell/ShellReadings']) vi.doUnmock(id)
 })
 
 test.each(scenarios)('admin shell: %s', async (scenario) => {
@@ -66,18 +69,24 @@ test.each(scenarios)('admin shell: %s', async (scenario) => {
   assert.equal(counts.navigationImports, admitted ? 1 : 0, 'denial must not import panel navigation')
   assert.equal(panelRenders, admitted ? 1 : 0)
   if (admitted) {
-    assert.match(html, /Administrative navigation.*Private panel/)
+    assert.match(html, /Administrative navigation.*Readings.*Private panel/)
+    assert.deepEqual(shell.permissions, ['backoffice.access'])
+    assert.equal(shell.initialCollapsed, true)
+    assert.equal(shell.environment, null)
+    assert.deepEqual(shell.sources, [])
     return
   }
-  assert.doesNotMatch(html, /Administrative navigation|Private panel|app-shell/)
-  assert.match(html, scenario === 'signed-out' ? /Sign in/ : /Sign out/)
+  assert.doesNotMatch(html, /Administrative navigation|Private panel|Readings/)
+  // A backend that refuses a live session is not a signed-out person.
+  assert.match(html, new RegExp(`data-admin-refusal="${{ 'signed-out': 'signed-out', denied: 'denied', 'missing-permission': 'denied' }[scenario as string] ?? 'unavailable'}"`))
+  assert.match(html, scenario === 'signed-out' ? /Sign in<\/button>/ : /Sign out<\/button>/)
   assert.match(html, ['unavailable', 'malformed', 'token-refused'].includes(scenario) ? /temporarily unavailable/ : /Administrative access required/)
 })
 
 test('the layout loads nothing but the admission before the decision', () => {
   const source = readFileSync('app/(admin)/layout.tsx', 'utf8')
   assert.deepEqual([...source.matchAll(/^import .* from '([^']+)'$/gm)].map(match => match[1]).sort(),
-    ['@/lib/admin-access', '@/lib/sidebar-state', '@clerk/nextjs'])
+    ['@/components/shell/AccessAction', '@/components/shell/AccessScreen', '@/lib/admin-access', 'next/headers', 'react'])
 })
 
 test('server verifier distinguishes missing permission, malformed data, and no session', async () => {

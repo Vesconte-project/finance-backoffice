@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { test } from 'vitest'
-import OperationsWorkspace from '../app/(admin)/operations/ui'
+import OperationsWorkspace from '../app/(admin)/(old)/operations/ui'
 import { normalizePrefectOverview } from '../lib/prefect-overview'
 
 const render = (payload: unknown) => renderToStaticMarkup(<OperationsWorkspace adminActor="fixture" overview={normalizePrefectOverview(payload)} />)

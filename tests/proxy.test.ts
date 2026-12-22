@@ -21,7 +21,7 @@ const run = (path: string, method = 'GET') => proxy(new NextRequest(`https://bac
 beforeEach(() => { userId = null; handshake = false; protectedPaths = [] })
 
 test('an API route without a session answers 401 in JSON and never redirects', async () => {
-  for (const renewing of [false, true]) for (const [path, method] of [['/api/admin/contracts.read', 'GET'], ['/api/admin/tickers.request', 'POST'], ['/api/sidebar-state', 'GET'], ['/api', 'GET']]) {
+  for (const renewing of [false, true]) for (const [path, method] of [['/api/admin/contracts.read', 'GET'], ['/api/admin/tickers.request', 'POST'], ['/api/admin/market.index', 'GET'], ['/api', 'GET']]) {
     handshake = renewing
     const response = await run(path, method)
     assert.equal(response?.status, 401)
@@ -40,5 +40,5 @@ test('pages stay protected by Clerk, except sign-in', async () => {
 
 test('an API route with a session goes on', async () => {
   userId = 'fixture-user'
-  assert.equal((await run('/api/sidebar-state'))?.headers.get('x-middleware-next'), '1')
+  assert.equal((await run('/api/admin/market.index'))?.headers.get('x-middleware-next'), '1')
 })

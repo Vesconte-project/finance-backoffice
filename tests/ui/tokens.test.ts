@@ -13,7 +13,7 @@ function block(selector: string): Map<string, string> {
   }))
 }
 
-const light = block('.app-shell')
+const light = block("[data-theme='light']")
 const dark = block(":root[data-theme='dark']")
 
 type Rgb = [number, number, number]

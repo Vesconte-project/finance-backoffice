@@ -11,8 +11,7 @@ type Rule = 'literal-colour' | 'inline-colour' | 'unknown-token' | 'font-family'
  */
 const INHERITED: Record<string, readonly Rule[]> = {
   'app/components/backoffice-health-panel.tsx': ['font-weight'],
-  'app/globals.css': ['font-family', 'font-weight', 'literal-colour'],
-  'components/layout/Sidebar.tsx': ['old-brand'],
+  'app/(admin)/(old)/old.css': ['font-weight', 'literal-colour'],
   'components/relationship-map/RelationshipMapFrontierPanel.tsx': ['native-dialog'],
 }
 
@@ -20,7 +19,7 @@ const TOKENS = 'app/styles/tokens.css'
 /** The one place that draws icons. */
 const ICONS = 'components/ui/Icon.tsx'
 /** Its variables belong to the old pages. */
-const OLD_SHEET = 'app/globals.css'
+const OLD_SHEET = 'app/(admin)/(old)/old.css'
 /** Drawn by the browser outside the page, where no token reaches. */
 const BRAND_FILES = ['app/icon.svg']
 /** Its examples below break every rule on purpose. */

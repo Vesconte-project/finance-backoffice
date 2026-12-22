@@ -8,8 +8,7 @@
  * appear twice; tests/ui/tokens.test.ts keeps both copies equal.
  */
 :root,
-[data-theme='light'],
-.app-shell {
+[data-theme='light'] {
   color-scheme: light;
 
   --bg: #f2f3f5;

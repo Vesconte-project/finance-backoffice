@@ -73,7 +73,7 @@ const SCREENS: [name: string, operation: string, load: () => Promise<Screen>][] 
   ['atlas health', 'relationship-map.source-health', atlas('source-health')],
   ['atlas coverage', 'relationship-map.coverage', atlas('coverage')],
   ['atlas frontier', 'relationship-map.frontier', atlas('frontier')],
-  ['daily inference', 'models.daily-inference', async () => (await import('@/app/(admin)/production/daily-inference/ui')).default as Screen],
+  ['daily inference', 'models.daily-inference', async () => (await import('@/app/(admin)/(old)/production/daily-inference/ui')).default as Screen],
   ['filings', 'market.filings/AAPL', async () => (await import('@/components/filings/FilingsWorkspace')).FilingsWorkspace],
   ['financial statements', 'market.financial-statements/AAPL', async () => (await import('@/components/financial-statements/FinancialStatementsWorkspace')).FinancialStatementsWorkspace],
   ['corporate actions', 'market.corporate-actions/AAPL', async () => (await import('@/components/corporate-actions/CorporateActionsWorkspace')).CorporateActionsWorkspace],

@@ -5,7 +5,6 @@ import { fontVariables } from '@/app/fonts'
 import { THEME_COOKIE, parseTheme } from '@/lib/ui/theme'
 import './styles/tokens.css'
 import './styles/base.css'
-import './globals.css'
 
 export const metadata: Metadata = {
   title: { default: 'Vesconte Backoffice', template: '%s · Vesconte Backoffice' },
