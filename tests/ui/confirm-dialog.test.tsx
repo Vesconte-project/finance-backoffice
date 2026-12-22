@@ -1,0 +1,162 @@
+// @vitest-environment jsdom
+import { StrictMode, useState, type ComponentProps } from 'react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeAll, expect, test, vi } from 'vitest'
+import ConfirmDialog, { type ConfirmOutcome } from '@/components/ui/ConfirmDialog'
+import { installDialog } from './dialog'
+
+beforeAll(installDialog)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
+
+type Props = ComponentProps<typeof ConfirmDialog>
+
+function Page({ onClose, ...props }: Partial<Props>) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>Dry run</button>
+      <ConfirmDialog
+        title="Dry run the Europe price repair?" target="Every active ticker in Europe" effect="Nothing" effectLabel="Writes" environment="Staging"
+        confirmLabel="Start dry run" check={{ href: '/data/jobs', label: 'See repair jobs' }} onConfirm={async () => ({ outcome: 'accepted' })}
+        {...props} open={open} onClose={reason => { setOpen(false); onClose?.(reason) }}
+      />
+    </>
+  )
+}
+
+function pending() {
+  let answer!: (outcome: ConfirmOutcome) => void
+  let lose!: (error: Error) => void
+  const promise = new Promise<ConfirmOutcome>((resolve, reject) => { answer = resolve; lose = reject })
+  return { onConfirm: vi.fn(() => promise), answer: (outcome: ConfirmOutcome) => act(async () => answer(outcome)), lose: () => act(async () => lose(new Error('network'))) }
+}
+
+const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
+const open = async () => {
+  const user = userEvent.setup()
+  await user.click(button('Dry run'))
+  return user
+}
+
+test('says the target, the effect, the unknowns and the environment, with the focus on Cancel', async () => {
+  render(<StrictMode><Page
+    details={[{ label: 'Dates', value: 'Dec 21 to Dec 22' }]} result="The tickers and dates"
+    unknowns={[{ title: 'The first attempt may still be running.' }]} warnings={[{ title: 'It may overlap the nightly run.' }]}
+    alternatives={[{ title: 'Fewer tickers', actionLabel: 'New dry run', onSelect: () => {} }]}
+  /></StrictMode>)
+  await open()
+  const dialog = screen.getByRole('dialog', { name: 'Dry run the Europe price repair?' })
+  expect([...dialog.querySelectorAll('dt')].map(node => `${node.textContent}: ${node.nextElementSibling?.textContent}`)).toEqual([
+    'Target: Every active ticker in Europe', 'Dates: Dec 21 to Dec 22', 'Writes: Nothing', 'Result: The tickers and dates', 'Environment: Staging'])
+  expect(dialog.textContent).toContain('The first attempt may still be running.')
+  expect(dialog.textContent).toContain('It may overlap the nightly run.')
+  expect(button('New dry run')).toBeTruthy()
+  expect(document.activeElement).toBe(button('Cancel'))
+})
+
+test('an environment that was not read is not known, never a guess', async () => {
+  render(<Page environment={null} />)
+  await open()
+  expect(screen.getByText('Environment').nextElementSibling?.textContent).toBe('Not known')
+})
+
+test.each(['Esc', 'Cancel', 'the back gesture'])('%s closes without acting and returns the focus', async way => {
+  const onConfirm = vi.fn()
+  const onClose = vi.fn()
+  render(<Page onConfirm={onConfirm} onClose={onClose} />)
+  const user = await open()
+  if (way === 'Esc') await user.keyboard('{Escape}')
+  else if (way === 'Cancel') await user.click(button('Cancel'))
+  else fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(onConfirm).not.toHaveBeenCalled()
+  expect(onClose.mock.calls).toEqual([['cancelled']])
+  expect(document.activeElement).toBe(button('Dry run'))
+})
+
+test('a double click sends once, and nothing closes the dialog while it sends', async () => {
+  const { onConfirm, answer } = pending()
+  const onClose = vi.fn()
+  render(<Page onConfirm={onConfirm} onClose={onClose} />)
+  const user = await open()
+  const confirm = button('Start dry run')
+  // Two submits before React paints, as in a real double click.
+  act(() => { confirm.click(); confirm.click() })
+  await user.dblClick(button('Sending'))
+  await user.keyboard('{Enter}{Escape}')
+  const dialog = screen.getByRole<HTMLDialogElement>('dialog')
+  expect(button('Cancel').disabled).toBe(true)
+  // Chrome can close it by itself on a second Esc.
+  act(() => dialog.close())
+  expect(dialog.open).toBe(true)
+  expect(onConfirm).toHaveBeenCalledTimes(1)
+  expect(onClose).not.toHaveBeenCalled()
+  await answer({ outcome: 'accepted' })
+  expect(onClose.mock.calls).toEqual([['accepted']])
+})
+
+test('a known failure stays in the dialog and only the person sends again', async () => {
+  const onConfirm = vi.fn<() => Promise<ConfirmOutcome>>()
+    .mockResolvedValueOnce({ outcome: 'failed', message: 'The backend is not available.' })
+    .mockResolvedValueOnce({ outcome: 'refused', message: 'Another run holds the lock.', code: 'MAINTENANCE_BUSY' })
+  render(<Page onConfirm={onConfirm} />)
+  const user = await open()
+  await user.click(button('Start dry run'))
+  expect(screen.getByRole('alert').textContent).toBe('It was not sentThe backend is not available.')
+  expect(screen.getByRole('alert').querySelector('[data-mark="failed"]')).not.toBeNull()
+  expect(onConfirm).toHaveBeenCalledTimes(1)
+  await user.click(button('Start dry run'))
+  expect(screen.getByRole('alert').textContent).toContain('MAINTENANCE_BUSY')
+  // A refusal is not a failure.
+  expect(screen.getByRole('alert').querySelector('[data-mark="failed"]')).toBeNull()
+  expect(onConfirm).toHaveBeenCalledTimes(2)
+})
+
+test('a lost answer says so, leads to the list and does not offer to send again', async () => {
+  const { onConfirm, lose } = pending()
+  const onClose = vi.fn()
+  render(<Page onConfirm={onConfirm} onClose={onClose} />)
+  const user = await open()
+  await user.click(button('Start dry run'))
+  await lose()
+  expect(screen.getByRole('alert').textContent).toContain("We don't know if it was sent")
+  expect(screen.getByRole('link', { name: 'See repair jobs' }).getAttribute('href')).toBe('/data/jobs')
+  expect(screen.queryByRole('button', { name: 'Start dry run' })).toBeNull()
+  expect(document.activeElement).toBe(button('Close'))
+  await user.click(button('Close'))
+  expect(onClose.mock.calls).toEqual([['unknown']])
+  expect(onConfirm).toHaveBeenCalledTimes(1)
+})
+
+test('no answer in time counts as lost, and a late one is still heard', async () => {
+  vi.useFakeTimers()
+  const { onConfirm, answer } = pending()
+  const onClose = vi.fn()
+  render(<Page onConfirm={onConfirm} onClose={onClose} timeoutSeconds={30} />)
+  fireEvent.click(button('Dry run'))
+  fireEvent.click(button('Start dry run'))
+  act(() => vi.advanceTimersByTime(30_000))
+  expect(screen.getByRole('alert').textContent).toContain("We don't know if it was sent")
+  await answer({ outcome: 'accepted' })
+  expect(onClose.mock.calls).toEqual([['accepted']])
+})
+
+test('a whole region needs its word, exactly', async () => {
+  const onConfirm = vi.fn(async (): Promise<ConfirmOutcome> => ({ outcome: 'accepted' }))
+  render(<Page typed="EUROPE" onConfirm={onConfirm} />)
+  const user = await open()
+  const field = screen.getByRole('textbox', { name: 'Type EUROPE to confirm' })
+  expect(document.activeElement).toBe(field)
+  await user.type(field, 'europe{Enter}')
+  expect(button('Start dry run').disabled).toBe(true)
+  // Enter with a disabled button must not get through either.
+  fireEvent.submit(field.closest('form')!)
+  expect(onConfirm).not.toHaveBeenCalled()
+  await user.clear(field)
+  await user.type(field, 'EUROPE{Enter}')
+  expect(onConfirm).toHaveBeenCalledTimes(1)
+})
