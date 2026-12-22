@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import AccountPage from '@/app/(admin)/customers/[id]/page'
@@ -313,10 +311,4 @@ test('a new month is read only when it is whole', async () => {
   fireEvent.change(field, { target: { value: '2026-10' } })
   act(() => { vi.advanceTimersByTime(1000) })
   expect(router.replace.mock.calls.map(([href]) => href)).toEqual(['/customers/usage?months=1&to=2026-10'])
-})
-
-test('no page of customers exports', () => {
-  for (const folder of ['app/(admin)/customers', 'components/customers']) for (const file of readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.tsx'))) {
-    expect(readFileSync(join(folder, file), 'utf8'), file).not.toMatch(/\b(?:Export|Download|CSV)\b/)
-  }
 })

@@ -1,0 +1,218 @@
+.muted {
+  color: var(--text-muted);
+}
+
+.phone {
+  display: none;
+}
+
+.mono {
+  color: var(--text-small);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/* In line with the events that have a mark: 14 px and its gap. */
+.event {
+  padding-left: 21px;
+  font-weight: 500;
+}
+
+/* Two lines fit in the bar, so nothing that is hidden goes unsaid. */
+.hidden {
+  display: block;
+  line-height: 15px;
+  white-space: normal;
+}
+
+/* Under the toolbar: the days of a period and what the list was narrowed to. */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.date {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.chip {
+  max-width: 100%;
+  height: 28px;
+  gap: 5px;
+  padding: 0 8px;
+}
+
+.chipValue {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.links {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.text {
+  margin: 0;
+  color: var(--text-body);
+}
+
+.gap {
+  margin-top: 10px;
+}
+
+.permissions {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+/* The roles follow the grants on the same sheet. */
+.roles {
+  flex: none;
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.heading {
+  margin: 0;
+  padding: 14px 16px 4px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.notes {
+  margin: 0;
+  padding: 10px 16px 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.form {
+  display: grid;
+  gap: 14px;
+  max-width: 560px;
+}
+
+.field {
+  width: 100%;
+}
+
+/* In a form the choice has the whole line. */
+.form select {
+  max-width: none;
+}
+
+.area {
+  display: grid;
+  gap: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.area textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font: 400 13px/18px var(--font-sans);
+  resize: vertical;
+}
+
+.area textarea[aria-invalid] {
+  border-color: var(--down);
+}
+
+.below {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 4px;
+}
+
+.error {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.result {
+  max-width: 760px;
+}
+
+.content {
+  max-height: 60vh;
+  margin: 12px 0 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+  color: var(--text-small);
+  font: 400 12px/18px var(--font-mono);
+}
+
+/* From here down the identifier would be cut to make room for it. The panel has it. */
+@media (min-width: 360px) and (max-width: 767px) {
+  .phone {
+    display: inline;
+  }
+}
+
+@media (max-width: 767px) {
+  .event {
+    padding-left: 0;
+  }
+
+  .date {
+    flex: 1 1 100%;
+  }
+
+  .date > label {
+    flex: 0 0 64px;
+  }
+
+  .date > span {
+    flex: 1;
+  }
+
+  .chip {
+    height: 40px;
+  }
+
+  /* Below 16px, iOS zooms the page when a field takes the focus. */
+  .area textarea {
+    font-size: 16px;
+  }
+
+  .form,
+  .result {
+    max-width: none;
+  }
+
+  .actions > * {
+    height: 44px;
+  }
+}
