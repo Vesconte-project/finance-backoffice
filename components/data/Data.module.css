@@ -68,6 +68,10 @@
   min-height: 0;
 }
 
+.toolsWaiting {
+  display: block;
+}
+
 .waiting {
   display: grid;
   gap: 16px;
@@ -91,6 +95,13 @@
   color: var(--text-muted);
 }
 
+.alone {
+  width: 100%;
+  max-width: 512px;
+  margin: 32px auto;
+  padding: 0 16px;
+}
+
 .mono {
   color: var(--text-small);
   font: 400 12px/18px var(--font-mono);
@@ -100,6 +111,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  /* A mark has another baseline than a word. */
+  vertical-align: middle;
 }
 
 .lines {
@@ -283,6 +296,19 @@
   .form > button {
     justify-self: stretch;
     height: 44px;
+  }
+
+  /* The height of the filters, so that the list does not move down when it arrives. */
+  .toolsWaiting {
+    height: 136px;
+  }
+
+  .toolsWaiting[data-selects] {
+    height: 184px;
+  }
+
+  .days td:has(> .noBar) {
+    display: none;
   }
 
   .tickers {

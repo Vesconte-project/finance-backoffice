@@ -2,6 +2,7 @@ import { isRepairableDomain, jobRows, parseDataOpsJob, type DataOpsJob } from '.
 import { jobDomainName, regionName, type Name } from '../ops/names'
 import { asRecord } from '../payload'
 import { elapsedSeconds, type Clock } from '../ui/format'
+import { shortId } from '../ui/palette'
 import type { StatusView } from '../ui/status'
 import { dayText } from './names'
 
@@ -55,6 +56,21 @@ export function jobParts({ dryRun, status, preview, partsDone }: DataOpsJob): { 
 
 /** Whether the form can ask for the same settings without writing. */
 export const canDryRun = (job: DataOpsJob): boolean => isRepairableDomain(job.domain) && job.mode !== 'wipe_rebuild' && !isSeries(job)
+
+/** The form asks for the dates that the job does not have. */
+export const needsDates = (job: DataOpsJob): boolean => canDryRun(job) && !(job.scope?.startDate && job.scope.endDate)
+
+/** Every job starts with the same word, which tells none apart. */
+export const shortJobId = (id: string): string => shortId(id.replace(/^dataops-/, ''))
+
+/** `errorWithheld`: the job has an error and the list does not carry it. */
+export type ListedJob = DataOpsJob & { errorWithheld: boolean }
+
+/** The error can be any text of the worker, so a list goes to the browser with that of its open job alone. */
+export const onlyErrorOf = (jobs: readonly DataOpsJob[], open: string | null | undefined): ListedJob[] => jobs.map(job => {
+  const errorWithheld = job.errorMessage !== null && job.jobId !== open
+  return { ...job, errorMessage: errorWithheld ? null : job.errorMessage, errorWithheld }
+})
 
 /** `wroteNothing`: the worker itself said so at the end, not only the request. */
 export function parseJobPage(payload: unknown): { job: DataOpsJob; wroteNothing: boolean } {

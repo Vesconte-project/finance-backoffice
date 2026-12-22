@@ -22,7 +22,7 @@ import { requireAdminUser } from '@/lib/admin-auth'
 import { isPermitted, OPERATIONS } from '@/lib/admin-api/operations'
 import { parseDataOpsJobList, type DataOpsJob } from '@/lib/data-ops-jobs'
 import { copyJob } from '@/lib/data/dry-run'
-import { canDryRun, domainOf, JOBS_LIMIT, jobSentence, jobTitle, jobView, modeOf, targetOf, tookSeconds } from '@/lib/data/jobs'
+import { canDryRun, domainOf, JOBS_LIMIT, jobSentence, jobTitle, jobView, modeOf, needsDates, onlyErrorOf, targetOf, tookSeconds, type ListedJob } from '@/lib/data/jobs'
 import { navigationCounts } from '@/lib/ops/counters'
 import { readState } from '@/lib/ops/read'
 import { answerSource } from '@/lib/ops/sources'
@@ -58,7 +58,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   // A link to one job opens the page of the list that has it.
   const at = params.offset === undefined ? found.findIndex(({ jobId }) => jobId === get('selected')) : -1
   const offset = at < 0 ? readOffset(params.offset) : Math.floor(at / PAGE_ROWS) * PAGE_ROWS
-  const rows = pageOf(found, offset)
+  const page = pageOf(found, offset), firstFailed = page.find(({ status }) => status === 'failed')?.jobId
+  const rows = onlyErrorOf(page, get('view') === 'new' ? null : get('selected') || firstFailed)
   const copied = [...rows, ...jobs.filter(({ jobId }) => jobId === get('job'))].filter(canDryRun)
   const copies: JobCopies = Object.fromEntries(copied.map(job => [job.jobId, { values: copyJob(job), failed: job.status === 'failed' }]))
 
@@ -74,7 +75,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         notices={isPermitted('data-ops.jobs.create', admin.permissions) ? undefined
           : <PromptPanel size="line" tone="warning" title="You can’t start a dry run." description={<code className={styles.mono}>{OPERATIONS['data-ops.jobs.create'].permissions.join(', ')}</code>} />}
         columns={columnsAt(now)} rows={rows} rowKey={({ jobId }) => jobId} panel={job => <JobPanel job={job} now={now} />}
-        openFirst={rows.find(({ status }) => status === 'failed')?.jobId}
+        openFirst={firstFailed}
         views={{ new: <DryRunForm copies={copies} environment={environmentName()} now={now} /> }}
         failed={failed} empty={<PromptPanel tone="empty" label="Empty" title="No repair jobs" description="No repair job was found." action={<DryRunButton />} />}
         footer={<Pagination mode="offset" offset={offset} limit={PAGE_ROWS} count={rows.length} total={found.length} note={<>
@@ -98,15 +99,17 @@ const columnsAt = (now: string): Column<DataOpsJob>[] => [
   { key: 'rows', label: 'Rows', width: 104, align: 'end', mono: true, phone: 'end', phoneLabel: 'Rows', render: job => <JobRows job={job} /> },
 ]
 
-function JobPanel({ job, now }: { job: DataOpsJob; now: string }) {
-  const { jobId, status, scope, errorMessage, createdAt } = job, again = canDryRun(job)
+function JobPanel({ job, now }: { job: ListedJob; now: string }) {
+  const { jobId, status, errorMessage, errorWithheld, createdAt } = job, again = canDryRun(job)
   return (
     <SidePanel
       title={jobTitle(job, now)} status={jobView(job)} meta={<>created <Timestamp value={createdAt} format="datetime" now={now} missing="not_recorded" /></>}
       next={{ text: jobSentence(job), action: <LinkButton variant="primary" href={`/data/jobs/${encodeURIComponent(jobId)}`}>Open job</LinkButton>, secondary: again ? <DryRunButton job={jobId}>Dry run</DryRunButton> : null }}
     >
-      {again && !(scope?.startDate && scope.endDate) ? <p className={styles.listNote}>A new dry run needs its dates.</p> : null}
-      {status === 'failed' || errorMessage ? <PanelSection title="Error">{errorMessage ? <ErrorText>{errorMessage}</ErrorText> : <MissingValue reason="not_recorded" />}</PanelSection> : null}
+      {needsDates(job) ? <p className={styles.listNote}>A new dry run needs its dates.</p> : null}
+      {status === 'failed' || errorMessage || errorWithheld ? (
+        <PanelSection title="Error">{errorMessage ? <ErrorText>{errorMessage}</ErrorText> : errorWithheld ? 'Open the job to read the error.' : <MissingValue reason="not_recorded" />}</PanelSection>
+      ) : null}
       <PanelSection title="Settings"><JobSettings job={job} now={now} whole /></PanelSection>
     </SidePanel>
   )

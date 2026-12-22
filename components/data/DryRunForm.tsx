@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useCan } from '@/components/admin/AdminPermissions'
 import Button from '@/components/ui/Button'
 import ConfirmDialog, { type ConfirmCloseReason, type ConfirmOutcome } from '@/components/ui/ConfirmDialog'
+import FactList from '@/components/ui/FactList'
 import LinkButton from '@/components/ui/LinkButton'
 import PromptPanel from '@/components/ui/PromptPanel'
 import SelectField from '@/components/ui/SelectField'
@@ -101,6 +102,7 @@ function Fields({ initial, copiedFromFailed, environment, now }: Omit<FormProps,
   return (
     <>
       <form ref={form} className={styles.form} noValidate onSubmit={review}>
+        <FactList items={[{ label: 'Writes', value: 'Nothing' }]} />
         <Choice name="domain" label="Domain" options={DOMAIN_OPTIONS} value={values.domain} onChange={set('domain')} error={errors.domain} />
         <Choice name="target" label="Target" options={TARGET_OPTIONS} value={values.target} onChange={set('target')} error={errors.target} />
         {values.target === 'ticker' ? (
@@ -134,6 +136,8 @@ function Fields({ initial, copiedFromFailed, environment, now }: Omit<FormProps,
 /** Only an answer that proves that no job was made. Any other is not known: a 500 can come after the job. */
 function refusal({ state, statusCode, message, retryAfter }: AdminRequestError): ConfirmOutcome {
   if (state === 'unauthorized') return { outcome: 'failed', message: 'Your session ended. Sign in again.' }
+  // The backend refused the session, which the sign-in would not change.
+  if (statusCode === 401) return { outcome: 'refused', message: 'The backend did not accept your session. Nothing was sent.' }
   if (state === 'rate-limited') return { outcome: 'refused', message: retryAfter === null ? 'Wait a minute.' : seconds(retryAfter) }
   if (state === 'forbidden') return { outcome: 'refused', message: 'You can’t start a dry run. Ask the owner for this permission.', code: DRY_RUN_PERMISSION }
   if (statusCode === 410) return { outcome: 'refused', message: 'This domain can’t be repaired here.' }

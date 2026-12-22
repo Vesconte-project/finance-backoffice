@@ -95,6 +95,8 @@ form of `/data/jobs?new=1`, which any page can link to with `domain`, `target`, 
 `POST /v1/admin/analyst/data-ops/rebuild-jobs`, after a confirmation. The backend refuses
 every repair of `macro` and `release-calendar` with 410, so no page offers them.
 
+The error of a job is free text. The list sends the browser only the one of the open job.
+
 There is intentionally no fallback to `/v1/admin/analyst/data-ops/health` or
 `/v1/admin/analyst/data-ops/inventory`. What was not read says why and never becomes a zero.
 Do not commit mock fallback behavior into the app.

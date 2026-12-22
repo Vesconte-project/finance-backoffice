@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { type ReactElement } from 'react'
+import { type ReactElement, type ReactNode } from 'react'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
@@ -27,6 +27,14 @@ const preview = { resolved_symbols: ['MC.PA', 'SAP.DE'], start_date: '2026-12-21
 const FAILED = job('failed-1', { status: 'failed', error_message: `Worker did not answer. ${SENTINEL}` })
 const DRY = job('dry-1', { created_at: '2026-12-21T07:00:00Z', params: params({ dry_run: true, scope: scope('ticker', { ticker: 'MC.PA' }) }), result: ended({ dry_run: true, preview }) })
 const read = (fields: Sample = {}) => parseDataOpsJob(job('j', fields))
+
+// What a list sends to the browser: also the panels that are closed.
+const { delivered } = vi.hoisted(() => ({ delivered: { panels: {} as Record<string, unknown> } }))
+vi.mock('@/components/ui/ListFrame', async original => {
+  const { default: ListFrame } = await original<typeof import('@/components/ui/ListFrame')>()
+  return { default: (props: Parameters<typeof ListFrame>[0]) => { delivered.panels = props.panels ?? {}; return ListFrame(props) } }
+})
+const panelsText = () => { cleanup(); return render(<>{Object.values(delivered.panels) as ReactElement[]}</>, { wrapper: Permitted }).container.textContent! }
 
 const { router, listeners } = vi.hoisted(() => ({ router: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }, listeners: new Set<() => void>() }))
 vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: 'fixture-user', getToken: async () => 'fixture-token' }) }))
@@ -74,8 +82,8 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks() })
 
-const show = async (page: Promise<ReactElement>) =>
-  render(await page, { wrapper: ({ children }) => <AdminPermissionsProvider operations={permittedOperations(permissions)}>{children}</AdminPermissionsProvider> })
+const Permitted = ({ children }: { children: ReactNode }) => <AdminPermissionsProvider operations={permittedOperations(permissions)}>{children}</AdminPermissionsProvider>
+const show = async (page: Promise<ReactElement>) => render(await page, { wrapper: Permitted })
 function showJobs(search = '') {
   window.history.replaceState(null, '', `/data/jobs${search}`)
   return show(JobsPage({ searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(search))) }))
@@ -184,6 +192,15 @@ test('the first failed job opens, with its error only there', async () => {
   expect(panel().textContent).toMatch(/WritesLive.*FromDec 21, 2026ToDec 22, 2026RegionEurope.*RowsNot known/)
 })
 
+test.each([['', ['A']], ['?selected=b', ['B']], ['?selected=c', ['C']], ['?selected=quiet', []], ['?selected=elsewhere', []], ['?view=new', []]])('at "%s" only the error of the open job is sent', async (search, sent) => {
+  const said = (id: string) => ({ error_message: `ERROR-${id.toUpperCase()} ${SENTINEL}` })
+  jobs = [job('quiet'), job('a', { status: 'failed', ...said('a') }), job('b', { status: 'failed', ...said('b') }), job('c', said('c'))]
+  await showJobs(search)
+  const text = panelsText()
+  expect(text.match(/ERROR-[A-C]/g) ?? []).toEqual(sent.map(id => `ERROR-${id}`))
+  expect(text.match(/Open the job to read the error\./g)).toHaveLength(3 - sent.length)
+})
+
 test('a missing date is not recorded, and a dry run asks for it', async () => {
   jobs = [job('open', { params: params({ scope: scope('region', { region: 'eu', end_date: null }) }) })]
   await showJobs('?selected=open')
@@ -241,6 +258,7 @@ test('the address of the other pages opens the form and never sends', async () =
   expect(calls).toEqual([])
   await showJobs('?view=new&domain=market&from=2026-12-21')
   expect(within(panel()).getByLabelText<HTMLSelectElement>('Domain').value).toBe('market')
+  expect(panel().textContent).toMatch(/^New dry run.*WritesNothing/)
   expect(screen.queryByRole('dialog')).toBeNull()
   await userEvent.click(button('Review dry run'))
   expect(panel().textContent).toMatch(/Choose a target\..*Choose a date\./)
@@ -306,6 +324,7 @@ test.each<[string, () => Promise<Response>]>([
 })
 
 test.each<[number, Sample, string]>([
+  [401, { error: 'SESSION_NOT_ACCEPTED' }, 'The backend did not accept your session. Nothing was sent.'],
   [403, {}, `Ask the owner for this permission.${DRY_RUN_PERMISSION}`], [410, { message: 'gone' }, 'This domain can’t be repaired here.'],
   [422, { message: 'end_date is too old' }, 'The backend refused these settings.end_date is too old'], [400, { message: 'Administrative request was refused.' }, 'The backend refused these settings.'],
 ])('a %i is a refusal that says why', async (status, body, text) => {
@@ -332,6 +351,7 @@ test('a 429 waits before another click can send', async () => {
 test('without the permission every way in is off and names it', async () => {
   permissions = ['backoffice.access']
   await showJobs()
+  expect(document.querySelector('[data-notices]')?.textContent).toBe(`You can’t start a dry run. ${DRY_RUN_PERMISSION}`)
   expect([button('New dry run').disabled, button('Dry run', within(panel())).disabled]).toEqual([true, true])
   expect(screen.getAllByText(DRY_RUN_PERMISSION).length).toBeGreaterThan(0)
   cleanup()
@@ -350,6 +370,17 @@ test('a dry run says what a repair would reach', async () => {
   expect(screen.getByRole('link', { name: 'MC.PA' }).getAttribute('href')).toBe('/tickers/MC.PA')
   expect(container.innerHTML).not.toContain(SENTINEL)
   expect(screen.getByRole('link', { name: 'Dry run' }).getAttribute('href')).toBe('/data/jobs?new=1&job=dry-1&domain=market&ticker=MC.PA&from=2026-12-21&to=2026-12-22&target=ticker')
+})
+
+test('the page of a job asks for the dates it does not have, and its id is told apart', async () => {
+  const id = 'dataops-9c41e07b-61f5-423c-aa8b-56ad0c1ea161'
+  detail = () => Response.json(job(id, { params: params({ scope: scope('region', { region: 'eu', end_date: null }) }) }))
+  const { container } = await showJob(id)
+  expect(container.textContent).toContain('A new dry run needs its dates.')
+  expect(container.textContent).toContain('9c41e07b…a161')
+  cleanup()
+  detail = () => Response.json(DRY)
+  expect((await showJob()).container.textContent).not.toContain('needs its dates')
 })
 
 test('what a dry run does not say is not known, and an empty list is a zero', async () => {

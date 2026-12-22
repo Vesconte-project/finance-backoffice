@@ -2,8 +2,7 @@ import FactList, { type Fact } from '@/components/ui/FactList'
 import MissingValue, { QuietFact } from '@/components/ui/MissingValue'
 import Timestamp from '@/components/ui/Timestamp'
 import { jobRows, type DataOpsJob } from '@/lib/data-ops-jobs'
-import { jobParts, modeOf, scopeOf } from '@/lib/data/jobs'
-import { shortId } from '@/lib/ui/palette'
+import { jobParts, modeOf, scopeOf, shortJobId } from '@/lib/data/jobs'
 
 export function JobRows({ job }: { job: DataOpsJob }) {
   const { kind, show } = jobRows(job)
@@ -22,7 +21,7 @@ export function JobSettings({ job, now, whole }: { job: DataOpsJob; now: string;
       { label: 'Mode', value: modeOf(job) },
       day('From', scope?.startDate), day('To', scope?.endDate),
       { label: SCOPES[scope?.type ?? ''] ?? 'Target', value: target?.text, missing: 'not_recorded', mono: target?.code || scope?.type === 'ticker' },
-      ...(whole ? [...partsFacts(job), { label: 'Rows', value: <JobRows job={job} />, mono: true }, { label: 'Job id', value: <span title={jobId}>{shortId(jobId)}</span>, copy: jobId, mono: true }] : []),
+      ...(whole ? [...partsFacts(job), { label: 'Rows', value: <JobRows job={job} />, mono: true }, { label: 'Job id', value: <span title={jobId}>{shortJobId(jobId)}</span>, copy: jobId, mono: true }] : []),
     ]} />
   )
 }

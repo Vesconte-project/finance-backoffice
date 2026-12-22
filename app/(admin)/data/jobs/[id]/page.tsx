@@ -20,17 +20,16 @@ import { requireAdminUser } from '@/lib/admin-auth'
 import { identifier } from '@/lib/admin-api/input'
 import type { DataOpsJob } from '@/lib/data-ops-jobs'
 import { copyJob } from '@/lib/data/dry-run'
-import { canDryRun, jobSentence, jobTitle, jobView, parseJobPage, tookSeconds } from '@/lib/data/jobs'
+import { canDryRun, jobSentence, jobTitle, jobView, needsDates, parseJobPage, shortJobId, tookSeconds } from '@/lib/data/jobs'
 import { dayText } from '@/lib/data/names'
 import { readState } from '@/lib/ops/read'
 import { answerSource } from '@/lib/ops/sources'
-import { shortId } from '@/lib/ui/palette'
 
 function readId(value: string): string | null {
   try { return identifier.parse(decodeURIComponent(value)) } catch { return null }
 }
 
-const NotFound = () => <PromptPanel tone="empty" icon="minus" label="Not found" title="Job not found" description="No repair job has this id." action={<LinkButton href="/data/jobs">See all jobs</LinkButton>} />
+const NotFound = () => <div className={styles.alone}><PromptPanel tone="empty" icon="minus" label="Not found" title="Job not found" description="No repair job has this id." action={<LinkButton href="/data/jobs">See all jobs</LinkButton>} /></div>
 
 export default async function JobPage({ params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdminUser()
@@ -39,14 +38,14 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const reading = await readState('data-ops.jobs.detail', { params: { job_id: id } }, parseJobPage, admin)
   const now = new Date().toISOString(), source = <ShellData sources={[answerSource('job', 'Job', reading)]} />
   if (reading.state === 'not_found') return <>{source}<NotFound /></>
-  if (reading.state !== 'ok') return <>{source}<WaitAndRead readings={[reading]} /><Unread page name="This job" reading={reading} /></>
+  if (reading.state !== 'ok') return <>{source}<WaitAndRead readings={[reading]} /><div className={styles.alone}><Unread page name="This job" reading={reading} /></div></>
 
   const { job, wroteNothing } = reading.data, view = jobView(job)
   const time = (value: string | null) => <Timestamp value={value} format="datetime" now={now} missing="not_recorded" />
   return (
     <ObjectPage
       header={<ObjectHeader
-        name={jobTitle(job, now)} identifier={shortId(job.jobId)} context={<CopyButton text={job.jobId} subject="Job id" />} statuses={[view]} facts={view.status === 'normal' ? view.label : undefined}
+        name={jobTitle(job, now)} identifier={shortJobId(job.jobId)} context={<CopyButton text={job.jobId} subject="Job id" />} statuses={[view]} facts={view.status === 'normal' ? view.label : undefined}
         actions={<>{canDryRun(job) ? <DryRunLink values={copyJob(job)} job={job.jobId} variant="secondary">Dry run</DryRunLink> : null}<ReadAgain /></>}
       />}
       asideLabel="Times"
@@ -62,7 +61,10 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           : <FactList items={[...partsFacts(job), { label: 'Rows', value: <JobRows job={job} />, mono: true }]} />}
       </PageSection>
       {job.status === 'failed' || job.errorMessage ? <PageSection title="Error">{job.errorMessage ? <ErrorText>{job.errorMessage}</ErrorText> : <MissingValue reason="not_recorded" />}</PageSection> : null}
-      <PageSection title="Settings"><JobSettings job={job} now={now} /></PageSection>
+      <PageSection title="Settings">
+        <JobSettings job={job} now={now} />
+        {needsDates(job) ? <p className={styles.note}>A new dry run needs its dates.</p> : null}
+      </PageSection>
     </ObjectPage>
   )
 }
