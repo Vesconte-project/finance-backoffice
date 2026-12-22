@@ -116,12 +116,12 @@ test('a person sees only what a permission opens, and an empty group goes away',
 
 test('counts have words, zero shows nothing and an unread one says so', () => {
   render(shell({ counts: {
-    '/universe/requests': { waiting: 4 }, '/operations': { unverified: 2, problems: 2 }, '/data/jobs': { problems: 1 },
+    '/universe/requests': { waiting: 200, waitingIsMinimum: true }, '/operations': { unverified: 2, problems: 2 }, '/data/jobs': { problems: 1 },
     '/operations/runs': { problems: 0 }, '/customers': null, '/data': { problems: Number.NaN },
   } }))
   const names = full().getAllByRole('link').map(link => link.textContent)
   expect(names).toEqual(expect.arrayContaining([
-    'Requests, 4 waiting', 'Pipelines, 2 not verified, 2 problems', 'Repair jobs, 1 failed', 'Runs', 'Accounts, count not read', 'Domains, count not read']))
+    'Requests, 200+ waiting', 'Pipelines, 2 not verified, 2 problems', 'Repair jobs, 1 failed in 8 days', 'Runs', 'Accounts, count not read', 'Domains, count not read']))
   expect(tabs().getByRole('link', { name: /Operations/ }).textContent).toBe('Operations, 2 problems')
   expect(tabs().getByRole('link', { name: /Data/ }).textContent).toBe('Data, 1 problem, count not read')
 })
@@ -178,11 +178,11 @@ test('a source that did not answer comes first, and the page replaces what the l
   const page = [{ id: 'prefect', label: 'Prefect', state: 'read', readAt: '2026-07-22T09:01:00Z' }] as const
   const { rerender } = render(shell({ sources: layout, children: <ShellData sources={page} counts={{ '/data/jobs': { problems: 3 } }} />, counts: { '/data/jobs': { problems: 1 } } }))
   expect(status().textContent).toMatch(/^Host did not answerlast read 08:41Prefect 09:01/)
-  expect(full().getByRole('link', { name: /Repair jobs/ }).textContent).toBe('Repair jobs, 3 failed')
+  expect(full().getByRole('link', { name: /Repair jobs/ }).textContent).toBe('Repair jobs, 3 failed in 8 days')
   rerender(shell({ sources: layout, counts: { '/data/jobs': { problems: 1 } } }))
   expect(status().textContent).toContain('Prefect 08:00')
   // Still the newest reading.
-  expect(full().getByRole('link', { name: /Repair jobs/ }).textContent).toBe('Repair jobs, 3 failed')
+  expect(full().getByRole('link', { name: /Repair jobs/ }).textContent).toBe('Repair jobs, 3 failed in 8 days')
 })
 
 function Filter({ onFilter }: { onFilter: () => void }) {

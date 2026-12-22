@@ -23,12 +23,12 @@ function Counts({ entry, count: given }: { entry: NavigationEntry; count: Naviga
   if (!count?.waiting && !count?.unverified && !count?.problems) return null
   return (
     <span className={styles.counts}>
-      {count.waiting ? <span className={styles.count}><VisuallyHidden>, </VisuallyHidden>{count.waiting}<VisuallyHidden> waiting</VisuallyHidden></span> : null}
+      {count.waiting ? <span className={styles.count}><VisuallyHidden>, </VisuallyHidden>{count.waiting}{count.waitingIsMinimum ? '+' : null}<VisuallyHidden> waiting</VisuallyHidden></span> : null}
       {count.unverified ? (
         <span className={styles.count}><StatusMark mark="unknown" size={12} /><VisuallyHidden>, </VisuallyHidden>{count.unverified}<VisuallyHidden> not verified</VisuallyHidden></span>
       ) : null}
       {count.problems ? (
-        <span className={styles.count}><StatusMark mark="failed" size={12} /><VisuallyHidden>, </VisuallyHidden>{count.problems}<VisuallyHidden> {problemWord(entry, count.problems)}</VisuallyHidden></span>
+        <span className={styles.count}><StatusMark mark="failed" size={12} /><VisuallyHidden>, </VisuallyHidden>{count.problems}<VisuallyHidden> {problemWord(entry, count.problems)}{entry.period ? ` ${entry.period}` : null}</VisuallyHidden></span>
       ) : null}
     </span>
   )

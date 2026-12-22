@@ -13,8 +13,10 @@ export type NavigationEntry = {
   opensWith: readonly string[]
   /** `${objects}/{id}` are the pages of one object of this list. */
   objects?: string
-  /** What a confirmed problem is called here. */
-  problem?: 'failed' | 'problem'
+  /** Here a confirmed problem is called "failed". Elsewhere it is a "problem". */
+  problem?: 'failed'
+  /** The period that the problems cover, for screen readers. */
+  period?: string
 }
 
 export type NavigationGroup = {
@@ -38,11 +40,11 @@ export const NAVIGATION: readonly NavigationGroup[] = [
     { label: 'Domains', href: '/data', opensWith: ['GET /v1/admin/data-control/domains'] },
     { label: 'Entities', href: '/data/entities', opensWith: ['GET /v1/admin/analyst/entity-layer/summary', 'GET /v1/admin/analyst/entity-layer/entities'] },
     { label: 'Atlas', href: '/data/atlas', opensWith: ['GET /v1/admin/relationship-map/source-health', 'GET /v1/admin/analyst/relationship-map/coverage'] },
-    { label: 'Repair jobs', href: '/data/jobs', objects: '/data/jobs', problem: 'failed', opensWith: ['GET /v1/admin/analyst/data-ops/rebuild-jobs'] },
+    { label: 'Repair jobs', href: '/data/jobs', objects: '/data/jobs', problem: 'failed', period: 'in 8 days', opensWith: ['GET /v1/admin/analyst/data-ops/rebuild-jobs'] },
   ] },
   { label: 'Operations', icon: 'operations', tab: true, entries: [
     { label: 'Pipelines', href: '/operations', opensWith: ['GET /v1/admin/ops/pipelines'] },
-    { label: 'Runs', href: '/operations/runs', problem: 'failed', opensWith: ['GET /v1/admin/ops/prefect/overview'] },
+    { label: 'Runs', href: '/operations/runs', opensWith: ['GET /v1/admin/ops/prefect/overview'] },
     { label: 'System', href: '/operations/system', opensWith: ['GET /v1/admin/operational-state', 'GET /v1/admin/contracts'] },
   ] },
   { label: 'Models', icon: 'models', direct: true, entries: [
@@ -95,7 +97,13 @@ function decode(segment: string): string {
  * What waits behind a link. Null when its source was not read: there is no number then,
  * and the status bar says why. Zero shows nothing, because nothing here proves health.
  */
-export type NavigationCount = { waiting?: number; unverified?: number; problems?: number } | null
+export type NavigationCount = {
+  waiting?: number
+  /** The list was cut at `waiting`, so there may be more: it shows as "200+". */
+  waitingIsMinimum?: boolean
+  unverified?: number
+  problems?: number
+} | null
 
 /** By route, such as `/operations`. */
 export type NavigationCounts = Readonly<Record<string, NavigationCount>>
@@ -103,7 +111,7 @@ export type NavigationCounts = Readonly<Record<string, NavigationCount>>
 /** A count that is not a whole number was not read. */
 export function readCount(count: NavigationCount | undefined): NavigationCount | undefined {
   if (!count) return count
-  return Object.values(count).every(value => value === undefined || (Number.isInteger(value) && value >= 0)) ? count : null
+  return [count.waiting, count.unverified, count.problems].every(value => value === undefined || (Number.isInteger(value) && value >= 0)) ? count : null
 }
 
 /** The confirmed problems of a group, for its icon. `complete` is false when a part was not read. */
