@@ -24,9 +24,18 @@ application, separate from the public site, and talks only to `finance-backend`.
 - Every request uses the user's Clerk session JWT. The backend verifies it, requires
   `backoffice.access` and checks the exact permission of each administrative operation.
   There is no email allowlist, shared secret, service token or local bypass.
-- Browser code calls the routes in `app/api`. They verify the administrator with
-  `GET /v1/admin/me` and then call one backend operation, without cookies, caching or
+- `lib/admin-api/operations.ts` is the closed table of what this app may ask the
+  backend: path, accepted query and body, and required permissions of each operation.
+  Nothing outside it leaves the server. A new operation is one line there.
+- Browser code uses `lib/admin-api/client.ts`, which calls `/api/admin/<operation>`.
+  Server components use `lib/admin-api/server.ts`. Both verify the administrator with
+  `GET /v1/admin/me` first and then call the backend without cookies, caching or
   redirects. A 401 is retried once with a fresh token.
+- A parameter or body field outside the table is refused with 400. A write must be
+  JSON, within its size limit, and come from a page of the same host. `/api` answers
+  401 in JSON without a session, never a redirect.
+- `useCan()` in the browser and `can()` on the server say whether an operation may be
+  offered. They only shape the interface: the backend decides every call.
 - Administrative operations are under `/v1/admin/*`. The pages of one ticker read
   `/v1/tickers/{ticker}/*`, which counts against the market data limits of the
   administrator's own account.
@@ -37,6 +46,9 @@ application, separate from the public site, and talks only to `finance-backend`.
 - Private resources have no list, search or batch view. `/research` opens one resource
   by ID, and the backend records the audit entry before it returns the content.
 - Grants are explicit, expire and are managed only with the backend's audited CLI.
+
+`next.config.ts` sets the security headers. Its content policy covers framing, plugins
+and `<base>`, not scripts, styles or connections.
 
 See [administrative admission](docs/admin-admission.md) and
 [weekly Atlas administration](docs/atlas-administration.md).
@@ -87,18 +99,19 @@ review and on `main`.
 
 `npm test` runs every `tests/**/*.test.{ts,tsx}` file with Vitest.
 `tests/test-discovery.test.ts` fails when a test file is left out, and
-`tests/api-routes.test.ts` lists every API route with the backend operation it reaches.
+`tests/admin-api-route.test.ts` calls every operation of the table through the route.
 
-One more check compares the routes in `app/api` with the backend contract:
+One more check compares the operation table with the backend contract:
 
 ```bash
 FINANCE_BACKEND_CONTRACT_PATH=/path/to/finance-backend/docs/api-contract.json npm run test:backend-contract
 ```
 
 It is not in the CI because the contract is in the private `finance-backend`
-repository and the CI has no credential for it. Run it locally after changing a route
-in `app/api`. It checks method and path, one way: a backend operation without a route
-here is not an error. It does not see calls made by server components or `lib/`.
+repository and the CI has no credential for it. Run it locally after changing
+the table. It checks method, path and declared consumer and, when `openapi.json` is
+next to the contract, the query parameters. A backend operation that is not in the
+table is not an error.
 
 ## Deployment
 
