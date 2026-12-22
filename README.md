@@ -67,7 +67,7 @@ Copy `.env.example` to `.env.local`.
 
 ## Development
 
-Node 20.19 or later. The CI uses Node 20.
+Node 20.19 or later, the minimum of the test tools (Vite). The CI uses Node 20.
 
 ```bash
 npm ci
