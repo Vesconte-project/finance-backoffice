@@ -2,17 +2,14 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { requestClientJson } from '@/lib/client-json'
-import { asRecord, firstList, type RowRecord } from '@/lib/payload'
+import {
+  countLabel, emptyRowsLabel, normalizeCoverage, normalizeDomains, normalizeSemanticInventory, normalizeSources, stringValue,
+  type BuildRecord, type Coverage, type Domains, type DomainSnapshot, type SemanticEventRow, type SemanticInventory, type Sources,
+} from '@/lib/data-control'
+import { asRecord } from '@/lib/payload'
 
 type Props = { adminActor: string }
 type Tab = 'coverage' | 'calendar' | 'disclosures' | 'domains' | 'sources'
-type DomainSnapshot = { state: string; coverageClass: string; recordCount: number; latestKnownAt: string | null; sources: string[] }
-type CoverageRow = { symbol: string; readinessState: string | null; coreStatus: string; missingCoreDomains: string[]; unavailableCoreDomains: string[]; observedDomains: number; domains: Record<string, DomainSnapshot> }
-type SourceRow = { domain: string; source: string; role: string; recordCount: number; symbolCount: number; lowConfidenceRecords: number; latestKnownAt: string | null; latestIngestedAt: string | null; coverageClass: string }
-type BuildRecord = { id: number | null; status: string; startedAt: string | null; endedAt: string | null; rowCount: number; error: string | null }
-type DomainRow = { domain: string; table: string; available: boolean; state: string; reason: string | null; rowCount: number; latestObservationKnownAt: string | null; latestObservationIngestedAt: string | null; sources: string[]; buildTelemetryAvailable: boolean | null; buildTelemetryReason: string | null; latestBuild: BuildRecord | null; latestFailedBuild: BuildRecord | null; freshnessStatus: string }
-type SemanticEventRow = { domain: string; eventId: string; symbol: string | null; eventType: string; title: string; classification: string; occursAt: string | null; occursAtRole: string; knownAt: string | null; source: string | null; primarySource: string | null; confidence: string | null; documentType: string | null; documentUrl: string | null; quote: string | null; sourceMetadata: unknown; dataQualityFlags: unknown }
-type SemanticInventory = { available: boolean | null; reason: string | null; snapshotMode: string; isPointInTime: boolean; unavailableDomains: string[]; rows: SemanticEventRow[] }
 const COVERAGE_PAGE_SIZE = 250
 
 const DOMAINS = [
@@ -153,19 +150,19 @@ function CoverageView({ coverage, loading, offset, search, onSearch, onLoad, onP
   return <section className="card">
     <div className="split-row"><div><h2>Tracked universe coverage</h2><p className="small">Required domains: statements, market metrics and earnings. Events are observational, not missing-data failures.</p></div><Availability available={coverage.available} /></div>
     <div className="metric-grid">
-      <Metric label="Tracked" value={String(coverage.summary.trackedTickers ?? 0)} />
-      <Metric label="Core healthy" value={String(coverage.summary.coreHealthy ?? 0)} />
-      <Metric label="Core missing" value={String(coverage.summary.coreMissing ?? 0)} />
-      <Metric label="Core unavailable" value={String(coverage.summary.coreUnavailable ?? 0)} />
+      <Metric label="Tracked" value={loading ? 'Loading' : countLabel(coverage.summary.trackedTickers)} />
+      <Metric label="Core healthy" value={loading ? 'Loading' : countLabel(coverage.summary.coreHealthy)} />
+      <Metric label="Core missing" value={loading ? 'Loading' : countLabel(coverage.summary.coreMissing)} />
+      <Metric label="Core unavailable" value={loading ? 'Loading' : countLabel(coverage.summary.coreUnavailable)} />
     </div>
     <div className="data-filter-bar"><div><label htmlFor="data-control-search">Ticker</label><input id="data-control-search" onChange={(event) => onSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') onLoad() }} placeholder="Filter tracked universe" value={search} /></div><div className="entity-layer-query-action"><button className="primary" disabled={loading} onClick={onLoad} type="button">{loading ? 'Loading' : 'Apply'}</button></div></div>
     {coverage.available === false ? <div className="small">{coverage.reason ?? 'Coverage read model unavailable.'}</div> : null}
     <div className="table-wrap"><table className="registry-table"><thead><tr><th>Ticker</th><th>Core</th>{DOMAINS.map(([, label]) => <th key={label}>{label}</th>)}</tr></thead><tbody>
       {loading ? <EmptyRow cols={DOMAINS.length + 2} message="Loading tracked-universe coverage..." /> : null}
-      {!loading && coverage.rows.length === 0 ? <EmptyRow cols={DOMAINS.length + 2} message="No tracked tickers match this filter." /> : null}
+      {!loading && coverage.rows.length === 0 ? <EmptyRow cols={DOMAINS.length + 2} message={emptyRowsLabel(coverage.available, 'No tracked tickers match this filter.')} /> : null}
       {!loading ? coverage.rows.map((row) => <tr key={row.symbol}><td><strong>{row.symbol}</strong><div className="small">{row.readinessState ?? '-'}</div></td><td><span className={`badge ${badgeClass(row.coreStatus)}`}>{row.coreStatus}</span><div className="small">{[...row.unavailableCoreDomains, ...row.missingCoreDomains].join(', ') || 'complete'}</div></td>{DOMAINS.map(([key]) => <DomainCell key={key} snapshot={row.domains[key]} />)}</tr>) : null}
     </tbody></table></div>
-    {coverage.available && coverage.total > COVERAGE_PAGE_SIZE ? <div className="split-row"><span className="small">{offset + 1}-{Math.min(offset + coverage.rows.length, coverage.total)} of {coverage.total} tracked tickers</span><div className="entity-layer-query-action"><button className="secondary" disabled={loading || offset === 0} onClick={() => onPage(Math.max(0, offset - COVERAGE_PAGE_SIZE))} type="button">Previous</button><button className="secondary" disabled={loading || offset + COVERAGE_PAGE_SIZE >= coverage.total} onClick={() => onPage(offset + COVERAGE_PAGE_SIZE)} type="button">Next</button></div></div> : null}
+    {coverage.available && coverage.total !== null && coverage.total > COVERAGE_PAGE_SIZE ? <div className="split-row"><span className="small">{offset + 1}-{Math.min(offset + coverage.rows.length, coverage.total)} of {coverage.total} tracked tickers</span><div className="entity-layer-query-action"><button className="secondary" disabled={loading || offset === 0} onClick={() => onPage(Math.max(0, offset - COVERAGE_PAGE_SIZE))} type="button">Previous</button><button className="secondary" disabled={loading || offset + COVERAGE_PAGE_SIZE >= coverage.total} onClick={() => onPage(offset + COVERAGE_PAGE_SIZE)} type="button">Next</button></div></div> : null}
   </section>
 }
 
@@ -174,8 +171,8 @@ function SourcesView({ sources, loading }: { sources: Sources; loading: boolean 
     {sources.available === false ? <div className="small">{sources.reason ?? 'Source-health read model unavailable.'}</div> : null}
     <div className="table-wrap"><table className="registry-table"><thead><tr><th>Domain</th><th>Source</th><th>Role</th><th>Tickers</th><th>Records</th><th>Low confidence</th><th>Latest known</th><th>Latest ingested</th></tr></thead><tbody>
       {loading ? <EmptyRow cols={8} message="Loading canonical source health..." /> : null}
-      {!loading && sources.rows.length === 0 ? <EmptyRow cols={8} message="No source-health rows returned." /> : null}
-      {!loading ? sources.rows.map((row) => <tr key={`${row.domain}-${row.source}-${row.role}`}><td>{row.domain}</td><td><strong>{row.source}</strong></td><td><span className="badge muted">{row.role}</span></td><td>{row.symbolCount}</td><td>{row.recordCount}</td><td>{row.lowConfidenceRecords || '-'}</td><td>{row.latestKnownAt ?? '-'}</td><td>{row.latestIngestedAt ?? '-'}</td></tr>) : null}
+      {!loading && sources.rows.length === 0 ? <EmptyRow cols={8} message={emptyRowsLabel(sources.available, 'No source-health rows returned.')} /> : null}
+      {!loading ? sources.rows.map((row) => <tr key={`${row.domain}-${row.source}-${row.role}`}><td>{row.domain}</td><td><strong>{row.source}</strong></td><td><span className="badge muted">{row.role}</span></td><td>{countLabel(row.symbolCount)}</td><td>{countLabel(row.recordCount)}</td><td>{row.lowConfidenceRecords === null ? 'Unknown' : row.lowConfidenceRecords || '-'}</td><td>{row.latestKnownAt ?? '-'}</td><td>{row.latestIngestedAt ?? '-'}</td></tr>) : null}
     </tbody></table></div>
   </section>
 }
@@ -196,7 +193,7 @@ function SemanticView({ mode, inventory, loading, symbol, startDate, endDate, as
     {inventory.unavailableDomains.length ? <div className="small">Unavailable domains: {inventory.unavailableDomains.join(', ')}</div> : null}
     <div className="table-wrap"><table className="registry-table"><thead><tr><th>{isCalendar ? 'Date / event' : 'Observed / disclosure'}</th><th>Entity</th><th>Classification</th><th>Source / confidence</th><th>Known at</th><th>Evidence / provenance</th></tr></thead><tbody>
       {loading ? <EmptyRow cols={6} message={`Loading ${isCalendar ? 'calendar' : 'disclosures'}...`} /> : null}
-      {!loading && inventory.rows.length === 0 ? <EmptyRow cols={6} message={inventory.reason ?? `No ${isCalendar ? 'calendar events' : 'disclosures'} match this filter.`} /> : null}
+      {!loading && inventory.rows.length === 0 ? <EmptyRow cols={6} message={inventory.reason ?? emptyRowsLabel(inventory.available, `No ${isCalendar ? 'calendar events' : 'disclosures'} match this filter.`)} /> : null}
       {!loading ? inventory.rows.map((row) => <tr key={`${row.domain}-${row.eventId}`}><td><strong>{row.occursAt ?? '-'}</strong><div className="small">{row.occursAtRole}</div><div>{row.title}</div></td><td><strong>{row.symbol ?? '-'}</strong><div className="small">{row.domain}</div></td><td><span className={`badge ${row.classification === 'candidate' ? 'muted' : 'completed'}`}>{row.classification}</span><div className="small">{row.eventType}</div></td><td><strong>{row.primarySource ?? row.source ?? '-'}</strong><div className="small">{row.confidence ?? '-'}</div></td><td>{row.knownAt ?? '-'}</td><td><Evidence row={row} /></td></tr>) : null}
     </tbody></table></div>
   </section>
@@ -209,35 +206,22 @@ function DomainsView({ domains, loading }: { domains: Domains; loading: boolean 
     {domains.available === false ? <div className="small">{domains.reason ?? 'Domain inventory unavailable.'}</div> : null}
     <div className="table-wrap"><table className="registry-table"><thead><tr><th>Domain / state</th><th>Canonical data</th><th>Sources</th><th>Latest build</th><th>Last failure</th></tr></thead><tbody>
       {loading ? <EmptyRow cols={5} message="Loading canonical pipeline inventory..." /> : null}
-      {!loading && domains.rows.length === 0 ? <EmptyRow cols={5} message="No canonical domains returned." /> : null}
-      {!loading ? domains.rows.map((row) => <tr key={row.domain}><td><strong>{row.domain}</strong><div className="small">{row.table}</div><span className={`badge ${badgeClass(row.state)}`}>{row.state}</span><div className="small">{row.reason ?? '-'}</div></td><td>{row.rowCount} rows<div className="small">known: {row.latestObservationKnownAt ?? '-'}</div><div className="small">ingested: {row.latestObservationIngestedAt ?? '-'}</div></td><td>{row.sources.join(', ') || '-'}<div className="small">telemetry: {row.buildTelemetryAvailable === true ? 'available' : row.buildTelemetryAvailable === false ? row.buildTelemetryReason ?? 'unavailable' : '-'}</div></td><td><BuildSummary build={row.latestBuild} /><div className="small">freshness: {row.freshnessStatus}</div></td><td><BuildSummary build={row.latestFailedBuild} failure /></td></tr>) : null}
+      {!loading && domains.rows.length === 0 ? <EmptyRow cols={5} message={emptyRowsLabel(domains.available, 'No canonical domains returned.')} /> : null}
+      {!loading ? domains.rows.map((row) => <tr key={row.domain}><td><strong>{row.domain}</strong><div className="small">{row.table}</div><span className={`badge ${badgeClass(row.state)}`}>{row.state}</span><div className="small">{row.reason ?? '-'}</div></td><td>{countLabel(row.rowCount)} rows<div className="small">known: {row.latestObservationKnownAt ?? '-'}</div><div className="small">ingested: {row.latestObservationIngestedAt ?? '-'}</div></td><td>{row.sources.join(', ') || '-'}<div className="small">telemetry: {row.buildTelemetryAvailable === true ? 'available' : row.buildTelemetryAvailable === false ? row.buildTelemetryReason ?? 'unavailable' : '-'}</div></td><td><BuildSummary build={row.latestBuild} /><div className="small">freshness: {row.freshnessStatus}</div></td><td><BuildSummary build={row.latestFailedBuild} failure /></td></tr>) : null}
     </tbody></table></div>
   </section>
 }
 
-function BuildSummary({ build, failure = false }: { build: BuildRecord | null; failure?: boolean }) { if (!build) return <span className="small">-</span>; return <><span className={`badge ${badgeClass(build.status)}`}>{build.status}</span><div className="small">#{build.id ?? '-'} · {build.rowCount} written</div><div className="small">{build.endedAt ?? build.startedAt ?? '-'}</div>{failure && build.error ? <div className="small">{build.error}</div> : null}</> }
+function BuildSummary({ build, failure = false }: { build: BuildRecord | null; failure?: boolean }) { if (!build) return <span className="small">-</span>; return <><span className={`badge ${badgeClass(build.status)}`}>{build.status}</span><div className="small">#{build.id ?? '-'} · {countLabel(build.rowCount)} written</div><div className="small">{build.endedAt ?? build.startedAt ?? '-'}</div>{failure && build.error ? <div className="small">{build.error}</div> : null}</> }
 
 function DomainCell({ snapshot }: { snapshot: DomainSnapshot | undefined }) {
   const state = snapshot?.state ?? 'unavailable'
-  return <td><span className={`badge ${badgeClass(state)}`}>{state}</span><div className="small">{snapshot?.recordCount ?? 0} rows</div><div className="small">{snapshot?.latestKnownAt ?? '-'}</div></td>
+  return <td><span className={`badge ${badgeClass(state)}`}>{state}</span><div className="small">{countLabel(snapshot?.recordCount)} rows</div><div className="small">{snapshot?.latestKnownAt ?? '-'}</div></td>
 }
 
 function Metric({ label, value }: { label: string; value: string }) { return <div className="compact-card"><label>{label}</label><div className="metric-value">{value}</div></div> }
 function EmptyRow({ cols, message }: { cols: number; message: string }) { return <tr><td className="small" colSpan={cols}>{message}</td></tr> }
 function Availability({ available }: { available: boolean | null }) { return <span className={`badge ${available === true ? 'completed' : available === false ? 'failed' : 'muted'}`}>{available === true ? 'available' : available === false ? 'unavailable' : 'not loaded'}</span> }
 function badgeClass(value: string): string { return value === 'healthy' || value === 'has_observations' || value === 'success' ? 'completed' : value === 'missing' || value === 'unavailable' || value === 'read_model_unavailable' || value === 'build_failed' || value === 'failed' ? 'failed' : 'muted' }
-
-type Coverage = { available: boolean | null; reason: string | null; total: number; summary: Record<string, unknown>; rows: CoverageRow[] }
-type Sources = { available: boolean | null; reason: string | null; rows: SourceRow[] }
-type Domains = { available: boolean | null; reason: string | null; rows: DomainRow[] }
-function normalizeCoverage(payload: unknown): Coverage { const record = asRecord(payload); return { available: typeof record?.available === 'boolean' ? record.available : null, reason: stringValue(record?.reason), total: numberValue(record?.total) ?? 0, summary: asRecord(record?.summary) ?? {}, rows: firstList<RowRecord>(payload, ['rows']).map(normalizeCoverageRow) } }
-function normalizeSources(payload: unknown): Sources { const record = asRecord(payload); return { available: typeof record?.available === 'boolean' ? record.available : null, reason: stringValue(record?.reason), rows: firstList<RowRecord>(payload, ['rows']).map((row) => ({ domain: stringValue(row.domain) ?? '-', source: stringValue(row.source) ?? '-', role: stringValue(row.role) ?? '-', recordCount: numberValue(row.recordCount) ?? 0, symbolCount: numberValue(row.symbolCount) ?? 0, lowConfidenceRecords: numberValue(row.lowConfidenceRecords) ?? 0, latestKnownAt: stringValue(row.latestKnownAt), latestIngestedAt: stringValue(row.latestIngestedAt), coverageClass: stringValue(row.coverageClass) ?? '-' })) } }
-function normalizeBuild(value: unknown): BuildRecord | null { const row = asRecord(value); return row ? { id: numberValue(row.id), status: stringValue(row.status) ?? 'unknown', startedAt: stringValue(row.startedAt), endedAt: stringValue(row.endedAt), rowCount: numberValue(row.rowCount) ?? 0, error: stringValue(row.error) } : null }
-function normalizeDomains(payload: unknown): Domains { const record = asRecord(payload); return { available: typeof record?.available === 'boolean' ? record.available : null, reason: stringValue(record?.reason), rows: firstList<RowRecord>(payload, ['rows']).map((row) => ({ domain: stringValue(row.domain) ?? '-', table: stringValue(row.table) ?? '-', available: row.available === true, state: stringValue(row.state) ?? 'unknown', reason: stringValue(row.reason), rowCount: numberValue(row.rowCount) ?? 0, latestObservationKnownAt: stringValue(row.latestObservationKnownAt), latestObservationIngestedAt: stringValue(row.latestObservationIngestedAt), sources: stringList(row.sources), buildTelemetryAvailable: typeof row.buildTelemetryAvailable === 'boolean' ? row.buildTelemetryAvailable : null, buildTelemetryReason: stringValue(row.buildTelemetryReason), latestBuild: normalizeBuild(row.latestBuild), latestFailedBuild: normalizeBuild(row.latestFailedBuild), freshnessStatus: stringValue(row.freshnessStatus) ?? 'not_configured' })) } }
-function normalizeSemanticInventory(payload: unknown): SemanticInventory { const record = asRecord(payload); return { available: typeof record?.available === 'boolean' ? record.available : null, reason: stringValue(record?.reason), snapshotMode: stringValue(record?.snapshotMode) ?? 'latest', isPointInTime: record?.isPointInTime === true, unavailableDomains: stringList(record?.unavailableDomains), rows: firstList<RowRecord>(payload, ['rows']).map((row) => ({ domain: stringValue(row.domain) ?? '-', eventId: stringValue(row.eventId) ?? '-', symbol: stringValue(row.symbol), eventType: stringValue(row.eventType) ?? '-', title: stringValue(row.title) ?? '-', classification: stringValue(row.classification) ?? 'unknown', occursAt: stringValue(row.occursAt), occursAtRole: stringValue(row.occursAtRole) ?? '-', knownAt: stringValue(row.knownAt), source: stringValue(row.source), primarySource: stringValue(row.primarySource), confidence: stringValue(row.confidence), documentType: stringValue(row.documentType), documentUrl: stringValue(row.documentUrl), quote: stringValue(row.quote), sourceMetadata: row.sourceMetadata, dataQualityFlags: row.dataQualityFlags })) } }
-function normalizeCoverageRow(row: RowRecord): CoverageRow { const domainsRecord = asRecord(row.domains) ?? {}; const domains: Record<string, DomainSnapshot> = {}; for (const [key, value] of Object.entries(domainsRecord)) { const item = asRecord(value) ?? {}; domains[key] = { state: stringValue(item.state) ?? 'unavailable', coverageClass: stringValue(item.coverageClass) ?? '-', recordCount: numberValue(item.recordCount) ?? 0, latestKnownAt: stringValue(item.latestKnownAt), sources: stringList(item.sources) } } return { symbol: stringValue(row.symbol) ?? '-', readinessState: stringValue(row.readinessState), coreStatus: stringValue(row.coreStatus) ?? 'unavailable', missingCoreDomains: stringList(row.missingCoreDomains), unavailableCoreDomains: stringList(row.unavailableCoreDomains), observedDomains: numberValue(row.observedDomains) ?? 0, domains } }
-function stringValue(value: unknown): string | null { return typeof value === 'string' && value.trim() ? value.trim() : null }
-function numberValue(value: unknown): number | null { return typeof value === 'number' && Number.isFinite(value) ? value : typeof value === 'string' && Number.isFinite(Number(value)) ? Number(value) : null }
-function stringList(value: unknown): string[] { return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0) : [] }
 function formatJson(value: unknown): string { if (value === null || value === undefined) return '-'; try { return JSON.stringify(value) } catch { return String(value) } }
 function message(error: unknown): string { const record = asRecord(error); return stringValue(record?.message) ?? stringValue(record?.detail) ?? (error instanceof Error ? error.message : 'Unknown error.') }

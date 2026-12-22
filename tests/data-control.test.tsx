@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { test } from 'vitest'
+import { DataControlWorkspace } from '../components/data-control/DataControlWorkspace'
+import { countLabel, emptyRowsLabel, normalizeCoverage, normalizeDomains, normalizeSources } from '../lib/data-control'
+
+test('a number the backend did not send is unknown, never zero', () => {
+  for (const payload of [null, {}, { available: true, rows: [], summary: { trackedTickers: '', coreHealthy: 'x', coreMissing: null } }]) {
+    const coverage = normalizeCoverage(payload)
+    assert.deepEqual(coverage.summary, { trackedTickers: null, coreHealthy: null, coreMissing: null, coreUnavailable: null })
+    assert.equal(coverage.total, null)
+  }
+  assert.equal(normalizeCoverage({ rows: [{ symbol: 'SPY', domains: { filings: { state: 'healthy' } } }] }).rows[0].domains.filings.recordCount, null)
+  const source = normalizeSources({ rows: [{ domain: 'filings' }] }).rows[0]
+  assert.deepEqual([source.recordCount, source.symbolCount, source.lowConfidenceRecords], [null, null, null])
+  const domain = normalizeDomains({ rows: [{ domain: 'filings', latestBuild: { status: 'success' } }] }).rows[0]
+  assert.deepEqual([domain.rowCount, domain.latestBuild?.rowCount], [null, null])
+  assert.equal(countLabel(null), 'Unknown')
+})
+
+test('a reported zero stays zero', () => {
+  const coverage = normalizeCoverage({ available: true, total: 0, rows: [], summary: { trackedTickers: 3, coreHealthy: 0, coreMissing: 0, coreUnavailable: 3 } })
+  assert.deepEqual(coverage.summary, { trackedTickers: 3, coreHealthy: 0, coreMissing: 0, coreUnavailable: 3 })
+  assert.equal(coverage.total, 0)
+  assert.equal(countLabel(0), '0')
+})
+
+test('an empty table says there is nothing only after a readable answer', () => {
+  assert.equal(emptyRowsLabel(normalizeCoverage({ available: true, rows: [] }).available, 'None.'), 'None.')
+  assert.equal(emptyRowsLabel(normalizeCoverage({ available: false, rows: [] }).available, 'None.'), 'Unavailable.')
+  for (const payload of [null, {}, { available: true }]) assert.equal(emptyRowsLabel(normalizeCoverage(payload).available, 'None.'), 'Not loaded.')
+})
+
+test('the page shows no zero before the coverage is read', () => {
+  const html = renderToStaticMarkup(<DataControlWorkspace adminActor="fixture" />)
+  assert.match(html, /Core missing/)
+  assert.doesNotMatch(html, /metric-value">0</)
+})
