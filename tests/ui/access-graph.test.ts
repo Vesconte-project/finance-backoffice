@@ -28,7 +28,19 @@ const NAVIGATION = ['components/shell/navigation.ts', 'components/shell/SidebarN
 
 test('the access screen loads nothing of the navigation', () => {
   expect(loadedBy('components/shell/AppShell.tsx')).toEqual(expect.arrayContaining(NAVIGATION))
-  expect(loadedBy('components/shell/AccessScreen.tsx').filter(file => NAVIGATION.includes(file))).toEqual([])
+  for (const entry of ['components/shell/AccessScreen.tsx', 'components/shell/AccessAction.tsx', 'app/sign-in/[[...sign-in]]/page.tsx', 'app/error.tsx', 'app/not-found.tsx']) {
+    expect(loadedBy(entry).filter(file => NAVIGATION.includes(file)), entry).toEqual([])
+  }
+})
+
+// Next sends the browser every client component that a layout can render, also behind an import()
+// of the server. Only an import() inside a client component keeps a file out of that download.
+test('the layout sends the navigation only behind an import of the browser', () => {
+  const LAYOUT = 'app/(admin)/layout.tsx'
+  const sent = loadedBy(LAYOUT, file => (file === LAYOUT ? read(file) : read(file)?.replace(/^import type .*$/gm, '').replace(/\bimport\(/g, 'later(') ?? null))
+  expect(sent).toContain('components/shell/LazyShell.tsx')
+  expect(sent.filter(file => NAVIGATION.includes(file))).toEqual([])
+  expect(loadedBy('components/shell/LazyShell.tsx')).toEqual(expect.arrayContaining(NAVIGATION))
 })
 
 test.each([

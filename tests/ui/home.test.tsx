@@ -17,7 +17,7 @@ afterEach(cleanup)
 
 const problem: Problem = {
   key: 'a', mark: 'failed', effect: 'Source data may be incomplete', subject: 'Nightly sources', failure: 'failed',
-  text: 'after 22 min', since: 'Mon 23:32', owner: 'data-ops', clearsWhen: 'A full run completes', action: <a href="/run">See the run</a>,
+  text: 'after 22 min', since: 'Mon 23:32', owner: 'data-ops', clearsWhen: 'A full run completes', action: <a href="#run">See the run</a>,
 }
 
 test('the home has one title, its parts and a heading for each section', () => {
