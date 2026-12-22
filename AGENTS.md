@@ -107,8 +107,9 @@ npm run build
 ```
 
 `npm test` discovers every file under `tests/`; never list test files by hand. After
-changing a route in `app/api`, also run the backend contract check described in
-`README.md`: it needs a `finance-backend` checkout, so the CI does not run it.
+changing `lib/admin-api/operations.ts`, also run the backend contract check described
+in `README.md`: it needs a `finance-backend` checkout, so the CI does not run it and
+nothing else notices a wrong path.
 
 If a dev server was started for verification, leave it running only when the user needs it. Otherwise stop it cleanly.
 
