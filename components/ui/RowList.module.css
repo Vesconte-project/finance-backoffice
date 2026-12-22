@@ -1,0 +1,34 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 33px;
+  padding: 0 16px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.value {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.mono {
+  color: var(--text-small);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+@media (max-width: 767px) {
+  .row {
+    min-height: 40px;
+  }
+}
