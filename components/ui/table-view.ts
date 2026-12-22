@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, createElement, type ReactNode } from 'react'
 import type { RowFacets } from '@/lib/ui/filters'
 import type { SortValue, TableGroup } from '@/lib/ui/table'
 
@@ -75,7 +75,8 @@ export function toRowViews<Row>({ columns, rows, rowKey, rowHref, groupOf }: Tab
     key: rowKey(row),
     group: groupOf?.(row),
     href: rowHref?.(row),
-    cells: columns.map(column => column.render(row)),
+    // The keys are for React, which checks every list of elements a server component sends.
+    cells: columns.map(column => createElement(Fragment, { key: column.key }, column.render(row))),
     facets: facetsOf?.(row),
     sortValues: sorted.length > 0 ? Object.fromEntries(sorted.map(column => [column.key, column.sortValue?.(row) ?? null])) : undefined,
   }))

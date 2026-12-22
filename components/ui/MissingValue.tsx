@@ -18,8 +18,8 @@ export default function MissingValue({ reason, label }: MissingValueProps) {
 
 /**
  * A known absence, in quiet text: `None` was read and is zero, `Not measured` has no
- * measurement to read. A value that could not be read is a MissingValue.
+ * measurement to read, `Not counted` is a dry run. A value that could not be read is a MissingValue.
  */
-export function QuietFact({ children }: { children: 'None' | 'Not measured' }) {
-  return <span className={styles.quiet}>{children}</span>
+export function QuietFact({ fact }: { fact: 'None' | 'Not measured' | 'Not counted' }) {
+  return <span className={styles.quiet}>{fact}</span>
 }
