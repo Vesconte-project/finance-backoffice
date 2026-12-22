@@ -19,10 +19,10 @@ const PERIOD_LIMIT = 12
 
 const columns = (now: string): Column<UsagePeriod>[] => [
   { key: 'period', label: 'Period, UTC', mono: true, rowHeader: true, phone: 'title', render: period => <span className={styles.mono}><Timestamp value={period.starts_at} format="day" now={now} /> to <Timestamp value={period.ends_at} format="day" now={now} /></span> },
-  { key: 'plan', label: 'Plan', width: 160, phone: 'start', phoneLabel: '', render: period => <>{planLabel(period.plan_key, period.plan_source)}<span className={styles.phone}>, <MetricName metric={period.metric} /></span></> },
+  { key: 'plan', label: 'Plan', width: 128, phone: 'start', phoneLabel: '', render: period => <>{planLabel(period.plan_key, period.plan_source)}<span className={styles.phone}>, <MetricName metric={period.metric} /></span></> },
   { key: 'metric', label: 'Metric', width: 150, hideBelow: 840, phone: 'hidden', render: period => <MetricName metric={period.metric} /> },
-  { key: 'quota', label: 'Quota', width: 100, align: 'end', mono: true, phone: 'hidden', render: period => credits(period.quota_milli) },
-  { key: 'reserved', label: 'Reserved', width: 100, align: 'end', mono: true, phone: 'hidden', render: period => credits(period.reserved_milli) },
+  { key: 'quota', label: 'Quota', width: 114, align: 'end', mono: true, phone: 'hidden', render: period => credits(period.quota_milli) },
+  { key: 'reserved', label: 'Reserved', width: 114, align: 'end', mono: true, phone: 'hidden', render: period => credits(period.reserved_milli) },
   { key: 'consumed', label: 'Consumed', width: 96, align: 'end', mono: true, phone: 'start', phoneLabel: 'Consumed', render: period => <>{credits(period.consumed_milli)}<span className={styles.phone}> of {credits(period.quota_milli)}</span></> },
 ]
 

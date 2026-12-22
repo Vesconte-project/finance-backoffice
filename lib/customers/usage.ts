@@ -78,6 +78,9 @@ export function lastClosedMonth(now: Date): string {
   return shifted(day.toISOString().slice(0, 7), -1)
 }
 
+/** The first month there can be: the backend has none before it. */
+export const FIRST_MONTH = '2000-01'
+
 /** `last` and the months before it, newest first. */
 export const monthsUpTo = (last: string, months: number): string[] => Array.from({ length: months }, (_, back) => shifted(last, -back))
 

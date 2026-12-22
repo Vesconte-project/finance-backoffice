@@ -15,33 +15,36 @@ const accounts = (count: number) => <>{count}<Phone> {count === 1 ? 'account' : 
 const ORIGINS = { customer: 'Customer', internal: 'Internal', platform: 'Platform' } as const
 
 type UsageRow = { month: string; metric: string }
-const month: Column<{ month: string }> = { key: 'month', label: 'Month', width: 96, rowHeader: true, phone: 'title', render: row => monthName(row.month) }
+const month: Column<{ month: string }> = { key: 'month', label: 'Month', width: 76, rowHeader: true, phone: 'title', render: row => monthName(row.month) }
 /** On a phone the metric only shows when there is more than the usual one. */
-const metric = (rows: readonly UsageRow[]): Column<UsageRow> => ({ key: 'metric', label: 'Metric', width: 148, hideBelow: 720, render: row => <MetricName metric={row.metric} />,
+const metric = (rows: readonly UsageRow[]): Column<UsageRow> => ({ key: 'metric', label: 'Metric', width: 124, hideBelow: 1000, render: row => <MetricName metric={row.metric} />,
   ...(rows.every(row => !metricName(row.metric).code) ? { phone: 'hidden' } : { hideBelow: undefined, phone: 'start', phoneLabel: '' }) })
-const amount = <Row,>(key: string, label: string, milli: (row: Row) => number, phone?: (row: Row) => string): Column<Row> => ({ key, label, width: 100, align: 'end', mono: true,
-  ...(phone ? { phone: 'start', phoneLabel: '' } : { phone: 'hidden' }), render: row => phone ? <><span className={styles.wide}>{credits(milli(row))}</span><Phone>{phone(row)}</Phone></> : credits(milli(row)) })
+/** Whole up to 9,999,999.999. The last column of a table has less space after it. */
+const AMOUNT = 134, LAST_AMOUNT = 104
+const plan = (label: string) => <span className={styles.beside} title={label}>{label}</span>
+const amount = <Row,>(key: string, label: string, milli: (row: Row) => number, phone?: (row: Row) => string): Column<Row> => ({ key, label, width: AMOUNT, align: 'end', mono: true,
+  ...(phone ? { phone: 'start', phoneLabel: '' } : { phone: 'hidden' }), render: row => phone ? <><span className={styles.wide}>{credits(milli(row))}</span><span className={`${styles.phone} ${styles.whole}`}>{phone(row)}</span></> : credits(milli(row)) })
 
 const customerColumns = (rows: readonly CustomerUse[]): Column<CustomerUse>[] => [
   month, metric(rows),
-  { key: 'plan', label: 'Plan', phone: 'badge', render: row => row.group === 'other' ? 'Other' : planLabel(row.plan_key, row.plan_source) },
+  { key: 'plan', label: 'Plan', phone: 'badge', render: row => plan(row.group === 'other' ? 'Other' : planLabel(row.plan_key, row.plan_source)) },
   { key: 'accounts', label: 'Accounts', width: 100, align: 'end', mono: true, phone: 'hidden', render: row => row.account_count },
   amount('consumed', 'Consumed', row => row.consumed_milli, row => `${row.account_count} ${row.account_count === 1 ? 'account' : 'accounts'}, consumed ${credits(row.consumed_milli)}`),
 ]
 const workColumns = (rows: readonly CompanyWork[]): Column<CompanyWork>[] => [
   month, metric(rows),
-  { key: 'plan', label: 'Plan', phone: 'badge', render: row => planLabel(row.plan_key, row.plan_source) },
-  { key: 'origin', label: 'Origin', width: 84, phone: 'start', phoneLabel: '', render: row => ORIGINS[row.origin] },
-  { key: 'accounts', label: 'Accounts', width: 92, align: 'end', mono: true, phone: 'end', render: row => accounts(row.account_count) },
+  { key: 'plan', label: 'Plan', phone: 'badge', render: row => plan(planLabel(row.plan_key, row.plan_source)) },
+  { key: 'origin', label: 'Origin', width: 80, phone: 'start', phoneLabel: '', render: row => ORIGINS[row.origin] },
+  { key: 'accounts', label: 'Accounts', width: 92, align: 'end', mono: true, hideBelow: 840, phone: 'end', render: row => accounts(row.account_count) },
+  { key: 'jobs', label: 'Jobs', width: 80, align: 'end', mono: true, hideBelow: 840, phone: 'hidden', render: row => row.job_count },
   amount('reserved', 'Reserved', row => row.reserved_milli),
   amount('consumed', 'Consumed', row => row.consumed_milli, row => `Consumed ${credits(row.consumed_milli)}, reserved ${credits(row.reserved_milli)}, returned ${credits(row.returned_milli)}`),
-  amount('returned', 'Returned', row => row.returned_milli),
-  { key: 'jobs', label: 'Jobs', width: 72, align: 'end', mono: true, hideBelow: 840, phone: 'hidden', render: row => row.job_count },
+  { ...amount<CompanyWork>('returned', 'Returned', row => row.returned_milli), width: LAST_AMOUNT },
 ]
 const quotaColumns = (rows: readonly CompanyQuota[]): Column<CompanyQuota>[] => [
   month, metric(rows),
-  { key: 'plan', label: 'Plan', phone: 'badge', render: row => planLabel(row.plan_key, row.plan_source) },
-  { key: 'accounts', label: 'Accounts', width: 100, align: 'end', mono: true, phone: 'start', phoneLabel: '', render: row => accounts(row.account_count) },
+  { key: 'plan', label: 'Plan', phone: 'badge', render: row => plan(planLabel(row.plan_key, row.plan_source)) },
+  { key: 'accounts', label: 'Accounts', width: 92, align: 'end', mono: true, hideBelow: 720, phone: 'start', phoneLabel: '', render: row => accounts(row.account_count) },
   { ...amount<CompanyQuota>('quota', 'Quota', row => row.quota_milli), phone: 'end', phoneLabel: 'Quota' },
   amount('reserved', 'Reserved', row => row.reserved_milli),
   amount('consumed', 'Consumed', row => row.consumed_milli, row => `Consumed ${credits(row.consumed_milli)}, reserved ${credits(row.reserved_milli)}`),
@@ -104,6 +107,18 @@ export default function UsageSections({ usage, asked }: { usage: MonthlyUsage; a
       {configured.length ? <div className={styles.gap}><DataTable embedded caption="Committed by each admin, by month, in credits" rows={configured.flatMap(adminRows)} rowKey={row => row.key} columns={ADMIN_COLUMNS} /></div> : null}
       <p className={styles.notes}>Committed is reserved minus returned. It is not consumption. Only this backend&apos;s billing environment.</p>
     </PageSection>
+  </>
+}
+
+const loading = <Row,>(caption: string, columns: readonly Column<Row>[]) => <DataTable embedded state="loading" caption={caption} rows={[]} rowKey={() => ''} columns={columns} />
+
+/** The four parts with the columns they will have. */
+export function UsageLoading() {
+  return <>
+    <PageSection title="Customers">{loading('Customers', customerColumns([]))}</PageSection>
+    <PageSection title="Company work">{loading('Company work', workColumns([]))}</PageSection>
+    <PageSection title="Company quotas">{loading('Company quotas', quotaColumns([]))}</PageSection>
+    <PageSection title="Internal caps">{loading('Internal caps', CAP_COLUMNS)}</PageSection>
   </>
 }
 

@@ -295,7 +295,7 @@ test('a backend that does not group the customers only shows the caps', async ()
 })
 
 test('months that cannot be asked for are refused before the backend', async () => {
-  for (const query of [{ to: '2026-13' }, { months: '13' }, { months: '0' }] as Record<string, string>[]) { await use(query); expect(text()).toContain("These filters can't be used"); cleanup() }
+  for (const query of [{ to: '2026-13' }, { months: '13' }, { months: '0' }, { to: '2000-01', months: '3' }] as Record<string, string>[]) { await use(query); expect(text()).toContain("These filters can't be used"); cleanup() }
   expect(calls).toEqual([])
 })
 
