@@ -1,0 +1,171 @@
+.dialog {
+  top: 96px;
+  width: var(--palette-width);
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 112px);
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-dialog);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: var(--scrim);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 114px);
+}
+
+.search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-muted);
+}
+
+.input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: 400 15px/20px var(--font-sans);
+}
+
+.input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+/* The field is the one place to type here, and the chosen row shows where Enter goes. */
+.input:focus-visible {
+  outline: 0;
+}
+
+.escape {
+  width: auto;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  cursor: pointer;
+}
+
+.heading {
+  flex: none;
+  margin: 0;
+  padding: 10px 14px 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.list {
+  max-height: 386px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.list:not(:empty) {
+  padding-bottom: 6px;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  cursor: pointer;
+}
+
+.item:hover {
+  background: var(--surface-soft);
+}
+
+.item[aria-selected='true'] {
+  background: var(--surface-soft);
+  box-shadow: inset 2px 0 var(--accent);
+}
+
+.type {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.identifier {
+  padding-left: 12px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.notice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-muted);
+}
+
+.notice p {
+  margin: 0;
+}
+
+@media (max-width: 767px) {
+  .dialog {
+    top: 8px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+
+  .panel {
+    max-height: calc(100dvh - 18px);
+  }
+
+  .input {
+    font-size: 16px;
+  }
+
+  .escape {
+    min-width: 44px;
+    min-height: 44px;
+    text-align: center;
+  }
+
+  .item {
+    height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  .item[aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
