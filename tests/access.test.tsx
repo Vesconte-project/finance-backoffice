@@ -82,7 +82,7 @@ test('an address that makes no sense is refused with its reason', () => {
   assert.equal(refused({ start: '2026-02-30', end: '2026-03-01' }), 'Choose the first and the last day.')
   assert.equal(refused({ start: '2025-12-01', end: '2026-12-02' }), 'Choose 366 days or less.')
   assert.equal(refused({ start: '2025-12-01', end: '2026-12-01' }), null)
-  for (const asked of [{ event: 'other' }, { who: 'me' }, { days: '31' }, { reads: 'yes' }, { from: '2026-01-01T00:00:00Z' }, { actor: [ME, OTHER] }, { days: ['7', '30'] }] as Record<string, string | string[]>[]) assert.ok(refused(asked), JSON.stringify(asked))
+  for (const asked of [{ event: 'other' }, { who: 'me' }, { days: '31' }, { reads: 'yes' }, { from: '2026-01-01T00:00:00Z' }, { actor: [ME, OTHER] }, { days: ['7', '30'] }, { cursor: 'abc', from: '2026-01-01T00:00:00Z' }, { cursor: 'abc', to: '2026-01-01T00:00:00Z' }] as Record<string, string | string[]>[]) assert.ok(refused(asked), JSON.stringify(asked))
 })
 
 test('the links of a line only offer what the backend can filter by', () => {
@@ -107,7 +107,7 @@ test('what is hidden is said from the answer', () => {
 
 test('a grant without effect says why, by the first cause that fits', () => {
   const roles = [role('old', { effective: false, ignored_reason: 'digest_mismatch' }), role('reader', { kind: 'research_reader', permissions: ['x'] }), role('narrow', { permissions: ['x'] }), role('founder-admin')]
-  const effect = (changes: object) => { const answer = parseAccessRoles(access(roles, [grant(1, changes)])); return effectOf(answer.grants[0], answer.roles) }
+  const effect = (changes: object) => { const answer = parseAccessRoles(access(roles, [grant(1, changes)])); return effectOf(answer.grants[0], answer.roles, false) }
   const off = (changes: object) => { const read = effect({ effective: false, ...changes }); return read.state === 'not_verified' ? read.cause : read.state }
   assert.deepEqual([off({ user_status: 'suspended', role_key: 'old' }), off({ user_status: 'deleted' }), off({ role_key: 'old' }), off({ role_key: 'reader' }), off({ role_key: 'absent' })],
     ['The user is suspended', 'The user is deleted', 'Its contents do not match its signature', 'Adds nothing to an administrator', 'Cause not known'])
@@ -116,8 +116,23 @@ test('a grant without effect says why, by the first cause that fits', () => {
   for (const state of ['scheduled', 'expired', 'revoked']) assert.deepEqual(effect({ state, effective: false }), { state: 'none' })
 })
 
+test('a role that was not read does not turn into a grant that opens the backoffice', () => {
+  const note = (administers: boolean | undefined, roles: object[], cut: boolean) => {
+    const answer = parseAccessRoles(access(roles, [grant(1, { role_key: 'narrow', administers })])), effect = effectOf(answer.grants[0], answer.roles, cut)
+    return effect.state === 'in_effect' ? effect.note : effect.state
+  }
+  const NO = 'Does not open the backoffice on its own', UNKNOWN = 'Not known if it opens the backoffice'
+  assert.deepEqual([note(false, [], false), note(false, [], true), note(true, [], false), note(undefined, [], false)], [NO, UNKNOWN, UNKNOWN, UNKNOWN])
+  // The role that was read decides, with or without a cut.
+  for (const cut of [false, true]) {
+    assert.equal(note(false, [role('narrow', { permissions: ['x'] })], cut), NO)
+    assert.equal(note(true, [role('narrow', { missing_backoffice_access: true })], cut), NO)
+    assert.equal(note(true, [role('narrow')], cut), null)
+  }
+})
+
 test('each reason to ignore a role has its words', () => {
-  const said = (ignored_reason: string) => { const answer = parseAccessRoles(access([role('old', { effective: false, ignored_reason })], [grant(1, { role_key: 'old', effective: false })])); const effect = effectOf(answer.grants[0], answer.roles); return 'cause' in effect ? effect.cause : null }
+  const said = (ignored_reason: string) => { const answer = parseAccessRoles(access([role('old', { effective: false, ignored_reason })], [grant(1, { role_key: 'old', effective: false })])); const effect = effectOf(answer.grants[0], answer.roles, false); return 'cause' in effect ? effect.cause : null }
   assert.deepEqual(['policy_version_mismatch', 'digest_mismatch', 'unknown_permission', 'malformed'].map(said),
     ['Written for another policy version', 'Its contents do not match its signature', 'Has a permission this backend does not know', 'Its permissions could not be read'])
 })
@@ -126,7 +141,7 @@ test('access that ends in under 30 days is announced, and nothing else is', () =
   const said = (grants: object[], changes: object = {}) => endingNotices(parseAccessRoles(access([role('founder-admin')], grants, changes)), ME)
   const in29 = '2027-01-20T09:01:00Z', in31 = '2027-01-22T09:01:00Z'
   assert.deepEqual(said([grant(1, { valid_until: in29 }), grant(2, { user_id: OTHER, valid_until: in29 }), grant(3, { user_id: ACCOUNT, valid_until: in31 })]),
-    ['Your access as founder-admin ends Jan 20, 2027, in 29 d.', 'founder-admin for 7be1920a ends Jan 20, 2027, in 29 d.'])
+    ['Your access as founder-admin ends Jan 20, 2027, in\u00a029\u00a0d.', 'founder-admin for 7be1920a ends Jan 20, 2027, in\u00a029\u00a0d.'])
   // The last end of the same person and role counts.
   assert.deepEqual(said([grant(1, { valid_until: in29 }), grant(2, { valid_until: in31 })]), [])
   assert.deepEqual(said([grant(1, { state: 'expired', effective: false, valid_until: '2026-12-20T00:00:00Z' }), grant(2, { effective: false, valid_until: in29 })]), [])
@@ -249,6 +264,17 @@ test('no events, a refusal and a failure of the log have their own words', async
   expect(screen.getAllByLabelText('First day')).toHaveLength(1)
 })
 
+test('another period can be chosen while the address has dates', async () => {
+  answer = () => Response.json(audit([]))
+  await log({ start: '2026-12-01', end: '2026-12-05' })
+  fireEvent.change(screen.getByLabelText('Period'), { target: { value: '7' } })
+  act(() => { vi.advanceTimersByTime(1000) })
+  // The dates stay in the address, so an address with both is not a mistake.
+  const [href] = router.replace.mock.calls[0] as [string], asked = Object.fromEntries(new URL(href, 'https://x.invalid').searchParams)
+  expect(asked).toEqual({ start: '2026-12-01', end: '2026-12-05', days: '7' })
+  expect(auditRequest(asked, NOW).invalid).toBeNull()
+})
+
 test('a new day starts the list again at its first page', async () => {
   answer = () => Response.json(audit([]))
   await log({ start: '2026-12-01', end: '2026-12-05', cursor: 'x', from: '2026-12-01T00:00:00Z', to: '2026-12-06T00:00:00Z' })
@@ -263,7 +289,7 @@ const people = () => access([role('founder-admin'), role('research-reader', { ki
 test('the admins page says who, until when and what has no effect, and changes nothing', async () => {
   answer = () => Response.json(people())
   await admins()
-  for (const words of ['Your access as founder-admin ends Jan 17, 2027, in 26 d.', 'old is ignored by the backend. Its 1 active grant has no effect.', 'Does not open the backoffice on its own', 'Has a permission this backend does not know',
+  for (const words of ['Your access as founder-admin ends Jan 17, 2027, in\u00a026\u00a0d.', 'old is ignored by the backend. Its 1 active grant has no effect.', 'Does not open the backoffice on its own', 'Has a permission this backend does not know',
     'The internal plan is not read here.', 'Grants are changed by the operator, not here.', 'Evaluated 09:01 UTC']) expect(text()).toContain(words)
   expect(screen.getByRole('link', { name: 'See accounts' }).getAttribute('href')).toBe('/customers')
   for (const control of [...screen.queryAllByRole('button'), ...screen.queryAllByRole('link')]) expect(control.textContent).not.toMatch(/grant|extend|renew|revoke/i)
@@ -301,6 +327,17 @@ test('a cut or empty answer about access is never taken as whole', async () => {
   answer = () => Response.json(access([role('founder-admin')], [grant(1)], { grants_truncated: true }))
   await admins()
   expect(text()).toContain('Active ones may be missing')
+  cleanup()
+  // The ones that ended were cut, so a list of them is refused and not swapped for another.
+  for (const state of ['expired', 'scheduled', 'revoked']) {
+    await admins({ state })
+    expect(text()).toContain("These filters can't be used")
+    expect(screen.queryAllByRole('rowheader')).toEqual([])
+    expect(screen.getByRole('link', { name: 'Clear filters' }).getAttribute('href')).toBe('/access/admins')
+    cleanup()
+  }
+  await admins({ state: 'active' })
+  expect(screen.getAllByRole('rowheader').length).toBeGreaterThan(0)
   cleanup()
   calls = []
   await admins({ state: 'other' })
@@ -400,8 +437,9 @@ test('an artifact is a file even when it is JSON', async () => {
 
 test('each refusal says what is known about the record', async () => {
   const failed = (status: number, message: string, error = 'X') => () => Response.json({ error, message }, { status })
+  // The admission of the backoffice and the operation refuse with the same 403.
   const KNOWN = 'The attempt was recorded.', cases: [() => Response | Promise<Response>, string, boolean][] = [
-    [failed(403, 'Administrative permission required.'), "You can't open this resource", true], [failed(403, 'The request did not come from this backoffice.', 'ORIGIN_REFUSED'), "You can't open this resource", false],
+    [failed(403, 'Administrative permission required.'), "You can't open this resourceWe don't know if the attempt was recorded.", false], [failed(403, 'The request did not come from this backoffice.', 'ORIGIN_REFUSED'), "You can't open this resource", false],
     [failed(404, 'Resource not found'), 'Resource not foundNo resource of this type has this id.', true], [failed(404, 'Not Found'), 'Not on this backend yet', false], [failed(410, 'Research content expired'), 'This content has expired', true],
     [failed(503, 'x'), "Could not be openedWe don't know if the attempt was recorded.", false], [failed(500, 'x'), "We don't know if access was recordedTry again only if you still need it.", false], [failed(502, 'x'), "We don't know if access was recorded", false],
     [() => Promise.reject(new TypeError('network')), "We don't know if access was recorded", false], [() => new Response('not json'), 'The answer could not be readAccess was recorded.', false],

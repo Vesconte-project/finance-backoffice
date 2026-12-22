@@ -12,6 +12,38 @@
   font-size: 12px;
 }
 
+.brief {
+  display: none;
+}
+
+/* The width of the table around it, where a sentence would be cut. */
+@container data-table (max-width: 1000px) {
+  .sentence {
+    display: none;
+  }
+
+  .brief {
+    display: inline;
+  }
+}
+
+/* The list is inside, and takes the height as if this was not here. */
+.audit {
+  display: contents;
+}
+
+/* The filters need two lines, and the header of the table stays under both. */
+@media (min-width: 768px) and (max-width: 879px) {
+  .audit {
+    --toolbar-height: 80px;
+  }
+
+  .audit [role='search'] {
+    flex-wrap: wrap;
+    align-content: center;
+  }
+}
+
 /* In line with the events that have a mark: 14 px and its gap. */
 .event {
   padding-left: 21px;
@@ -182,6 +214,19 @@
 }
 
 @media (max-width: 767px) {
+  /* A role can have 64 characters. It takes more lines, and leaves the user and the state whole. */
+  .beside {
+    display: block;
+    margin-left: auto;
+    max-width: calc(100vw - 162px);
+  }
+
+  tr[data-row-key] > [data-phone]:has(> :is(.beside, .sentence, .whole)) {
+    height: auto;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
   .event {
     padding-left: 0;
   }

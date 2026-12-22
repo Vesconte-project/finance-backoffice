@@ -7,9 +7,10 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import SidePanel, { PanelSection } from '@/components/ui/SidePanel'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
+import VisuallyHidden from '@/components/ui/VisuallyHidden'
 import { toColumnViews, toRowViews, type Column } from '@/components/ui/table-view'
 import { shortUser } from '@/lib/access/audit'
-import { effectOf, endingNotices, ignoredRoles, ignoredText, KIND_NAMES, STATE_NAMES } from '@/lib/access/roles'
+import { brief, effectOf, endingNotices, ignoredRoles, ignoredText, KIND_NAMES, STATE_NAMES } from '@/lib/access/roles'
 import type { AccessGrant, AccessRole, AccessRoles } from '@/lib/answers/access-roles'
 import type { FilterSpec } from '@/lib/ui/filters'
 import RoleTable from './RoleTable'
@@ -24,24 +25,38 @@ const filters = (cut: boolean): FilterSpec => ({ selects: [{ param: 'state', lab
 
 const NotVerified = ({ cause }: { cause: string }) => <><StatusBadge status="unknown" /> <span className={styles.muted} title={cause}>{cause}</span></>
 
-function Effect({ grant, roles }: { grant: AccessGrant; roles: readonly AccessRole[] }) {
-  const effect = effectOf(grant, roles)
+type EffectProps = { grant: AccessGrant; roles: readonly AccessRole[]; /** Not every grant was read. */ cut: boolean }
+
+function Effect({ grant, roles, cut }: EffectProps) {
+  const effect = effectOf(grant, roles, cut)
   if (effect.state === 'none') return <QuietFact fact="None" />
   if (effect.state === 'not_verified') return <NotVerified cause={effect.cause} />
-  const text = effect.note ?? 'In effect'
-  return <span className={styles.muted} title={text}>{text}</span>
+  return <span className={styles.muted}>{effect.note ?? 'In effect'}</span>
+}
+
+/** In a table: the sentence where it fits, and fewer words where it would be cut. */
+const NotVerifiedCell = ({ cause }: { cause: string }) => <>
+  <span className={styles.sentence}><NotVerified cause={cause} /></span>
+  <span className={styles.brief} title={cause}><VisuallyHidden>Not verified: </VisuallyHidden><StatusBadge status="unknown" label={brief(cause)} /></span>
+</>
+
+function EffectCell(props: EffectProps) {
+  const effect = effectOf(props.grant, props.roles, props.cut)
+  if (effect.state === 'not_verified') return <NotVerifiedCell cause={effect.cause} />
+  if (effect.state === 'in_effect' && effect.note) return <span className={styles.muted}><span className={styles.sentence}>{effect.note}</span><span className={styles.brief} title={effect.note}>{brief(effect.note)}</span></span>
+  return <Effect {...props} />
 }
 
 const User = ({ id, me }: { id: string; me: string }) => <span title={id}>{shortUser(id)}{id === me ? <span className={styles.muted}> You</span> : null}</span>
 
-const grantColumns = (now: string, me: string, roles: readonly AccessRole[]): Column<AccessGrant>[] => [
+const grantColumns = (now: string, me: string, roles: readonly AccessRole[], cut: boolean): Column<AccessGrant>[] => [
   { key: 'who', label: 'Who', width: 116, mono: true, rowHeader: true, phone: 'title', render: grant => <User id={grant.user_id} me={me} /> },
-  { key: 'role', label: 'Role', width: 144, mono: true, phone: 'badge', render: grant => <span title={grant.role_key}>{grant.role_key}</span> },
-  { key: 'state', label: 'State', width: 92, phone: 'start', phoneLabel: '', render: grant => STATE_NAMES[grant.state] },
-  { key: 'effect', label: 'Effect', phone: 'start', phoneLabel: '', render: grant => <Effect grant={grant} roles={roles} /> },
-  { key: 'from', label: 'From, UTC', width: 124, mono: true, hideBelow: 1000, phone: 'hidden', render: grant => <Timestamp value={grant.valid_from} format="datetime" now={now} /> },
+  { key: 'role', label: 'Role', width: 140, mono: true, phone: 'badge', render: grant => <span className={styles.beside} title={grant.role_key}>{grant.role_key}</span> },
+  { key: 'state', label: 'State', width: 84, phone: 'start', phoneLabel: '', render: grant => STATE_NAMES[grant.state] },
+  { key: 'effect', label: 'Effect', phone: 'start', phoneLabel: '', render: grant => <EffectCell grant={grant} roles={roles} cut={cut} /> },
+  { key: 'from', label: 'From, UTC', width: 124, mono: true, hideBelow: 1200, phone: 'hidden', render: grant => <Timestamp value={grant.valid_from} format="datetime" now={now} /> },
   { key: 'until', label: 'Until, UTC', width: 176, mono: true, phone: 'end', phoneLabel: 'Until', render: grant => <><Timestamp value={grant.valid_until} format="datetime" now={now} /><span className={styles.phone}><Left grant={grant} now={now} /></span></> },
-  { key: 'left', label: 'Time left', width: 84, mono: true, hideBelow: 840, phone: 'hidden', render: grant => grant.state === 'active' ? <Timestamp value={grant.valid_until} format="relative" now={now} /> : <QuietFact fact="None" /> },
+  { key: 'left', label: 'Time left', width: 84, mono: true, hideBelow: 1000, phone: 'hidden', render: grant => grant.state === 'active' ? <Timestamp value={grant.valid_until} format="relative" now={now} /> : <QuietFact fact="None" /> },
 ]
 
 /** ", in 26 d", only for a grant that works or could work now. */
@@ -50,9 +65,9 @@ function Left({ grant, now }: { grant: AccessGrant; now: string }) {
 }
 
 const roleColumns = (now: string): Column<AccessRole>[] => [
-  { key: 'role', label: 'Role', width: 160, mono: true, rowHeader: true, phone: 'title', render: role => <span title={role.key}>{role.key}</span> },
+  { key: 'role', label: 'Role', width: 160, mono: true, rowHeader: true, phone: 'title', render: role => <span className={styles.whole} title={role.key}>{role.key}</span> },
   { key: 'kind', label: 'Kind', width: 128, phone: 'badge', render: role => KIND_NAMES[role.kind] },
-  { key: 'effect', label: 'Effect', phone: 'start', phoneLabel: '', render: role => role.effective ? <span className={styles.muted}>In effect</span> : <NotVerified cause={ignoredText(role)} /> },
+  { key: 'effect', label: 'Effect', phone: 'start', phoneLabel: '', render: role => role.effective ? <span className={styles.muted}>In effect</span> : <NotVerifiedCell cause={ignoredText(role)} /> },
   { key: 'permissions', label: 'Permissions', width: 124, align: 'end', mono: true, hideBelow: 640, phone: 'hidden', render: role => role.permissions.length },
   { key: 'created', label: 'Created, UTC', width: 124, mono: true, hideBelow: 840, phone: 'hidden', render: role => <Timestamp value={role.created_at} format="datetime" now={now} /> },
 ]
@@ -60,32 +75,33 @@ const roleColumns = (now: string): Column<AccessRole>[] => [
 const list = { caption: 'Administrative access' }
 
 export function AdminListLoading() {
-  return <ListFrame {...list} state="loading" filters={filters(false)} columns={toColumnViews(grantColumns('', '', []))} rows={[]} empty={null} />
+  return <ListFrame {...list} state="loading" filters={filters(false)} columns={toColumnViews(grantColumns('', '', [], false))} rows={[]} empty={null} />
 }
 
 export function AdminListFailed({ prompt }: { prompt: ReactNode }) {
-  return <ListFrame {...list} columns={toColumnViews(grantColumns('', '', []))} rows={[]} empty={null} failed={prompt} />
+  return <ListFrame {...list} columns={toColumnViews(grantColumns('', '', [], false))} rows={[]} empty={null} failed={prompt} />
 }
 
 /** `me`: the person who is reading. The clock of the page is the one of the answer. */
 export default function AdminList({ answer, me }: { answer: AccessRoles; me: string }) {
   const { evaluated_at: now, roles, grants } = answer
-  const columns = grantColumns(now, me, roles), rolesView = roleColumns(now)
+  const cut = answer.grants_truncated
+  const columns = grantColumns(now, me, roles, cut), rolesView = roleColumns(now)
   return (
     <ListFrame
-      {...list} columns={toColumnViews(columns)} filters={filters(answer.grants_truncated)} notices={<Notices answer={answer} me={me} />}
+      {...list} columns={toColumnViews(columns)} filters={filters(cut)} notices={<Notices answer={answer} me={me} />}
       rows={toRowViews({ columns, rows: grants, rowKey: grantKey }, grant => ({ values: { state: grant.state } }))}
       toolbarActions={<span className={styles.muted}>Evaluated <Timestamp value={now} format="time" zone="utc" now={now} /></span>}
       // Both tables open the same panel.
       panels={Object.fromEntries([
-        ...grants.map(grant => [grantKey(grant), <GrantDetail key={grant.id} grant={grant} roles={roles} me={me} now={now} />]),
+        ...grants.map(grant => [grantKey(grant), <GrantDetail key={grant.id} grant={grant} roles={roles} cut={cut} me={me} now={now} />]),
         ...roles.map(role => [roleKey(role), <RoleDetail key={role.key} role={role} now={now} />]),
       ])}
       empty={<PromptPanel tone="warning" label="Not expected" title="No grants returned" description="You are signed in as an admin, so this is not expected." />}
       footer={<section className={styles.roles} aria-labelledby="roles">
         <h2 id="roles" className={styles.heading}>Roles</h2>
         {roles.length ? <RoleTable columns={toColumnViews(rolesView)} rows={toRowViews({ columns: rolesView, rows: roles, rowKey: roleKey })} /> : <p className={styles.notes}>No roles returned.</p>}
-        <p className={styles.notes}>Grants are changed by the operator, not here.</p>
+        <p className={styles.notes}>Grants are changed by the operator, not here. The internal plan is not read here. Its end date is in Accounts. <TextLink href="/customers">See accounts</TextLink></p>
       </section>}
     />
   )
@@ -95,16 +111,15 @@ function Notices({ answer, me }: { answer: AccessRoles; me: string }) {
   const ending = endingNotices(answer, me)
   const line = (title: string, description?: string) => <PromptPanel key={title} size="line" tone="empty" title={title} description={description} />
   return <>
-    {ending?.map(text => line(text))}
+    {ending?.length ? line(ending.join(' ')) : null}
     {ignoredRoles(answer).map(text => line(text))}
     {!answer.grants_truncated ? null : ending ? line('Only the first 500 grants were read.', 'Older ended ones may be missing.')
       : line('Only the first 500 grants were read.', 'Active ones may be missing, so the ones that end soon are not known.')}
     {answer.roles_truncated ? line('Only the first 200 roles were read.') : null}
-    <PromptPanel size="line" tone="empty" title="The internal plan is not read here." description="Its end date is in Accounts." action={<TextLink href="/customers">See accounts</TextLink>} />
   </>
 }
 
-function GrantDetail({ grant, roles, me, now }: { grant: AccessGrant; roles: readonly AccessRole[]; me: string; now: string }) {
+function GrantDetail({ grant, roles, cut, me, now }: EffectProps & { me: string; now: string }) {
   const { user_id: user } = grant
   const at = (value: string) => <Timestamp value={value} format="datetime" zone="utc" now={now} />
   return (
@@ -112,7 +127,7 @@ function GrantDetail({ grant, roles, me, now }: { grant: AccessGrant; roles: rea
       <PanelSection title="Grant">
         <FactList items={[
           { label: 'User', value: user, copy: user, mono: true }, { label: 'Role', value: grant.role_key, mono: true }, { label: 'State', value: STATE_NAMES[grant.state] },
-          { label: 'Effect', value: <Effect grant={grant} roles={roles} /> }, { label: 'From', value: at(grant.valid_from) }, { label: 'Until', value: <span>{at(grant.valid_until)}<Left grant={grant} now={now} /></span> },
+          { label: 'Effect', value: <Effect grant={grant} roles={roles} cut={cut} /> }, { label: 'From', value: at(grant.valid_from) }, { label: 'Until', value: <span>{at(grant.valid_until)}<Left grant={grant} now={now} /></span> },
           ...(grant.revoked_at ? [{ label: 'Revoked', value: at(grant.revoked_at) }] : []),
           { label: 'Grant id', value: grant.id, copy: grant.id, mono: true },
         ]} />

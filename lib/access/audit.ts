@@ -148,6 +148,7 @@ export function auditRequest(asked: AuditSearch, now: Date): AuditRequest {
   const pinned = { from: one('from'), to: one('to') }
   // Only the pages after the first one carry them.
   if (!cursor && (pinned.from || pinned.to)) wrong.push('From and to only go with a later page.')
+  if (Boolean(pinned.from) !== Boolean(pinned.to)) wrong.push('From and to go together.')
 
   let period = { from: new Date(now.getTime() - Number(days) * DAY_MS || 0).toISOString(), to: now.toISOString() }
   let dates: AuditRequest['dates'] = null
