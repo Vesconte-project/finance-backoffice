@@ -1,6 +1,6 @@
 import FactList, { type Fact } from '@/components/ui/FactList'
 import PageSection from '@/components/ui/PageSection'
-import { NameText } from '@/components/universe/RequestPanel'
+import NameText from '@/components/universe/NameText'
 import { missing, shortEntity } from '@/components/universe/TickerIdentity'
 import { readinessName, registryName } from '@/lib/ops/names'
 import { registryTexts } from '@/lib/universe/registry'

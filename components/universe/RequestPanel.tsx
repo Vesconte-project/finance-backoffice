@@ -6,14 +6,12 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
 import type { TickerRequest } from '@/lib/answers/tickers-requests'
 import { reviewOverdue } from '@/lib/ops/counters'
-import { exchangeName, regionName, registryName, suspensionReason, validationReason, type Name } from '@/lib/ops/names'
+import { exchangeName, regionName, registryName, suspensionReason, validationReason } from '@/lib/ops/names'
 import { rejection } from '@/lib/universe/requests'
 import { tickerHref } from '@/lib/universe/tickers'
+import NameText from './NameText'
 import RejectTicker from './RejectTicker'
 import styles from './Universe.module.css'
-
-export const NameText = ({ name }: { name: Name | null }) =>
-  name === null ? <MissingValue reason="not_recorded" /> : name.text.startsWith('Not rec') && !name.code ? <MissingValue reason="not_recorded" label={name.text} /> : <span className={name.code ? styles.mono : undefined}>{name.text}</span>
 
 export const ReasonText = ({ entry }: { entry: TickerRequest }) =>
   <NameText name={entry.status === 'suspended' ? { text: suspensionReason(entry.suspension_reason), code: false } : validationReason(entry.validation_reason)} />

@@ -55,6 +55,7 @@ test('only an answer that proves that nothing started is a failure', () => {
   const of = (status: number) => writeFailure(new AdminRequestError('unavailable', 'Said.', status))
   assert.equal(of(503).outcome, 'failed')
   assert.deepEqual(of(409), { outcome: 'refused', message: 'Said.' })
+  assert.equal(writeFailure(new AdminRequestError('invalid', 'Said.', 409), true).outcome, 'failed')
   assert.deepEqual([of(0), of(500), of(502), of(504), of(200), writeFailure(new TypeError('x'))].map(({ outcome }) => outcome), Array(6).fill('unknown'))
 })
 
@@ -63,6 +64,9 @@ test('what was sent is not said to be done, and a lost answer is not said to be 
   const followed = (phase: Followed['phase'], lines: string[]) => ({ phase, lines, refusal: null, startedAt: null, checkTicker: false }) as Followed
   assert.equal(followedText(followed('accepted', []), sent), 'Rejection scheduled.')
   assert.equal(followedText(followed('completed', ['ARM was rejected.']), sent), 'ARM was rejected.')
+  assert.equal(followedText(followed('accepted', []), { ...sent, action: 'onboard' }), 'Request sent for ARM.')
+  const refusal = { code: 'MAINTENANCE_ACTIVE_FLOW', text: null }
+  assert.equal(followedText({ ...followed('completed', ['ARM is active.']), scorecardRefusal: refusal }, sent), 'ARM is active. The ticker loaded, but its scorecard was refused: MAINTENANCE_ACTIVE_FLOW.')
   assert.match(followedText(followed('unknown', ['The result is not known.']), { ...sent, answered: false })!, /^We don't know if it was sent\. /)
   assert.equal(followedText(followed('unknown', ['ARM is rejected.']), null), 'ARM is rejected.')
 })

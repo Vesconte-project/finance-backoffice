@@ -4,9 +4,11 @@ import { useSyncExternalStore } from 'react'
 import ActionStatus from '@/components/ui/ActionStatus'
 import LinkButton from '@/components/ui/LinkButton'
 import { follow } from '@/lib/ops/follow'
+import { validationReason } from '@/lib/ops/names'
 import { followedText, keptRequest, parseRequest } from '@/lib/universe/follow'
 import type { FollowReading } from '@/lib/universe/registry'
 import { tickerHref } from '@/lib/universe/tickers'
+import NameText from './NameText'
 import ReadAgain from './ReadAgain'
 import styles from './Universe.module.css'
 
@@ -15,7 +17,7 @@ type FollowedRequestProps = { registryKey: string; reading: FollowReading; /** T
 const never = () => () => {}
 
 /** Follows one onboarding or rejection by the registry. It is read again only when asked. */
-export default function FollowedRequest({ registryKey, reading: { runs, entry, entryReadAt, registry }, closeHref, now }: FollowedRequestProps) {
+export default function FollowedRequest({ registryKey, reading: { runs, entries: [entry], entryReadAt, registry }, closeHref, now }: FollowedRequestProps) {
   // Only the browser that sent the request knows it. Undefined on the server.
   const kept = useSyncExternalStore<string | null | undefined>(never, () => keptRequest(registryKey), () => undefined)
   if (kept === undefined) return null
@@ -26,6 +28,7 @@ export default function FollowedRequest({ registryKey, reading: { runs, entry, e
     <ActionStatus
       subject={request ? `${request.action === 'reject' ? 'Reject' : 'Onboard'} ${ticker}` : ticker} phase={followed.phase} message={followedText(followed, request)}
       code={followed.refusal ? followed.refusal.code : undefined} startedAt={followed.startedAt ?? undefined} readAt={registry === 'ok' ? entryReadAt : null} now={now}
+      details={followed.reason ? [{ label: 'Reason', value: <NameText name={validationReason(followed.reason)} /> }] : undefined}
       action={<div className={styles.buttons}>
         <ReadAgain label="Read again" />
         {followed.checkTicker ? <LinkButton href={tickerHref(entry?.normalized_symbol ?? ticker)}>Open ticker</LinkButton> : null}

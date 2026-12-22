@@ -29,14 +29,17 @@ export function parseRequest(kept: string | null, registryKey: string): SentRequ
   } catch { return null }
 }
 
-const SENT = { onboard: 'Request sent.', reject: 'Rejection scheduled.' }
+const sent = ({ action, registryKey }: SentRequest) => action === 'reject' ? 'Rejection scheduled.' : `Request sent for ${registryKey.split('|')[0]}.`
 
 /** The sentence of a followed write. Undefined: the words of its phase are enough. */
-export function followedText({ phase, lines, refusal }: Followed, request: SentRequest | null): string | undefined {
+export function followedText({ phase, lines, refusal, scorecardRefusal }: Followed, request: SentRequest | null): string | undefined {
   if (refusal) return refusal.code ? refusal.text ?? 'The run was refused. The code is below.' : `Refused. ${refusal.text}`
   if (!request) return lines.join(' ')
   if (phase === 'running') return undefined
-  if (phase === 'accepted') return SENT[request.action]
+  if (phase === 'accepted') return sent(request)
   const open = phase === 'unknown' && lines.length === 1 && lines[0].startsWith('The result is not known')
-  return [...(open ? [request.answered ? SENT[request.action] : "We don't know if it was sent."] : []), ...lines].join(' ')
+  return [
+    ...(open ? [request.answered ? sent(request) : "We don't know if it was sent."] : []), ...lines,
+    ...(scorecardRefusal ? [`The ticker loaded, but its scorecard was refused: ${scorecardRefusal.code ?? scorecardRefusal.text}.`] : []),
+  ].join(' ')
 }

@@ -30,7 +30,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   const tooLong = values.q.length > SEARCH_MAX
   const before = new Date().toISOString()
   const [reading, followed] = await Promise.all([
-    tooLong ? null : readState('tickers.requests', { query: requestsQuery(asked) }, parseTickerRequests), asked.follow ? readFollowed(asked.follow) : null])
+    tooLong ? null : readState('tickers.requests', { query: requestsQuery(asked) }, parseTickerRequests), asked.follow ? readFollowed([asked.follow]) : null])
   const now = new Date().toISOString()
   const page = reading?.state === 'ok' ? reading.data : null
   const rows = page?.items ?? []

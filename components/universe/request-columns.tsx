@@ -4,7 +4,8 @@ import Timestamp from '@/components/ui/Timestamp'
 import type { TickerRequest } from '@/lib/answers/tickers-requests'
 import { exchangeName, regionName, registryName } from '@/lib/ops/names'
 import type { View } from '@/lib/universe/requests'
-import { NameText, ReasonText, ReviewBy } from './RequestPanel'
+import NameText from './NameText'
+import { ReasonText, ReviewBy } from './RequestPanel'
 import styles from './Universe.module.css'
 
 export function requestColumns(view: View, now: string): Column<TickerRequest>[] {

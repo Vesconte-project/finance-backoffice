@@ -5,7 +5,6 @@ import { exchangeName, regionName, REGIONS } from '../ops/names'
 import { CHECKED, readFilters, type FilterSpec, type FilterValues } from '../ui/filters'
 import { CURSOR_PARAM, readCursor } from '../ui/pagination'
 import { cleanAddress, first, kept, type Params } from './address'
-import { EVERY_STATUS } from './registry'
 
 // The registry of requested tickers: what the address asks for, and which entries can be
 // rejected from here.
@@ -13,6 +12,7 @@ import { EVERY_STATUS } from './registry'
 export const PAGE_LIMIT = 50
 export const SEARCH_MAX = 32
 
+export const EVERY_STATUS = ['pending_validation', 'rejected', 'active', 'suspended'] as const
 export const VIEWS = { open: ['pending_validation', 'rejected'], suspended: ['suspended'], active: ['active'], all: EVERY_STATUS } as const
 export type View = keyof typeof VIEWS
 
@@ -45,7 +45,7 @@ export function cleanRequestsAddress(params: Params, { values, view, overdue, fo
 export const requestsQuery = ({ values, view, overdue, cursor }: RequestsAddress): OperationInput<'tickers.requests'>['query'] =>
   ({ status: [...VIEWS[view]], review: overdue ? 'overdue' : null, region: values.region || null, q: values.q || null, cursor, limit: PAGE_LIMIT })
 
-const isRegistryKey = (value: string) => /^[A-Z0-9][A-Z0-9.-]{0,15}\|[a-z][a-z0-9_-]{0,31}\|(?:default|[A-Z0-9][A-Z0-9 ._-]{0,31})$/.test(value)
+export const isRegistryKey = (value: string) => /^[A-Z0-9][A-Z0-9.-]{0,15}\|[a-z][a-z0-9_-]{0,31}\|(?:default|[A-Z0-9][A-Z0-9 ._-]{0,31})$/.test(value)
 
 export const listingText = ({ region, exchange, exchange_mic }: Pick<TickerRequest, 'region' | 'exchange' | 'exchange_mic'>): string =>
   `${regionName(region)?.text ?? 'region not recorded'}, ${exchangeName({ mic: exchange_mic, exchange })?.text ?? 'default exchange'}`

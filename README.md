@@ -11,6 +11,7 @@ application, separate from the public site, and talks only to `finance-backend`.
 | `/` | Links to the operational tools |
 | `/universe` | Tracked tickers and the newest record known of each domain |
 | `/universe/requests` | The registry of requested tickers, with the rejection of a pending one |
+| `/universe/onboarding` | Search of the companies that can be added, and the start and follow-up of 1 to 60 of them |
 | `/tickers/[symbol]` | One ticker: price and sessions, coverage, identity, timeline, and its five lists of data |
 | `/data-control` | Tracked-universe coverage, event calendar, disclosures, pipelines and sources |
 | `/data` | Inventory sample, daily coverage and repair dry runs |
