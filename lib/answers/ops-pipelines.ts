@@ -27,8 +27,6 @@ export type PipelineRow = {
   triggered_by: string | null
   schedule: { kind: string; times_utc: string[]; weekdays: number[]; live_state: string; matches_registry: boolean | null }
   expected_at: string | null; next_expected_at: string | null
-  // When the newest closed session of its region settled. Null when no session was served.
-  session_as_of: string | null
   last_run: PipelineRun | null
   evidence: PipelineProof[]
   // Of the whole answer. Without it the receipts in `evidence` prove nothing.
@@ -38,6 +36,7 @@ export type PipelineRow = {
 }
 
 export type HostAlarm = { kind: string; code: string; certainty: string; pending: boolean; observed_at: string }
+// `as_of` is when a run last wrote the verdict: it moves while the session stays the same.
 export type SettledSession = { mic: string; session: string; as_of: string; regions: string[] }
 export type FlowRuns = {
   name: string; runs: number; failed: number; crashed: number; refused: number; cancelled: number; awaiting_retry: number; not_started: number
@@ -64,7 +63,7 @@ export function parseOpsPipelines(payload: unknown): OpsPipelines {
   const answer = row(payload)
   const sources = readSources(answer.sources)
   const sessions = list(readSession)(answer.settled_sessions)
-  const pipelines = list(value => readPipeline(value, sessions, sources.source_runs.status === 'ok'))(answer.pipelines)
+  const pipelines = list(value => readPipeline(value, sources.source_runs.status === 'ok'))(answer.pipelines)
   // The registry is fixed. Hiding a wrong row would change the sums.
   if (!pipelines.length || new Set(pipelines.map(({ key }) => key)).size !== pipelines.length) throw new MalformedAnswer('The pipelines are not a registry.')
   return {
@@ -93,10 +92,10 @@ function readSources(value: unknown): Record<SourceKey, EvidenceSource> {
   })) as Record<SourceKey, EvidenceSource>
 }
 
-function readPipeline(value: unknown, sessions: SettledSession[], receiptsRead: boolean): PipelineRow {
-  const pipeline = row(value), schedule = row(pipeline.schedule), key = identifier(pipeline.key)
+function readPipeline(value: unknown, receiptsRead: boolean): PipelineRow {
+  const pipeline = row(value), schedule = row(pipeline.schedule)
   return {
-    key,
+    key: identifier(pipeline.key),
     owner: code(pipeline.owner),
     critical: flag(pipeline.critical),
     headline: code(pipeline.headline),
@@ -109,7 +108,6 @@ function readPipeline(value: unknown, sessions: SettledSession[], receiptsRead: 
       live_state: code(schedule.live_state), matches_registry: nullable(flag)(schedule.matches_registry) },
     expected_at: nullable(instant)(pipeline.expected_at),
     next_expected_at: nullable(instant)(pipeline.next_expected_at),
-    session_as_of: newestSession(sessions, key)?.as_of ?? null,
     last_run: nullable(readRun)(pipeline.last_run),
     evidence: list(readProof)(pipeline.evidence),
     receiptsRead,

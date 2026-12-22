@@ -12,7 +12,7 @@ const run = (overrides: Partial<Run> = {}): Run => ({ state_type: 'RUNNING', sta
 // The reasons that say the run finished.
 const FINISHED = ['run_returned_rows', 'output_not_verified', 'partial_output', 'receipt_ambiguous', 'output_source_unavailable']
 const row = (reason: string, headline: string, critical: boolean, overrides: Partial<HealthRow> = {}): HealthRow => ({
-  key: 'x', critical, headline, reason, triggered_by: null, expected_at: null, session_as_of: null, receiptsRead: true, evidence: [],
+  key: 'x', critical, headline, reason, triggered_by: null, expected_at: null, receiptsRead: true, evidence: [],
   last_run: reason === 'run_in_progress' ? run({ started_at: AT }) : FINISHED.includes(reason) ? run({ state_type: 'COMPLETED' }) : null, ...overrides,
 })
 const title = (rows: HealthRow[], reading: Partial<Reading> = {}) => headline(rows, { alarms: [], hostRead: true, summary: 'UNKNOWN', allSourcesRead: true, ...reading })

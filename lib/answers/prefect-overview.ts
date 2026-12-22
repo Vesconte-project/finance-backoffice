@@ -18,7 +18,7 @@ export type OverviewRefusal = Pick<OverviewRun, 'id' | 'name' | 'deploymentName'
 export type LateRun = Pick<OverviewRun, 'id' | 'name' | 'deploymentName' | 'url' | 'outcome'> & { expectedStartTime: string | null }
 
 export type OverviewDeployment = {
-  name: string; workPoolName: string | null; hasSchedule: boolean; nextRunAt: string | null; lastRunAt: string | null; url: string | null
+  name: string; workPoolName: string | null; hasSchedule: boolean; url: string | null
   lastRunOutcome?: string | null; lastRunRefusalCode?: string | null; lastRunStatus?: string
 }
 export type WorkPool = { name: string; type: string | null; status: string | null; isPaused: boolean }
@@ -40,7 +40,8 @@ export type PrefectOverview = {
 
 const WHOLE = /^Prefect (?:API|deployments) unavailable/
 const LISTS = { workPools: 'Prefect work pools unavailable', recentRuns: 'Prefect recent runs unavailable', recentFailures: 'Prefect recent failures unavailable' }
-// Known, and about nothing that is read here or a field that already says it.
+// Known, and about dates that are not read here, `nextRunAt` and `lastRunAt`: null there does
+// not say whether the reading failed. `lastRunStatus` (C2) says it of the last run.
 const ELSEWHERE = /^Prefect (?:scheduled runs unavailable|last runs unavailable for some deployments)/
 const MISSING = /^Expected Prefect deployment not found: ([a-z0-9_-]+\/[a-z0-9_-]+)$/
 
@@ -97,8 +98,8 @@ function readLate(value: unknown): LateRun {
 
 function readDeployment(value: unknown): OverviewDeployment {
   const deployment = row(value)
-  return { name: text(deployment.name), workPoolName: absent(text)(deployment.workPoolName), hasSchedule: flag(deployment.hasSchedule), nextRunAt: absent(instant)(deployment.nextRunAt),
-    lastRunAt: absent(instant)(deployment.lastRunAt), url: prefectUrl(deployment.url), lastRunOutcome: optional(nullable(code))(deployment.lastRunOutcome),
+  return { name: text(deployment.name), workPoolName: absent(text)(deployment.workPoolName), hasSchedule: flag(deployment.hasSchedule),
+    url: prefectUrl(deployment.url), lastRunOutcome: optional(nullable(code))(deployment.lastRunOutcome),
     lastRunRefusalCode: optional(nullable(code))(deployment.lastRunRefusalCode), lastRunStatus: optional(code)(deployment.lastRunStatus) }
 }
 

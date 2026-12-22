@@ -6,7 +6,7 @@ import { isRefused } from './refusal'
 
 type Run = Pick<PipelineRun, 'state_type' | 'state_name' | 'started_at' | 'ended_at' | 'outcome' | 'state_since'>
 type Proof = Pick<PipelineProof, 'source' | 'kind' | 'status' | 'value'>
-export type HealthRow = Pick<PipelineRow, 'key' | 'critical' | 'headline' | 'reason' | 'triggered_by' | 'expected_at' | 'session_as_of' | 'receiptsRead'> & { last_run: Run | null; evidence: readonly Proof[] }
+export type HealthRow = Pick<PipelineRow, 'key' | 'critical' | 'headline' | 'reason' | 'triggered_by' | 'expected_at' | 'receiptsRead'> & { last_run: Run | null; evidence: readonly Proof[] }
 
 export const GROUPS = ['attention', 'progress', 'unverified', 'ran', 'off'] as const
 export type Group = typeof GROUPS[number]
@@ -145,7 +145,7 @@ export function headline(rows: readonly HealthRow[], { alarms, hostRead, summary
 // ---- Next step: one closed table by reason. The values in braces come from the backend.
 
 export type Destination = 'run' | 'runs' | 'parent' | 'reload'
-type Since = 'ended_at' | 'started_at' | 'state_since' | 'expected_at' | 'session_as_of' | 'parent' | 'none'
+type Since = 'ended_at' | 'started_at' | 'state_since' | 'expected_at' | 'parent' | 'none'
 type Step = readonly [line: string, since: Since, action: string, to: Destination, pane: string]
 
 const RUN = 'See the run', RECENT = 'See recent runs'
@@ -172,7 +172,8 @@ export const STEPS: ReadonlyMap<string, Step> = new Map<string, Step>([
   ['STUCK', ['is stuck', 'started_at', RUN, 'run', 'The run started and is not moving.']],
   ['MISSED_RUN', ['missed its run, due {due}', 'expected_at', RECENT, 'runs', 'The run did not start in the time allowed.']],
   ['FALSE_SUCCESS', ['finished without new data', 'ended_at', RUN, 'run', 'The run finished, but its data did not move.']],
-  ['STALE', ['is behind. Data stops at {data}', 'session_as_of', RUN, 'run', 'The newest price is from {data}. The {session} session has closed.']],
+  // `as_of` of the session is when a run last looked at the calendar, not when the data fell behind.
+  ['STALE', ['is behind. Data stops at {data}', 'none', RUN, 'run', 'The newest price is from {data}. The {session} session has closed.']],
   ['unknown', ['gave a reason not known here', 'none', RECENT, 'runs', 'The backend gave a reason this page does not know. The code is below.']],
 ])
 
@@ -207,7 +208,6 @@ type Parent = Pick<HealthRow, 'expected_at' | 'last_run'> | null
 function sinceOf(row: HealthRow, since: Since, parent: Parent): string | null {
   if (since === 'none') return null
   if (since === 'expected_at') return row.expected_at
-  if (since === 'session_as_of') return row.session_as_of
   // The end of the parent only when that run is the one this row waited for.
   if (since === 'parent') return parent?.last_run?.ended_at && parent.expected_at === row.expected_at ? parent.last_run.ended_at : row.expected_at
   // An older backend does not say when the state began: the line then names the start.

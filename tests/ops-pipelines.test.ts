@@ -4,7 +4,7 @@ import { parseOpsPipelines, SOURCE_KEYS, type OpsPipelines } from '../lib/answer
 import { parseTickerRequests } from '../lib/answers/tickers-requests'
 import { parseDataOpsJobList } from '../lib/data-ops-jobs'
 import { failedJobs, navigationCounts, pendingRequests, suspensionsPastReview } from '../lib/ops/counters'
-import { headline, NO_WRITE_CHECK, statusOf } from '../lib/ops/health'
+import { headline, NO_WRITE_CHECK, order, statusOf } from '../lib/ops/health'
 import { clearsWhen, deploymentOf, effectLabel, effectOnReaders, flowName, flowOf, PIPELINE_KEYS, pipelineName, pipelineStep, stateNote, WITHOUT_WRITE_CHECK } from '../lib/ops/pipelines'
 import type { ReadState } from '../lib/ops/read'
 
@@ -35,8 +35,8 @@ const answer = (pipelines: Row[], overrides: Row = {}): OpsPipelines => parseOps
   settled_sessions: [{ mic: 'XPAR', regions: ['eu'], session: '2026-12-21', as_of: '2026-12-21T17:00:00Z' }], pipelines, ...overrides,
 })
 const written = { time: (instant: string) => instant.slice(11, 16), day: (date: string) => `day ${date}`, duration: (seconds: number) => `${seconds / 60} min` }
-const clears = (key: string, reason: string, overrides: Row = {}, whole: Row = {}) => {
-  const read = answer([pipeline(key, reason, overrides)], whole)
+const clears = (key: string, reason: string, overrides: Row = {}, whole: Row = {}, others: Row[] = []) => {
+  const read = answer([pipeline(key, reason, overrides), ...others], whole)
   return clearsWhen(read.pipelines[0], read, written.day)
 }
 
@@ -71,7 +71,7 @@ test('the next step takes its values from the row and its parent', () => {
   assert.equal(step([child]).since, '2026-12-21T18:00:00Z')
   const stale = pipeline('market-daily.eu', 'run_returned_rows', { headline: 'STALE', evidence: [{ source: 'watermarks', kind: 'watermark_date', status: 'ok', value: '2026-12-18', observed_at: null }] })
   const behind = step([stale])
-  assert.deepEqual([behind.line, behind.since, behind.pane], ['is behind. Data stops at day 2026-12-18', '2026-12-21T17:00:00Z', 'The newest price is from day 2026-12-18. The day 2026-12-21 session has closed.'])
+  assert.deepEqual([behind.line, behind.since, behind.sinceServed, behind.pane], ['is behind. Data stops at day 2026-12-18', null, false, 'The newest price is from day 2026-12-18. The day 2026-12-21 session has closed.'])
   assert.equal(step([stale], { settled_sessions: [] }).pane, 'The data is older than the last closed session.')
   assert.equal(step([pipeline('fx-daily', 'schedule_not_active')]).pane, 'Prefect does not report an active schedule. Ask data-ops if this is planned.')
 })
@@ -83,8 +83,7 @@ test('what clears a row follows its reason and its proof', () => {
     assert.equal(clears('listing-lifecycle-probe', reason), reason === 'output_not_verified' ? undefined : 'A run completes', reason)
   }
   for (const state_type of ['PAUSED', 'NEW']) assert.equal(clears('fx-daily', 'run_in_progress', { last_run: run({ state_type }) }), 'A run reports rows written')
-  for (const reason of ['run_failed', 'build_failed', 'not_triggered_or_not_seen', 'run_refused', 'run_source_unavailable', 'new_reason']) assert.equal(clears('feature-build-daily', reason), 'All three builds for day 2026-12-21 succeed', reason)
-  assert.equal(clears('feature-build-daily', 'build_failed', { expected_at: null }), 'All three builds succeed')
+  for (const reason of ['run_failed', 'build_failed', 'not_triggered_or_not_seen', 'run_refused', 'run_source_unavailable', 'new_reason']) assert.equal(clears('feature-build-daily', reason, {}, {}, [pipeline('dataops-daily', 'output_not_verified')]), 'All three builds for day 2026-12-21 succeed', reason)
   assert.equal(clears('fx-daily', 'schedule_not_active'), 'The schedule is active and a run is seen')
   for (const reason of ['run_source_unavailable', 'output_source_unavailable']) assert.equal(clears('fx-daily', reason), 'The source answers again')
   for (const reason of ['run_refused', 'MAINTENANCE_ACTIVE_FLOW']) assert.equal(clears('fx-daily', reason), 'A run is admitted and completes')
@@ -93,6 +92,26 @@ test('what clears a row follows its reason and its proof', () => {
   assert.equal(clears('fx-daily', 'new_reason'), null)
   assert.equal(clears('new-pipeline', 'run_failed', { headline: 'FAILED' }), null, 'its proof is not known')
   for (const [key, reason] of [['fx-daily', 'waiting_for_parent'], ['fx-daily', 'run_returned_rows'], ['dataops-daily', 'output_not_verified'], ['feature-build-daily', 'run_returned_rows'], ['event-observations-daily', 'schedule_retired']]) assert.equal(clears(key, reason), undefined, key + reason)
+})
+
+test('the builds are the ones of the day on which their parent started', () => {
+  const due = '2026-12-21T23:10:00Z'
+  const night = (last_run: Row | null, overrides: Row = {}) => clears('feature-build-daily', 'build_failed', { expected_at: due }, {}, [pipeline('dataops-daily', 'output_not_verified', { expected_at: due, last_run, ...overrides })])
+  const scheduled = run({ expected_start_at: due, started_at: '2026-12-21T23:10:05Z' })
+  assert.equal(night(scheduled), 'All three builds for day 2026-12-21 succeed')
+  assert.equal(night({ ...scheduled, started_at: '2026-12-22T00:20:00Z', ended_at: '2026-12-22T01:00:00Z' }), 'All three builds for day 2026-12-22 succeed')
+  // The backend keeps the night of the scheduled run when a later one replaces it.
+  const replacement = run({ expected_start_at: '2026-12-22T08:00:00Z', started_at: '2026-12-22T08:00:00Z' })
+  for (const unknown of [night(null), night({ ...scheduled, started_at: null }), night(replacement), night(scheduled, { expected_at: '2026-12-20T23:10:00Z' }), clears('feature-build-daily', 'build_failed'), clears('feature-build-daily', 'build_failed', { expected_at: null })])
+    assert.equal(unknown, 'All three builds succeed')
+})
+
+test('how long the data is behind does not follow the last look at the calendar', () => {
+  const rows = ['market-daily.eu', 'market-daily.apac'].map(key => pipeline(key, 'run_returned_rows', { headline: 'STALE' }))
+  const read = (as_of: string) => answer(rows, { settled_sessions: [{ mic: 'XPAR', regions: ['eu'], session: '2026-12-21', as_of }] })
+  const [first, later] = ['2026-12-21T17:00:00Z', '2026-12-22T08:00:00Z'].map(read)
+  assert.deepEqual(pipelineStep(first.pipelines[0], first, written), pipelineStep(later.pipelines[0], later, written))
+  assert.deepEqual(order(first.pipelines).map(({ key }) => key), ['market-daily.apac', 'market-daily.eu'])
 })
 
 test('the label of the effect and the note of a quiet row follow the group', () => {

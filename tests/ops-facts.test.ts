@@ -90,7 +90,13 @@ test('access ends with its last grant that works', () => {
 test('the end of my access is not known without a grant, or when the list was cut', () => {
   assert.deepEqual(ownAccessEnd(roles([]), ANA), { state: 'not_known' })
   assert.deepEqual(ownAccessEnd(roles([grant(ANA, '2027-01-01T00:00:00Z', { effective: false })]), ANA), { state: 'not_known' })
-  assert.deepEqual(ownAccessEnd(roles([grant(ANA, '2027-01-01T00:00:00Z')], true), ANA), { state: 'not_known' })
+})
+
+test('a list cut among the active grants says nothing of any end, and one cut after them does', () => {
+  const active = grant(ANA, '2027-01-01T00:00:00Z'), ends = { role: 'reader', until: '2027-01-01T00:00:00Z' }
+  for (const grants of [[active], []]) assert.deepEqual([accessEndingSoon(roles(grants, true)), ownAccessEnd(roles(grants, true), ANA)], [null, { state: 'not_known' }])
+  const whole = roles([active, grant(RUI, '2026-12-02T00:00:00Z', { state: 'expired', effective: false })], true)
+  assert.deepEqual([accessEndingSoon(whole), ownAccessEnd(whole, ANA)], [[{ userId: ANA, ...ends }], { state: 'ends', ...ends }])
 })
 
 // --- Names

@@ -69,13 +69,22 @@ export const stateNote = (row: HealthRow): string | null => ['progress', 'off'].
 // What the host alarm waits for.
 export const HOST_CLEARS_WHEN = 'The host monitor reports OK'
 
+// The date the backend asks of the builds: the UTC day on which the scheduled run of the parent
+// started, which may be after midnight. Null when that run is not the one served: a later run
+// that took its place does not say when the first one started.
+function nightOf(row: PipelineRow, pipelines: readonly PipelineRow[]): string | null {
+  const parent = pipelines.find(({ key }) => key === row.triggered_by), run = parent?.last_run
+  if (!row.expected_at || !run?.started_at || parent?.expected_at !== row.expected_at) return null
+  return Date.parse(run.expected_start_at) === Date.parse(row.expected_at) ? new Date(run.started_at).toISOString().slice(0, 10) : null
+}
+
 // "Clears when". Null: not known. Undefined: the row is running, ran or is off, so it
 // waits for nothing.
-export function clearsWhen(row: PipelineRow, { settled_sessions }: Pick<OpsPipelines, 'settled_sessions'>, day: Written['day']): string | null | undefined {
+export function clearsWhen(row: PipelineRow, { pipelines, settled_sessions }: Pick<OpsPipelines, 'pipelines' | 'settled_sessions'>, day: Written['day']): string | null | undefined {
   if (!['attention', 'unverified'].includes(classify(row).group)) return undefined
   if (row.key === 'feature-build-daily') {
-    const session = row.expected_at && day(new Date(row.expected_at).toISOString().slice(0, 10))
-    return session ? `All three builds for ${session} succeed` : 'All three builds succeed'
+    const night = nightOf(row, pipelines), date = night && day(night)
+    return date ? `All three builds for ${date} succeed` : 'All three builds succeed'
   }
   switch (stepKey(row)) {
     case 'unknown': return null

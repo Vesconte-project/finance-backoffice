@@ -44,7 +44,7 @@ test('the pipelines keep what the rules read, and none of the Portuguese text', 
   const answer = parseOpsPipelines(pipelines())
   hides(answer)
   const [row] = answer.pipelines
-  assert.deepEqual([row.key, row.reason, row.headline, row.triggered_by, row.session_as_of], ['market-daily.us', 'run_returned_rows', 'UNKNOWN', null, '2026-12-22T01:00:00Z'])
+  assert.deepEqual([row.key, row.reason, row.headline, row.triggered_by], ['market-daily.us', 'run_returned_rows', 'UNKNOWN', null])
   assert.deepEqual([row.last_run?.state_type, row.last_run?.url, row.evidence[0].value, row.evidence[1].value], ['COMPLETED', run.url, '700', 'MAINTENANCE_ACTIVE_FLOW'])
   assert.deepEqual([answer.summary, answer.hostRead, answer.receiptsRead, answer.allSourcesRead, answer.alarms[0].certainty], ['UNKNOWN', true, true, true, 'suspected'])
 })
@@ -78,7 +78,6 @@ test('a source that is absent, partial or in a new state was not read whole', ()
     assert.deepEqual([answer.hostRead, answer.receiptsRead, answer.allSourcesRead], [false, false, false])
     assert.equal(answer.settled_sessions === null, status !== 'partial', 'an unread list is not an empty one')
   }
-  assert.equal(parseOpsPipelines(pipelines({ pipelines: [pipeline({ key: 'macro-daily' })] })).pipelines[0].session_as_of, null)
 })
 
 test('the later fields are undefined when absent, and null when the backend could not tell', () => {
@@ -134,6 +133,7 @@ test('a list that was not read is null, and only a proven one is empty', () => {
 
 test('the later lists of the overview are undefined, null or read', () => {
   const before = parsePrefectOverview(overview())
+  assert.ok(!('nextRunAt' in before.deployments[0] || 'lastRunAt' in before.deployments[0]), 'a null there may be a reading that failed')
   assert.deepEqual([before.lateRuns, before.recentRefusals, before.lateRunsTruncated, before.recentFailuresTruncated, before.recentRuns?.[0].outcome, before.deployments[0].lastRunStatus], Array(6).fill(undefined))
   const unread = parsePrefectOverview(overview({ lateRuns: null, recentRefusals: null, lateRunsTruncated: null, recentFailuresTruncated: null }))
   assert.deepEqual([unread.lateRuns, unread.recentRefusals, unread.lateRunsTruncated, unread.recentFailuresTruncated], [null, null, null, null])
