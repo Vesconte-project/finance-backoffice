@@ -9,7 +9,7 @@ const WIDTHS = [98, 98, 98, 90, 108]
 /** `counts` is null while the list is read, and `sortable` false when the backend pages it. */
 export function tickerColumns({ counts, sortable, now }: { counts: ReturnType<typeof tickerCounts>['domains'] | null; sortable: boolean; now: string }): Column<Ticker>[] {
   return [
-    { key: 'symbol', label: 'Symbol', width: 96, mono: true, strong: true, rowHeader: true, sortable, phone: 'title', render: ticker => ticker.symbol },
+    { key: 'symbol', label: 'Symbol', width: 96, mono: true, strong: true, rowHeader: true, sortable, phone: 'title', render: ticker => <span className={styles.whole}>{ticker.symbol}</span> },
     { key: 'company', label: 'Company', sortable, phone: 'end', phoneLabel: '', render: ({ name, nameMissing, registry }) => <>
       {name ?? <MissingValue reason={nameMissing} />}
       {registry ? <span className={styles.aside}>{registry}</span> : null}
@@ -20,8 +20,8 @@ export function tickerColumns({ counts, sortable, now }: { counts: ReturnType<ty
       const count = counts?.[domain]
       return { key: domain, label: domainLabel(domain), width: WIDTHS[index], mono: true, hideBelow: index === 4 ? 720 : undefined, phone: 'strip',
         // The cut list has no counts at all.
-        note: counts === null ? undefined : count ? <>{count.covered}<small> of {count.total}</small></> : 'Not known',
-        render: ({ coverage }) => <CoverageCell domain={coverage.domains[domain]} now={now} /> }
+        note: counts === null ? undefined : count ? <>{count.covered}<small> of {count.total}</small></> : <span className={styles.stacked}>Not known</span>,
+        render: ({ coverage }) => <span className={styles.stacked}><CoverageCell domain={coverage.domains[domain]} now={now} /></span> }
     }),
   ]
 }

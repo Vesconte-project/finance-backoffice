@@ -36,6 +36,8 @@ test('a company of several funds is one row, and two without a symbol are not on
   const [one, ...rest] = search(found('ARM'), found('ARM', { source_etf: 'SOXX', theme: 'Chips' }))
   assert.deepEqual([one.etfs, one.themes, rest.length], [['SMH', 'SOXX'], ['Semiconductors', 'Chips'], 0])
   assert.equal(search(found('ARM'), found('ARM', { already_tracked: true }))[0].state, 'tracked')
+  // One that cannot be added is not added because another fund says it can.
+  for (const rows of [[{}, { is_onboardable: false }], [{ is_onboardable: false }, {}]]) assert.equal(search(...rows.map(item => found('ARM', item)))[0].target, null)
   assert.equal(search(found('ARM'), found('ARM', { onboard_exchange: 'NYSE' })).length, 2)
   const unresolved = { onboard_symbol: null, is_onboardable: false }
   assert.equal(search(found('ABB', { ...unresolved, country: 'CH' }), found('ABB', { ...unresolved, country: 'IN' })).length, 2)
@@ -49,6 +51,14 @@ test('an answer with a field missing, of another type or new is not read by halv
   const { total, themes, candidates } = parseFrontier(frontier)
   assert.deepEqual([total, themes, candidates.map(item => item.registry)], [61, [{ theme: 'Water', tracked: 6, total: 40, onboardable: 20 }], ['Rejected', null]])
   for (const wrong of [{ generatedAt: null }, { summary: {} }, { untappedThemes: null }, { adjacentCandidates: [{ ...found('ARM'), etfs: [], themes: null }] }, { untappedThemes: [{ ...frontier.untappedThemes[0], onboardableCount: null }] }]) assert.throws(() => parseFrontier({ ...frontier, ...wrong }))
+})
+
+test('a candidate that already has an entry says its state, and only a rejected one can be asked for', () => {
+  const states = [['pending_validation', 'Pending validation'], ['suspended', 'Suspended'], ['rejected', 'Rejected'], ['new_state', null], [null, null]] as const
+  const read = states.map(([registryStatus]) => parseFrontier({ generatedAt: NOW, summary: { candidateCount: 1 }, untappedThemes: [], adjacentCandidates: [{ ...found('ARM'), themes: [], etfs: [], registryStatus }] }).candidates[0])
+  assert.deepEqual(read.map(({ state }) => state), [{ registry: 'Pending validation' }, { registry: 'Suspended' }, { registry: 'Rejected' }, 'ready', 'ready'])
+  assert.deepEqual(read.map(({ target }) => target !== null), [false, false, true, true, true])
+  assert.deepEqual(read.map(item => facetsOf(item).values?.can), ['', '', '1', '1', '1'])
 })
 
 test('the filters have only what was read', () => {

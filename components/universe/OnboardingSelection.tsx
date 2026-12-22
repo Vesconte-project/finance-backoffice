@@ -50,7 +50,7 @@ export function SelectTicker({ target, symbol }: { target: Target | null; symbol
 export function SourceChoice({ source }: { source: SourceName }) {
   const { targets, reading, setNext } = useSelection()
   const { push } = useRouter()
-  return <SegmentedControl label="Source" options={SOURCES} value={source} onChange={chosen => {
+  return <SegmentedControl label="Source" className={styles.source} options={SOURCES} value={source} onChange={chosen => {
     if (reading) return
     if (targets.length) setNext(chosen)
     else push(sourceHref(chosen))

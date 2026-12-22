@@ -26,8 +26,8 @@ export type Candidate = {
   resolvedBy: string | null; confidence: number | null
   /** Its state in the registry. Undefined: this source does not say it. */
   registry: string | null | undefined
-  /** `blocked`: the code of the backend, or null without one. */
-  state: 'ready' | 'tracked' | 'no_region' | { blocked: string | null }
+  /** `blocked`: the code of the backend, or null without one. `registry`: it already has an entry, in this state. */
+  state: 'ready' | 'tracked' | 'no_region' | { blocked: string | null } | { registry: string }
   /** Only when it can be asked for. */
   target: Target | null
 }
@@ -62,11 +62,16 @@ function targetOf({ onboard, region, onboardExchange }: Source): Target | null {
   return { key: `${ticker}|${known}|${exchange ?? 'default'}`, ticker, region: known, exchange, listing: listingText({ region: known, exchange, exchange_mic: null }) }
 }
 
+const REJECTED = registryName('rejected')
+const HELD = [registryName('pending_validation'), registryName('suspended'), REJECTED]
+
 function candidate(key: string, source: Source): Candidate {
   const { shown, onboard, onboardExchange, sourceExchange, tracked, onboardable, reason, region, themes, etfs, name, country, isin, resolvedBy, confidence, registry } = source
   const target = targetOf(source)
-  const state = tracked ? 'tracked' : !onboardable ? { blocked: reason === 'unknown' ? null : reason } : !region ? 'no_region' : target ? 'ready' : { blocked: null }
-  return { key, symbol: onboard ?? shown, name, exchange: onboardExchange ?? sourceExchange, country, region, isin, themes, etfs, resolvedBy, confidence, registry, state, target: state === 'ready' ? target : null }
+  const state = tracked ? 'tracked' : !onboardable ? { blocked: reason === 'unknown' ? null : reason } : !region ? 'no_region' : !target ? { blocked: null } : registry && HELD.includes(registry) ? { registry } : 'ready'
+  return { key, symbol: onboard ?? shown, name, exchange: onboardExchange ?? sourceExchange, country, region, isin, themes, etfs, resolvedBy, confidence, registry, state,
+    // One that was rejected can be asked for again.
+    target: state === 'ready' || (registry === REJECTED && typeof state === 'object' && 'registry' in state) ? target : null }
 }
 
 const joined = (a: readonly string[], b: readonly string[]) => [...new Set([...a, ...b])]
@@ -126,8 +131,8 @@ export function onboardingFilters(source: SourceName, candidates: readonly Candi
     checks: [{ param: 'can', label: 'Can be added' }],
   }
 }
-export const facetsOf = ({ symbol, name, exchange, themes, state }: Candidate): RowFacets =>
-  ({ text: `${symbol} ${name ?? ''}`, values: { exchange: exchange ?? '', theme: themes, can: state === 'ready' ? CHECKED : '' } })
+export const facetsOf = ({ symbol, name, exchange, themes, target }: Candidate): RowFacets =>
+  ({ text: `${symbol} ${name ?? ''}`, values: { exchange: exchange ?? '', theme: themes, can: target ? CHECKED : '' } })
 
 const keysOf = (value: string | string[] | undefined) => [...new Set([value ?? []].flat())].filter(isRegistryKey).slice(0, MOST)
 const sameRegion = (keys: string[]) => new Set(keys.map(key => key.split('|')[1])).size === 1 ? keys : []

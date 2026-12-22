@@ -17,11 +17,11 @@ export function requestColumns(view: View, now: string): Column<TickerRequest>[]
     { key: 'review', label: 'Review by', width: 212, mono: true, phone: 'end', phoneLabel: 'Review by', render: entry => <ReviewBy entry={entry} now={now} /> },
   ]
   return [
-    { key: 'requested', label: 'Requested', width: 98, mono: true, hideBelow: 720, phone: 'hidden', render: entry => entry.input_symbol },
-    { key: 'symbol', label: 'Symbol', width: 102, mono: true, strong: true, rowHeader: true, phone: 'title', render: entry => entry.normalized_symbol
+    { key: 'requested', label: 'Requested', width: 98, mono: true, phone: 'hidden', render: entry => <span className={styles.whole}>{entry.input_symbol}</span> },
+    { key: 'symbol', label: 'Symbol', width: 102, mono: true, strong: true, rowHeader: true, phone: 'title', render: ({ normalized_symbol: symbol, input_symbol }) => <span className={styles.whole}>{symbol
       // The phone does not have the column that says what was asked for.
-      ?? <><MissingValue reason="not_recorded" /><span className={styles.onPhone}>{entry.input_symbol}</span></> },
-    { key: 'exchange', label: 'Exchange', width: 108, hideBelow: 640, phone: 'hidden', render: entry => <NameText name={exchangeName({ mic: entry.exchange_mic, exchange: entry.exchange })} /> },
+      ?? <><span className={styles.onPhone}>{input_symbol} <MissingValue reason="not_recorded" label="Symbol not recorded" /></span><span className={styles.offPhone}><MissingValue reason="not_recorded" /></span></>}</span> },
+    { key: 'exchange', label: 'Exchange', width: 108, hideBelow: 720, phone: 'hidden', render: entry => <NameText name={exchangeName({ mic: entry.exchange_mic, exchange: entry.exchange })} /> },
     ...(suspended ? [] : [region, status]),
     { key: 'reason', label: 'Reason', phone: 'start', phoneLabel: '', render: entry => <ReasonText entry={entry} /> },
     ...(suspended ? suspension : []),

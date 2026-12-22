@@ -132,11 +132,24 @@ test('a backend that does not judge the reviews does not pass for one that does'
   delete old.review_overdue
   answers[REQUESTS] = json({ items: [old], next_cursor: null })
   const shown = await list({ ...REVIEWS, review: '1' })
-  expect(shown).toContain('Review overdue: not on this backend yet.')
+  expect(shown).toContain('The Review overdue filter is not on this backend yet.')
   answers[REQUESTS] = json({ items: [], next_cursor: null })
   expect(await list({ ...REVIEWS, review: '1' })).not.toContain('No overdue reviews')
   answers[REQUESTS] = json(requests([]))
   expect(await list({ ...REVIEWS, review: '1' })).toContain('No overdue reviews')
+})
+
+test('an entry without a symbol shows the one that was asked for', async () => {
+  answers[REQUESTS] = json(requests([requested('ANET', { normalized_symbol: null })]))
+  expect(await list()).toContain('ANET Symbol not recorded')
+})
+
+test('a name that every object has is not a parameter', async () => {
+  for (const name of ['constructor', 'toString', '__proto__']) {
+    const params = JSON.parse(`{"${name}":"1"}`) as Params
+    await expect(html(TickersPage, params)).rejects.toThrow('redirect /universe')
+    await expect(html(RequestsPage, params)).rejects.toThrow('redirect /universe/requests')
+  }
 })
 
 test('a search that is too long is not made, and an old page link says so', async () => {

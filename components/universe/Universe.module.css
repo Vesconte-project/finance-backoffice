@@ -51,6 +51,12 @@
   border-bottom: 1px solid var(--line);
 }
 
+/* A symbol or a code is never cut: what does not fit takes another line. */
+.whole {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .onPhone {
   display: none;
 }
@@ -58,7 +64,36 @@
 @media (max-width: 767px) {
   .onPhone {
     display: inline;
-    margin-left: 8px;
+  }
+
+  .offPhone {
+    display: none;
+  }
+
+  tr[data-row-key] > th[data-phone='title']:has(.whole.whole) {
+    height: auto;
+  }
+
+  /* Five values share the width of a phone, so two words take two lines. */
+  .stacked.stacked [data-missing] {
+    width: min-content;
+    height: auto;
+    margin-block: -2px;
+    padding: 0 2px;
+    font-size: 11px;
+    line-height: 12px;
+    vertical-align: top;
+    white-space: normal;
+  }
+
+  th > * > .stacked {
+    display: block;
+    width: min-content;
+    white-space: normal;
+  }
+
+  .source {
+    flex: 1 1 100%;
   }
 
   .aside {

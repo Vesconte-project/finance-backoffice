@@ -52,7 +52,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
       panel={entry => <RequestPanel entry={entry} permission={OPERATIONS['tickers.remove'].permissions.join(', ')} environment={environmentName()} readAt={page?.evaluated_at ?? before} now={now} />}
       notices={followed || (view === 'suspended' && !judged) ? <>
         {followed && asked.follow ? <FollowedRequest registryKey={asked.follow} reading={followed} closeHref={without({ follow: null })} now={now} /> : null}
-        {view === 'suspended' && !judged ? <PromptPanel size="line" tone="empty" title="Review overdue: not on this backend yet." description={overdue ? 'Every suspended ticker is listed.' : undefined} /> : null}
+        {view === 'suspended' && !judged ? <PromptPanel size="line" tone="empty" title="The Review overdue filter is not on this backend yet." description={overdue ? 'Every suspended ticker is listed.' : undefined} /> : null}
       </> : undefined}
       footer={<Pagination mode="cursor" nextCursor={page?.next_cursor ?? null} note={<>A request that failed before reaching the registry is not listed. See <TextLink href="/operations/runs">Runs</TextLink>.</>} />}
       empty={<PromptPanel tone="empty" label="Empty" title="No open requests" description="No ticker in the registry is pending or rejected." />}
