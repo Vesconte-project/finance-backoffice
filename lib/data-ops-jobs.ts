@@ -33,6 +33,13 @@ export function isRepairableDomain(domain: string | null): boolean {
   return domain !== null && REPAIRABLE_DOMAINS.has(domain)
 }
 
+// Why a coverage day cannot be repaired from the calendar, or null when it can.
+export function dayRepairRefusal(domain: string, dayStatus: string): string | null {
+  if (!isRepairableDomain(domain)) return 'This domain is corrected only by its data-ops flow. The backend refuses repair jobs for it.'
+  if (dayStatus !== 'missing') return 'Repair is only available for missing expected days.'
+  return null
+}
+
 export function parseDataOpsJob(payload: unknown): DataOpsJob {
   const row = asRecord(payload)
   const jobId = text(row?.job_id)

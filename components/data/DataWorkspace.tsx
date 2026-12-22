@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { requestClientJson } from '@/lib/client-json'
+import { dayRepairRefusal } from '@/lib/data-ops-jobs'
 
 type DataDomain = 'market' | 'fundamentals' | 'earnings' | 'macro' | 'release-calendar'
 type InventoryStatus = 'ok' | 'missing' | 'unknown' | string
@@ -564,7 +565,7 @@ function MonthCalendar({
   )
 }
 
-function RepairDrawer({
+export function RepairDrawer({
   coverage,
   selected,
   selectedDay,
@@ -583,7 +584,7 @@ function RepairDrawer({
 }) {
   if (!selectedDay) return null
   const range = coverage?.missing_ranges.find((item) => selectedDay.date >= item.start_date && selectedDay.date <= item.end_date)
-  const repairable = selectedDay.status === 'missing'
+  const refusal = dayRepairRefusal(selected.domain, selectedDay.status)
   return (
     <div className="repair-drawer">
       <div className="split-row">
@@ -602,10 +603,10 @@ function RepairDrawer({
       </div>
       {repairError ? <ContractError endpoint="/api/data-ops/rebuild-jobs" error={repairError} /> : null}
       <div className="drawer-actions">
-        <button className="primary" type="button" disabled={!repairable || repairState === 'submitting'} onClick={onDryRun}>
+        <button className="primary" type="button" disabled={refusal !== null || repairState === 'submitting'} onClick={onDryRun}>
           {repairState === 'submitting' ? 'Submitting dry run...' : repairState === 'submitted' ? 'Dry run submitted' : 'Run repair dry run'}
         </button>
-        {!repairable ? <span className="small">Repair is only available for missing expected days.</span> : null}
+        {refusal ? <span className="small">{refusal}</span> : null}
       </div>
     </div>
   )
@@ -627,7 +628,7 @@ async function submitDryRunRepair(
   setRepairState: (state: 'idle' | 'submitting' | 'submitted' | 'failed') => void,
   setRepairError: (error: unknown) => void
 ) {
-  if (!selectedDay || selectedDay.status !== 'missing') return
+  if (!selectedDay || dayRepairRefusal(selected.domain, selectedDay.status) !== null) return
   setRepairState('submitting')
   setRepairError(null)
   const range = coverage?.missing_ranges.find((item) => selectedDay.date >= item.start_date && selectedDay.date <= item.end_date)
