@@ -1,9 +1,9 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
+import { readOperation } from '@/lib/admin-api/client'
 import { ENTITY_QUERY_KEYS, type EntityQueryParam } from '@/lib/entity-query'
-import { asRecord, firstList, type RowRecord } from '@/lib/payload'
+import { asRecord, firstList, NOT_READ, type RowRecord } from '@/lib/payload'
 
 type Props = {
   adminActor: string
@@ -28,12 +28,12 @@ type CountRow = {
   detail?: string
 }
 
-const endpointRequests: Array<[EndpointKey, string]> = [
-  ['summary', '/api/entity-layer/summary'],
-  ['dedup', '/api/entity-layer/dedup?limit=20'],
-  ['tail', '/api/entity-layer/tail?limit=20'],
-  ['sourceHealth', '/api/entity-layer/source-health?sample_limit=10'],
-  ['review', '/api/entity-layer/review'],
+const endpointRequests: Array<[EndpointKey, () => Promise<unknown>]> = [
+  ['summary', () => readOperation('entity-layer.summary', {})],
+  ['dedup', () => readOperation('entity-layer.dedup', { query: { limit: 20 } })],
+  ['tail', () => readOperation('entity-layer.tail', { query: { limit: 20 } })],
+  ['sourceHealth', () => readOperation('entity-layer.source-health', { query: { sample_limit: 10 } })],
+  ['review', () => readOperation('entity-layer.review', {})],
 ]
 
 const sourceLabels = [
@@ -63,7 +63,7 @@ export function EntityLayerWorkspace({ adminActor }: Props) {
   async function loadWorkspace() {
     setState((current) => ({ ...current, loading: true, errors: {} }))
     const results = await Promise.allSettled(
-      endpointRequests.map(async ([key, url]) => [key, await requestClientJson(url)] as const)
+      endpointRequests.map(async ([key, read]) => [key, await read()] as const)
     )
     const next: WorkspaceState = {
       summary: null,
@@ -98,8 +98,7 @@ export function EntityLayerWorkspace({ adminActor }: Props) {
     setEntitiesLoading(true)
     setEntitiesError(null)
     try {
-      const params = new URLSearchParams({ [kind]: trimmed })
-      setEntitiesPayload(await requestClientJson(`/api/entity-layer/entities?${params.toString()}`))
+      setEntitiesPayload(await readOperation('entity-layer.entities', { query: { [kind]: trimmed } }))
     } catch (error) {
       setEntitiesPayload(null)
       setEntitiesError(errorMessage(error))
@@ -117,7 +116,6 @@ export function EntityLayerWorkspace({ adminActor }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const summary = useMemo(() => normalizeSummary(state.summary), [state.summary])
   const dedupGroups = useMemo(() => normalizeDedupGroups(state.dedup), [state.dedup])
   const tailRows = useMemo(() => normalizeTailRows(state.tail), [state.tail])
   const sourceHealth = useMemo(() => normalizeSourceHealth(state.sourceHealth), [state.sourceHealth])
@@ -156,7 +154,7 @@ export function EntityLayerWorkspace({ adminActor }: Props) {
       {Object.keys(state.errors).length > 0 ? <EndpointErrorPanel errors={state.errors} /> : null}
       {degradedEndpoints.length > 0 ? <DegradedPanel endpoints={degradedEndpoints} /> : null}
 
-      <CoverageSummaryPanel loading={state.loading} summary={summary} />
+      <CoverageSummaryPanel loading={state.loading} payload={state.summary} />
       <DedupPanel groups={dedupGroups} loading={state.loading} payload={state.dedup} />
       <TailPanel loading={state.loading} rows={tailRows} tailPayload={state.tail} />
       <SourceHealthPanel loading={state.loading} rows={sourceHealth} payload={state.sourceHealth} />
@@ -195,7 +193,9 @@ export function EntityLayerWorkspace({ adminActor }: Props) {
   )
 }
 
-function CoverageSummaryPanel({ loading, summary }: { loading: boolean; summary: ReturnType<typeof normalizeSummary> }) {
+export function CoverageSummaryPanel({ loading, payload }: { loading: boolean; payload: unknown }) {
+  const summary = useMemo(() => normalizeSummary(payload), [payload])
+  const unresolvedRead = !loading && wasRead(payload) && summary.unresolvedCount !== '-'
   return (
     <section className="card">
       <div className="split-row">
@@ -210,22 +210,22 @@ function CoverageSummaryPanel({ loading, summary }: { loading: boolean; summary:
         <KpiCard label="Batch" value={loading ? '...' : summary.batchId} sub={summary.scope} />
         <KpiCard label="Entity master" value={loading ? '...' : summary.entityMasterCount} sub="master records" />
         <KpiCard label="Listings" value={loading ? '...' : summary.listingCount} sub="entity listings" />
-        <KpiCard label="Resolved" value={loading ? '...' : summary.resolvedCount} sub={summary.resolvedPercent} status="completed" />
-        <KpiCard label="Provisional" value={loading ? '...' : summary.provisionalCount} sub={summary.provisionalPercent} status="running" />
-        <KpiCard label="Unresolved" value={loading ? '...' : summary.unresolvedCount} sub={summary.unresolvedPercent} status={summary.unresolvedCount === '0' ? 'completed' : 'failed'} />
+        <KpiCard label="Resolved" value={loading ? '...' : summary.resolvedCount} sub={summary.resolvedPercent} />
+        <KpiCard label="Provisional" value={loading ? '...' : summary.provisionalCount} sub={summary.provisionalPercent} />
+        <KpiCard label="Unresolved" value={loading ? '...' : summary.unresolvedCount} sub={summary.unresolvedPercent} status={!unresolvedRead ? undefined : summary.unresolvedCount === '0' ? 'completed' : 'failed'} />
       </div>
 
       <div className="entity-layer-three-column">
-        <BreakdownBlock title="Attach method breakdown" rows={summary.attachMethods} />
-        <BreakdownBlock title="Confidence distribution" rows={summary.confidenceDistribution} />
-        <TrendBlock rows={summary.batchTrend} />
+        <BreakdownBlock title="Attach method breakdown" rows={summary.attachMethods} empty={breakdownEmptyText(loading, payload)} />
+        <BreakdownBlock title="Confidence distribution" rows={summary.confidenceDistribution} empty={breakdownEmptyText(loading, payload)} />
+        <BreakdownBlock title="Batch trend" rows={summary.batchTrend} empty={breakdownEmptyText(loading, payload)} />
       </div>
     </section>
   )
 }
 
-function DedupPanel({ groups, loading, payload }: { groups: DedupGroup[]; loading: boolean; payload: unknown }) {
-  const count = readNumber(asRecord(payload), ['count', 'total', 'group_count', 'groupCount']) ?? groups.length
+export function DedupPanel({ groups, loading, payload }: { groups: DedupGroup[]; loading: boolean; payload: unknown }) {
+  const count = wasRead(payload) ? readNumber(asRecord(payload), ['count', 'total', 'group_count', 'groupCount']) : null
 
   return (
     <section className="card">
@@ -235,7 +235,7 @@ function DedupPanel({ groups, loading, payload }: { groups: DedupGroup[]; loadin
           <p className="small">Multi-listing entities grouped by legal identity and sibling listing attachments.</p>
         </div>
         <div className="meta">
-          <span className="badge muted">groups: {loading ? '...' : count}</span>
+          <span className="badge muted">groups: {loading ? '...' : count ?? 'unknown'}</span>
           <AvailabilityBadge availability={availabilityFor(payload)} />
         </div>
       </div>
@@ -253,7 +253,7 @@ function DedupPanel({ groups, loading, payload }: { groups: DedupGroup[]; loadin
           </thead>
           <tbody>
             {loading ? <EmptyRow colSpan={5} text="Loading dedup results..." /> : null}
-            {!loading && groups.length === 0 ? <EmptyRow colSpan={5} text="No multi-listing entity groups returned." /> : null}
+            {!loading && groups.length === 0 ? <EmptyRow colSpan={5} text={emptyText(wasRead(payload), 'No multi-listing entity groups returned.')} /> : null}
             {!loading ? groups.map((group, index) => (
               <tr key={`${group.lei}-${group.legalName}-${index}`}>
                 <td>
@@ -273,7 +273,7 @@ function DedupPanel({ groups, loading, payload }: { groups: DedupGroup[]; loadin
   )
 }
 
-function TailPanel({
+export function TailPanel({
   loading,
   rows,
   tailPayload,
@@ -300,16 +300,16 @@ function TailPanel({
           <p className="small">Unresolved and provisional entity attachments segmented by listing shape and reason bucket.</p>
         </div>
         <div className="meta">
-          <span className={unresolvedMulti && unresolvedMulti > 0 ? 'badge failed' : 'badge completed'}>
-            unresolved multi-listing: {loading ? '...' : unresolvedMulti ?? 0}
+          <span className={unresolvedMulti === null || loading ? 'badge muted' : unresolvedMulti > 0 ? 'badge failed' : 'badge completed'}>
+            unresolved multi-listing: {loading ? '...' : unresolvedMulti ?? 'unknown'}
           </span>
           <AvailabilityBadge availability={availabilityFor(tailPayload)} />
         </div>
       </div>
 
       <div className="entity-layer-two-column">
-        <BreakdownBlock title="Reason buckets" rows={displayReasonRows} />
-        <BreakdownBlock title="Segment" rows={displaySegmentRows} />
+        <BreakdownBlock title="Reason buckets" rows={displayReasonRows} empty={breakdownEmptyText(loading, tailPayload)} />
+        <BreakdownBlock title="Segment" rows={displaySegmentRows} empty={breakdownEmptyText(loading, tailPayload)} />
       </div>
 
       <div className="table-wrap">
@@ -326,7 +326,7 @@ function TailPanel({
           </thead>
           <tbody>
             {loading ? <EmptyRow colSpan={6} text="Loading tail rows..." /> : null}
-            {!loading && rows.length === 0 ? <EmptyRow colSpan={6} text="No unresolved or provisional rows returned." /> : null}
+            {!loading && rows.length === 0 ? <EmptyRow colSpan={6} text={emptyText(wasRead(tailPayload), 'No unresolved or provisional rows returned.')} /> : null}
             {!loading ? rows.map((row, index) => (
               <tr className={row.status === 'unresolved' ? 'danger-row' : undefined} key={`${row.symbol}-${row.reason}-${index}`}>
                 <td>
@@ -347,7 +347,7 @@ function TailPanel({
   )
 }
 
-function SourceHealthPanel({ loading, rows, payload }: { loading: boolean; rows: SourceHealthRow[]; payload: unknown }) {
+export function SourceHealthPanel({ loading, rows, payload }: { loading: boolean; rows: SourceHealthRow[]; payload: unknown }) {
   return (
     <section className="card">
       <div className="split-row">
@@ -372,9 +372,9 @@ function SourceHealthPanel({ loading, rows, payload }: { loading: boolean; rows:
           </thead>
           <tbody>
             {loading ? <EmptyRow colSpan={6} text="Loading source/cache health..." /> : null}
-            {!loading && rows.length === 0 ? <EmptyRow colSpan={6} text="No source/cache health rows returned." /> : null}
+            {!loading && rows.length === 0 ? <EmptyRow colSpan={6} text={emptyText(wasRead(payload), 'No source/cache health rows returned.')} /> : null}
             {!loading ? rows.map((row) => (
-              <tr className={row.errorCount > 0 || row.gapCount > 0 ? 'danger-row' : undefined} key={row.source}>
+              <tr className={(row.errorCount ?? 0) > 0 || (row.gapCount ?? 0) > 0 ? 'danger-row' : undefined} key={row.source}>
                 <td><strong>{row.source}</strong></td>
                 <td>{formatCountWithPercent(row.successCount, row.totalCount)}</td>
                 <td>{formatCountWithPercent(row.notFoundCount, row.totalCount)}</td>
@@ -407,7 +407,7 @@ function EntityDrilldownTable({ loading, rows, payload }: { loading: boolean; ro
         </thead>
         <tbody>
           {loading ? <EmptyRow colSpan={7} text="Loading entity drill-down..." /> : null}
-          {!loading && rows.length === 0 ? <EmptyRow colSpan={7} text="No entities matched the query." /> : null}
+          {!loading && rows.length === 0 ? <EmptyRow colSpan={7} text={emptyText(wasRead(payload), 'No entities matched the query.')} /> : null}
           {!loading ? rows.map((row, index) => (
             <tr key={`${row.entityId}-${row.lei}-${index}`}>
               <td>
@@ -433,7 +433,7 @@ function EntityDrilldownTable({ loading, rows, payload }: { loading: boolean; ro
   )
 }
 
-function ReviewQueuePanel({
+export function ReviewQueuePanel({
   loading,
   queueAvailable,
   rows,
@@ -466,7 +466,7 @@ function ReviewQueuePanel({
           </thead>
           <tbody>
             {loading ? <EmptyRow colSpan={4} text="Loading review queue..." /> : null}
-            {!loading && rows.length === 0 ? <EmptyRow colSpan={4} text="No review items currently queued." /> : null}
+            {!loading && rows.length === 0 ? <EmptyRow colSpan={4} text={emptyText(queueAvailable === true, 'No review items currently queued.')} /> : null}
             {!loading ? rows.map((row, index) => (
               <tr key={`${row.subject}-${row.reason}-${index}`}>
                 <td><strong>{row.subject}</strong></td>
@@ -496,7 +496,7 @@ function KpiCard({
   label: string
   value: string
   sub: string
-  status?: 'completed' | 'running' | 'failed'
+  status?: 'completed' | 'failed'
 }) {
   return (
     <div className="card compact-card">
@@ -508,29 +508,13 @@ function KpiCard({
   )
 }
 
-function BreakdownBlock({ title, rows }: { title: string; rows: CountRow[] }) {
+function BreakdownBlock({ title, rows, empty }: { title: string; rows: CountRow[]; empty: string }) {
   return (
     <div className="entity-layer-breakdown">
       <h3>{title}</h3>
-      {rows.length === 0 ? <p className="small">No breakdown returned.</p> : null}
+      {rows.length === 0 ? <p className="small">{empty}</p> : null}
       {rows.map((row) => (
         <div className="entity-layer-breakdown-row" key={`${title}-${row.label}`}>
-          <span>{row.label}</span>
-          <strong>{row.value}</strong>
-          {row.detail ? <small>{row.detail}</small> : null}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function TrendBlock({ rows }: { rows: CountRow[] }) {
-  return (
-    <div className="entity-layer-breakdown">
-      <h3>Batch trend</h3>
-      {rows.length === 0 ? <p className="small">No batch trend returned.</p> : null}
-      {rows.map((row) => (
-        <div className="entity-layer-breakdown-row" key={`trend-${row.label}`}>
           <span>{row.label}</span>
           <strong>{row.value}</strong>
           {row.detail ? <small>{row.detail}</small> : null}
@@ -628,11 +612,12 @@ type TailRow = {
 
 type SourceHealthRow = {
   source: string
-  successCount: number
-  notFoundCount: number
-  errorCount: number
-  gapCount: number
-  totalCount: number
+  // null when the backend did not read the source.
+  successCount: number | null
+  notFoundCount: number | null
+  errorCount: number | null
+  gapCount: number | null
+  totalCount: number | null
   samples: string[]
 }
 
@@ -730,19 +715,19 @@ function normalizeTailRows(payload: unknown): TailRow[] {
     })
 }
 
-function normalizeSourceHealth(payload: unknown): SourceHealthRow[] {
+export function normalizeSourceHealth(payload: unknown): SourceHealthRow[] {
   const healthRecords = sourceHealthRecords(payload)
 
   return healthRecords.map((row) => {
     const record = asRecord(row) ?? {}
     const counts = firstRecord(record, ['counts', 'summary', 'totals']) ?? record
     const source = readString(record, ['source', 'name', 'provider', 'cache']) ?? 'unknown'
-    const successCount = readMetricCount(counts, ['success', 'success_count', 'successCount', 'cached_success', 'cachedSuccess', 'ok', 'okCount']) ?? 0
-    const notFoundCount = readMetricCount(counts, ['not_found', 'notFound', 'not_found_count', 'notFoundCount', 'cached_not_found', 'cachedNotFound']) ?? 0
-    const errorCount = readMetricCount(counts, ['error', 'errors', 'error_count', 'errorCount', 'cached_error', 'cachedError']) ?? 0
-    const gapCount = readMetricCount(counts, ['gap', 'gaps', 'gap_count', 'gapCount', 'cache_gaps', 'cacheGaps']) ?? 0
+    const successCount = readMetricCount(counts, ['success', 'success_count', 'successCount', 'cached_success', 'cachedSuccess', 'ok', 'okCount'])
+    const notFoundCount = readMetricCount(counts, ['not_found', 'notFound', 'not_found_count', 'notFoundCount', 'cached_not_found', 'cachedNotFound'])
+    const errorCount = readMetricCount(counts, ['error', 'errors', 'error_count', 'errorCount', 'cached_error', 'cachedError'])
+    const gapCount = readMetricCount(counts, ['gap', 'gaps', 'gap_count', 'gapCount', 'cache_gaps', 'cacheGaps'])
     const totalCount = readMetricCount(counts, ['total', 'total_count', 'totalCount', 'sample_count', 'sampleCount'])
-      ?? successCount + notFoundCount + errorCount + gapCount
+      ?? sumNumbers([successCount, notFoundCount, errorCount, gapCount])
     return {
       source: normalizeSourceLabel(source),
       successCount,
@@ -923,6 +908,19 @@ function inferAvailability(status: string | null): boolean | null {
   return null
 }
 
+// An empty answer proves something only when the backend says it could read.
+function wasRead(payload: unknown): boolean {
+  return availabilityFor(payload).available === true
+}
+
+function emptyText(read: boolean, text: string): string {
+  return read ? text : NOT_READ
+}
+
+function breakdownEmptyText(loading: boolean, payload: unknown): string {
+  return loading ? 'Loading...' : emptyText(wasRead(payload), 'No rows returned.')
+}
+
 function readQueueAvailable(payload: unknown): boolean | null {
   const record = asRecord(payload)
   return readBool(record, ['queueAvailable', 'queue_available'])
@@ -1095,7 +1093,7 @@ function formatCount(value: number | null | undefined): string {
   return value === null || value === undefined ? '-' : new Intl.NumberFormat('en-US').format(value)
 }
 
-function formatCountWithPercent(value: number, total: number): string {
+function formatCountWithPercent(value: number | null, total: number | null): string {
   const percent = formatPercent(value, total)
   return percent ? `${formatCount(value)} (${percent})` : formatCount(value)
 }

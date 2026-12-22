@@ -1,8 +1,8 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
-import { asRecord, firstList, type RowRecord } from '@/lib/payload'
+import { readOperation } from '@/lib/admin-api/client'
+import { asRecord, firstList, NOT_READ, readRowCount, type RowRecord } from '@/lib/payload'
 
 type Props = { adminActor: string }
 type EarningsMode = 'pit' | 'latest'
@@ -31,7 +31,8 @@ type EarningsResponse = {
   available: boolean | null
   reason: string | null
   symbol: string | null
-  count: number
+  // null when the rows were not read.
+  count: number | null
   mode: string | null
   isPointInTime: boolean | null
   rows: EarningsRow[]
@@ -63,13 +64,11 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
     }
     setLoading(true)
     setError(null)
-    const params = new URLSearchParams({ symbol: normalizedSymbol, limit: '250' })
-    if (nextMode === 'pit') params.set('latestOnly', String(nextLatestOnly))
-    if (nextStatus) params.set('eventStatus', nextStatus)
-    if (nextPeriod.trim()) params.set('fiscalPeriod', nextPeriod.trim())
+    const params = { ticker: normalizedSymbol }
+    const query = { limit: 250, eventStatus: nextStatus, fiscalPeriod: nextPeriod.trim() }
     try {
-      const path = nextMode === 'latest' ? '/api/earnings-events/latest' : '/api/earnings-events'
-      setPayload(await requestClientJson(`${path}?${params.toString()}`))
+      setPayload(nextMode === 'latest' ? await readOperation('market.earnings-events.latest', { params, query })
+        : await readOperation('market.earnings-events', { params, query: { ...query, latestOnly: nextLatestOnly } }))
     } catch (requestError) {
       setPayload(null)
       setError(errorMessage(requestError))
@@ -147,7 +146,7 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
         <div className="split-row">
           <div>
             <h2>Observations</h2>
-            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count} rows`}{response.mode === 'latest' || response.isPointInTime === false ? ' | latest / non-PIT' : ''}</p>
+            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count ?? 'unknown'} rows`}{response.mode === 'latest' || response.isPointInTime === false ? ' | latest / non-PIT' : ''}</p>
           </div>
           <AvailabilityBadge available={response.available} />
         </div>
@@ -170,7 +169,7 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
             </thead>
             <tbody>
               {loading ? <EmptyRow message="Loading earnings event observations..." /> : null}
-              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Earnings events read model is unavailable.' : 'No earnings event observations match these filters.'} /> : null}
+              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Earnings events read model is unavailable.' : response.count === null ? NOT_READ : 'No earnings event observations match these filters.'} /> : null}
               {!loading && !error ? response.rows.map((row) => (
                 <tr key={row.eventId}>
                   <td><strong>{row.fiscalPeriod}</strong></td>
@@ -209,7 +208,7 @@ function normalizeResponse(payload: unknown): EarningsResponse {
     available: typeof record?.available === 'boolean' ? record.available : null,
     reason: readString(record, ['reason']),
     symbol: readString(record, ['symbol']),
-    count: readNumber(record?.count) ?? rows.length,
+    count: readRowCount(payload),
     mode: readString(record, ['mode']),
     isPointInTime: typeof record?.isPointInTime === 'boolean' ? record.isPointInTime : typeof record?.is_point_in_time === 'boolean' ? record.is_point_in_time : null,
     rows,

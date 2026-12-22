@@ -1,8 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
-import { asRecord, firstList, type RowRecord } from '@/lib/payload'
+import { readOperation, writeOperation } from '@/lib/admin-api/client'
+import { asRecord, NOT_READ, type RowRecord } from '@/lib/payload'
 import {
   baseOnboardingRow,
   buildOnboardingRequestPayload,
@@ -28,23 +28,23 @@ type FrontierCandidate = RelationshipMapOnboardingCandidate
 type FrontierTheme = {
   theme: string
   etfs: string[]
-  totalConstituents: number
-  trackedConstituents: number
-  coverageRatio: number
-  coverageGap: number
-  onboardableCount: number
+  totalConstituents: number | null
+  coverageRatio: number | null
+  coverageGap: number | null
+  onboardableCount: number | null
 }
 
 type FrontierPayload = {
   generatedAt: string | null
   summary: {
-    holdingCount: number
-    trackedHoldingCount: number
-    candidateCount: number
-    untappedThemeCount: number
+    holdingCount: number | null
+    trackedHoldingCount: number | null
+    candidateCount: number | null
+    untappedThemeCount: number | null
   }
-  adjacentCandidates: FrontierCandidate[]
-  untappedThemes: FrontierTheme[]
+  // null when the answer has no such list.
+  adjacentCandidates: FrontierCandidate[] | null
+  untappedThemes: FrontierTheme[] | null
 }
 
 export function RelationshipMapFrontierPanel() {
@@ -72,7 +72,7 @@ export function RelationshipMapFrontierPanel() {
       setLoading(true)
       setError(null)
       try {
-        const response = await requestClientJson('/api/relationship-map/frontier')
+        const response = await readOperation('relationship-map.frontier', {})
         if (!cancelled) setPayload(normalizeFrontierPayload(response))
       } catch (requestError) {
         if (!cancelled) {
@@ -116,9 +116,7 @@ export function RelationshipMapFrontierPanel() {
     const targets = sourceRows.filter((row) => row.status !== 'ready' && row.status !== 'rejected')
     if (targets.length === 0) return
     const results = await Promise.allSettled(targets.map(async (row) => {
-      const query = new URLSearchParams({ ticker: row.symbol, region: row.region })
-      if (row.exchange) query.set('exchange', row.exchange)
-      const response = await requestClientJson(`/api/tickers/status?${query.toString()}`)
+      const response = await readOperation('tickers.status', { query: { ticker: row.symbol, region: row.region, exchange: row.exchange } })
       return { row, response }
     }))
 
@@ -197,11 +195,7 @@ export function RelationshipMapFrontierPanel() {
     const results = await Promise.allSettled(onboardableTargets.map(async (candidate) => {
       const body = buildOnboardingRequestPayload(candidate)
       if (!body) throw new Error(candidate.notOnboardableReason ?? 'Candidate is not onboardable.')
-      const response = await requestClientJson('/api/tickers/request', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
+      const response = await writeOperation('tickers.request', { body })
       return { candidate, response }
     }))
 
@@ -239,9 +233,10 @@ export function RelationshipMapFrontierPanel() {
     setPreviewError(null)
     setPreviewCandidates([])
     setPreviewReason(null)
+    setPreviewQuery('')
     setSelectedPreviewKey(null)
     try {
-      const response = await requestClientJson(`/api/tickers/onboarding-preview?q=${encodeURIComponent(query)}`)
+      const response = await readOperation('tickers.onboarding-preview', { query: { q: query } })
       const preview = normalizeOnboardingPreview(response)
       setPreviewCandidates(preview.candidates)
       setPreviewReason(preview.reason)
@@ -289,15 +284,7 @@ export function RelationshipMapFrontierPanel() {
     // The bulk endpoint takes one region, one optional exchange, and a ticker list.
     const bulkGroups = groupCandidatesForBulkOnboard(onboardableCandidates)
     const results = await Promise.allSettled(bulkGroups.map(async (group) => {
-      const response = await requestClientJson('/api/tickers/backfill-bulk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tickers: group.tickers,
-          region: group.region,
-          ...(group.exchange ? { exchange: group.exchange } : {}),
-        }),
-      })
+      const response = await writeOperation('tickers.backfill-bulk', { body: { tickers: group.tickers, region: group.region, exchange: group.exchange } })
       return { candidates: group.candidates, response }
     }))
 
@@ -361,16 +348,7 @@ export function RelationshipMapFrontierPanel() {
       [row.key]: { ...row, loading: true, error: null, updatedAt: new Date().toISOString() },
     }))
     try {
-      const response = await requestClientJson('/api/tickers/remove', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ticker: row.symbol,
-          region: row.region,
-          exchange: row.exchange,
-          reason: 'operator_removed_before_daily_build',
-        }),
-      })
+      const response = await requestRemoval(row)
       setOnboarding((current) => ({
         ...current,
         [row.key]: normalizeOnboardingRow(response, rowToCandidate(row), null),
@@ -450,7 +428,7 @@ export function RelationshipMapFrontierPanel() {
                 ) : null}
                 {!loading && candidates.length === 0 ? (
                   <tr>
-                    <td className="small" colSpan={10}>{unavailable ? 'Relationship-map frontier is unavailable.' : 'No adjacent candidates were returned.'}</td>
+                    <td className="small" colSpan={10}>{unavailable ? 'Relationship-map frontier is unavailable.' : payload?.adjacentCandidates ? 'No adjacent candidates were returned.' : NOT_READ}</td>
                   </tr>
                 ) : null}
                 {!loading ? candidates.map((candidate) => {
@@ -539,7 +517,7 @@ export function RelationshipMapFrontierPanel() {
                 ) : null}
                 {!loading && themes.length === 0 ? (
                   <tr>
-                    <td className="small" colSpan={6}>{unavailable ? 'Relationship-map frontier is unavailable.' : 'No untapped themes were returned.'}</td>
+                    <td className="small" colSpan={6}>{unavailable ? 'Relationship-map frontier is unavailable.' : payload?.untappedThemes ? 'No untapped themes were returned.' : NOT_READ}</td>
                   </tr>
                 ) : null}
                 {!loading ? themes.map((theme) => (
@@ -547,8 +525,8 @@ export function RelationshipMapFrontierPanel() {
                     <td><strong>{theme.theme}</strong></td>
                     <td>{theme.etfs.join(', ') || '-'}</td>
                     <td>{formatRatio(theme.coverageRatio)}</td>
-                    <td>{theme.onboardableCount}</td>
-                    <td>{theme.totalConstituents}</td>
+                    <td>{theme.onboardableCount ?? '-'}</td>
+                    <td>{theme.totalConstituents ?? '-'}</td>
                     <td>{formatRatio(theme.coverageGap)}</td>
                   </tr>
                 )) : null}
@@ -738,6 +716,11 @@ function FrontierMetric({ label, value, sub }: { label: string; value: string; s
   )
 }
 
+export function requestRemoval(row: Pick<OnboardingRow, 'symbol' | 'region' | 'exchange'>): Promise<unknown> {
+  return writeOperation('tickers.remove', { body: {
+    ticker: row.symbol, region: row.region, exchange: row.exchange, reason: 'removed_by_request' } })
+}
+
 function FrontierError({ error }: { error: unknown }) {
   const record = asRecord(error)
   const message = readString(record, ['message', 'error']) ?? (error instanceof Error ? error.message : 'Relationship-map frontier is unavailable.')
@@ -746,9 +729,6 @@ function FrontierError({ error }: { error: unknown }) {
     <div className="alert error">
       <strong>Relationship-map frontier unavailable.</strong>
       <div>{message}</div>
-      {typeof record?.upstreamStatus === 'number' ? <div className="small">Upstream status: {record.upstreamStatus}</div> : null}
-      {typeof record?.upstreamContentType === 'string' ? <div className="small">Content-Type: {record.upstreamContentType}</div> : null}
-      {typeof record?.upstreamBodyPreview === 'string' && record.upstreamBodyPreview ? <pre>{record.upstreamBodyPreview}</pre> : null}
     </div>
   )
 }
@@ -763,20 +743,24 @@ function readErrorMessage(error: unknown): string {
   )
 }
 
-function normalizeFrontierPayload(payload: unknown): FrontierPayload {
+export function normalizeFrontierPayload(payload: unknown): FrontierPayload {
   const record = asRecord(payload) ?? {}
   const summary = asRecord(record.summary) ?? {}
   return {
     generatedAt: readString(record, ['generatedAt', 'generated_at']),
     summary: {
-      holdingCount: readNumber(summary, ['holdingCount', 'holding_count']) ?? 0,
-      trackedHoldingCount: readNumber(summary, ['trackedHoldingCount', 'tracked_holding_count']) ?? 0,
-      candidateCount: readNumber(summary, ['candidateCount', 'candidate_count']) ?? 0,
-      untappedThemeCount: readNumber(summary, ['untappedThemeCount', 'untapped_theme_count']) ?? 0,
+      holdingCount: readNumber(summary, ['holdingCount', 'holding_count']),
+      trackedHoldingCount: readNumber(summary, ['trackedHoldingCount', 'tracked_holding_count']),
+      candidateCount: readNumber(summary, ['candidateCount', 'candidate_count']),
+      untappedThemeCount: readNumber(summary, ['untappedThemeCount', 'untapped_theme_count']),
     },
-    adjacentCandidates: firstList(payload, ['adjacentCandidates', 'adjacent_candidates']).map(normalizeCandidate).filter((row): row is FrontierCandidate => Boolean(row)),
-    untappedThemes: firstList(payload, ['untappedThemes', 'untapped_themes']).map(normalizeTheme).filter((row): row is FrontierTheme => Boolean(row)),
+    adjacentCandidates: readList(record.adjacentCandidates ?? record.adjacent_candidates, normalizeCandidate),
+    untappedThemes: readList(record.untappedThemes ?? record.untapped_themes, normalizeTheme),
   }
+}
+
+function readList<T>(value: unknown, normalize: (row: unknown) => T | null): T[] | null {
+  return Array.isArray(value) ? value.map(normalize).filter((row): row is NonNullable<typeof row> => row !== null) : null
 }
 
 function normalizeCandidate(row: unknown): FrontierCandidate | null {
@@ -801,9 +785,9 @@ function normalizeCandidate(row: unknown): FrontierCandidate | null {
     homeCountry: readString(record, ['homeCountry', 'home_country']),
     themes: readStringList(record.themes),
     etfs: readStringList(record.etfs),
-    adjacency: readNumber(record, ['adjacency']) ?? 0,
-    score: readNumber(record, ['score']) ?? 0,
-    weight: readNumber(record, ['weight']) ?? 0,
+    adjacency: readNumber(record, ['adjacency']),
+    score: readNumber(record, ['score']),
+    weight: readNumber(record, ['weight']),
     readiness: readinessFromRecord(record),
   }
 }
@@ -815,11 +799,10 @@ function normalizeTheme(row: unknown): FrontierTheme | null {
   return {
     theme,
     etfs: readStringList(record.etfs),
-    totalConstituents: readNumber(record, ['totalConstituents', 'total_constituents']) ?? 0,
-    trackedConstituents: readNumber(record, ['trackedConstituents', 'tracked_constituents']) ?? 0,
-    coverageRatio: readNumber(record, ['coverageRatio', 'coverage_ratio']) ?? 0,
-    coverageGap: readNumber(record, ['coverageGap', 'coverage_gap']) ?? 0,
-    onboardableCount: readNumber(record, ['onboardableCount', 'onboardable_count']) ?? 0,
+    totalConstituents: readNumber(record, ['totalConstituents', 'total_constituents']),
+    coverageRatio: readNumber(record, ['coverageRatio', 'coverage_ratio']),
+    coverageGap: readNumber(record, ['coverageGap', 'coverage_gap']),
+    onboardableCount: readNumber(record, ['onboardableCount', 'onboardable_count']),
   }
 }
 
@@ -872,19 +855,19 @@ function parseSymbolInput(value: string): string[] {
   )
 }
 
-function summaryValue(value: number | undefined, loading: boolean, unavailable: boolean): string {
+function summaryValue(value: number | null | undefined, loading: boolean, unavailable: boolean): string {
   if (loading) return '...'
-  if (unavailable || value === undefined) return '-'
+  if (unavailable || value === undefined || value === null) return '-'
   return String(value)
 }
 
-function formatRatio(value: number): string {
-  if (!Number.isFinite(value)) return '-'
+function formatRatio(value: number | null): string {
+  if (value === null) return '-'
   return `${Math.round(value * 100)}%`
 }
 
-function formatScore(value: number): string {
-  if (!Number.isFinite(value)) return '-'
+function formatScore(value: number | null): string {
+  if (value === null) return '-'
   if (value === 0) return '0'
   return value.toFixed(5)
 }

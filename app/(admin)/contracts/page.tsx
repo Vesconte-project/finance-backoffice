@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { requireAdminUser } from '@/lib/admin-auth'
 import { fetchBackendContract } from '@/lib/backend-contract'
-import { toBackendProxyErrorPayload } from '@/lib/backend-client'
+import { errorPayload } from '@/lib/admin-api/http'
 
 const MISSING_CONTRACTS = [
   'official signal active model/candidate lineage',
@@ -149,7 +149,7 @@ async function loadBackendContract(): Promise<{ contract: Awaited<ReturnType<typ
   try {
     return { contract: await fetchBackendContract(), error: null }
   } catch (error) {
-    return { contract: null, error: toBackendProxyErrorPayload(error).message }
+    return { contract: null, error: errorPayload(error).message }
   }
 }
 

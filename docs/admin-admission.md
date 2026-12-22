@@ -16,11 +16,14 @@ navigation or renders a page. A session alone never admits anyone:
 
 Layouts can be reused on soft navigation, so this layout is a presentation
 boundary, not the security boundary. Pages that load administrative data call
-`requireAdminUser`, API routes run inside `withAdminRoute`, and the backend checks
-the exact permission of every operation. React's request cache avoids a second
+`requireAdminUser`, the API routes call it before anything else, and the backend
+checks the exact permission of every operation. React's request cache avoids a second
 `/v1/admin/me` read between the layout and the page. No cache outlives the request
 or is shared between users.
 
+The same reading gives the permissions. The layout passes the operations they allow
+to `AdminPermissionsProvider`, so a page can hide or disable a control with `useCan`.
+
 `tests/admin-shell.test.tsx` renders the real layout for each situation and fails if
-a refusal imports the navigation or evaluates a page. `tests/api-routes.test.ts`
-proves that no API route reaches its operation without admission.
+a refusal imports the navigation or evaluates a page. `tests/admin-api-route.test.ts`
+proves that no operation is reached without admission.

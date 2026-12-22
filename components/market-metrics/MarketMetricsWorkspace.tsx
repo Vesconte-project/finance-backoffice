@@ -1,8 +1,8 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
-import { asRecord, firstList, type RowRecord } from '@/lib/payload'
+import { readOperation } from '@/lib/admin-api/client'
+import { asRecord, firstList, NOT_READ, readRowCount, type RowRecord } from '@/lib/payload'
 
 type Props = {
   adminActor: string
@@ -24,7 +24,8 @@ type MarketMetricsResponse = {
   available: boolean | null
   reason: string | null
   symbol: string | null
-  count: number
+  // null when the rows were not read.
+  count: number | null
   rows: MarketMetricRow[]
 }
 
@@ -48,10 +49,9 @@ export function MarketMetricsWorkspace({ adminActor }: Props) {
 
     setLoading(true)
     setError(null)
-    const params = new URLSearchParams({ symbol: normalizedSymbol, limit: '250', latestOnly: String(nextLatestOnly) })
-    if (nextMetric.trim()) params.set('metric', nextMetric.trim().toLowerCase())
     try {
-      setPayload(await requestClientJson(`/api/market-metrics?${params.toString()}`))
+      setPayload(await readOperation('market.market-metrics', { params: { ticker: normalizedSymbol }, query: {
+        limit: 250, latestOnly: nextLatestOnly, metric: nextMetric.trim().toLowerCase() } }))
     } catch (requestError) {
       setPayload(null)
       setError(errorMessage(requestError))
@@ -107,7 +107,7 @@ export function MarketMetricsWorkspace({ adminActor }: Props) {
         <div className="split-row">
           <div>
             <h2>Observations</h2>
-            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count} rows`}</p>
+            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count ?? 'unknown'} rows`}</p>
           </div>
           <AvailabilityBadge available={response.available} />
         </div>
@@ -130,7 +130,7 @@ export function MarketMetricsWorkspace({ adminActor }: Props) {
             </thead>
             <tbody>
               {loading ? <EmptyRow message="Loading market metric observations..." /> : null}
-              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Market metrics read model is unavailable.' : 'No market metric observations match these filters.'} /> : null}
+              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Market metrics read model is unavailable.' : response.count === null ? NOT_READ : 'No market metric observations match these filters.'} /> : null}
               {!loading && !error ? response.rows.map((row, index) => (
                 <tr key={`${row.symbol}-${row.metric}-${row.observationDate}-${row.knownAt}-${index}`}>
                   <td><strong>{row.metric}</strong></td>
@@ -168,7 +168,7 @@ function normalizeResponse(payload: unknown): MarketMetricsResponse {
     available: readBoolean(record?.available),
     reason: readString(record, ['reason']),
     symbol: readString(record, ['symbol']),
-    count: readNumber(record?.count) ?? rows.length,
+    count: readRowCount(payload),
     rows,
   }
 }

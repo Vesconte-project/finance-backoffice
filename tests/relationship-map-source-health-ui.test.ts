@@ -10,6 +10,10 @@ test('accepts weekly health and preserves calendar-unavailable state', () => {
   assert.deepEqual(parseWeeklyHealth(health), health)
   assert.equal(parseWeeklyHealth({ ...health, status: 'calendar_unavailable', expectedAsOf: null }).expectedAsOf, null)
 })
+test('a status not known here is unknown, and an answer without one is refused', () => {
+  assert.equal(parseWeeklyHealth({ ...health, status: 'building' }).status, 'unknown')
+  for (const status of [undefined, null, 1]) assert.throws(() => parseWeeklyHealth({ ...health, status }))
+})
 test('refuses the old daily-map health response', () => {
   assert.throws(() => parseWeeklyHealth({ pipeline: { buildRanToday: true }, rows: [], rollup: { status: 'green' } }))
 })

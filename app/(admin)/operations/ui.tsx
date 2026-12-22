@@ -1,4 +1,4 @@
-import { PREFECT_FALLBACK_UI_URL, recentFailuresSummary, type PrefectOverview } from '@/lib/prefect-overview'
+import { PREFECT_FALLBACK_UI_URL, sectionSummary, type PrefectOverview } from '@/lib/prefect-overview'
 import {
   deploymentLastRunLabel,
   deploymentLastStateLabel,
@@ -15,7 +15,13 @@ type OperationsWorkspaceProps = {
 
 export default function OperationsWorkspace({ adminActor, overview, loadError }: OperationsWorkspaceProps) {
   const uiUrl = overview?.uiUrl || PREFECT_FALLBACK_UI_URL
-  const failures = overview ? recentFailuresSummary(overview) : null
+  const sections = overview ? {
+    workPools: sectionSummary(overview, 'workPools'),
+    deployments: sectionSummary(overview, 'deployments'),
+    scheduledRuns: sectionSummary(overview, 'scheduledRuns'),
+    recentRuns: sectionSummary(overview, 'recentRuns'),
+    recentFailures: sectionSummary(overview, 'recentFailures'),
+  } : null
 
   return (
     <div className="page-stack">
@@ -49,22 +55,22 @@ export default function OperationsWorkspace({ adminActor, overview, loadError }:
         </div>
       ) : null}
 
-      {overview && failures ? (
+      {overview && sections ? (
         <>
           <div className="operations-summary-grid">
-            <Metric label="Work pools" value={overview.workPools.length} />
-            <Metric label="Deployments" value={overview.deploymentCount} />
-            <Metric label="Scheduled" value={overview.scheduledCount} />
-            <Metric label="Recent failures" value={failures.value} tone={failures.tone} />
+            <Metric label="Work pools" value={sections.workPools.value} />
+            <Metric label="Deployments" value={sections.deployments.value} />
+            <Metric label="Scheduled" value={sections.scheduledRuns.value} />
+            <Metric label="Recent failures" value={sections.recentFailures.value} tone={sections.recentFailures.tone} />
           </div>
 
           <section className="card">
-            <SectionHeader title="Work Pools" count={overview.workPools.length} />
+            <SectionHeader title="Work Pools" count={sections.workPools.value} />
             {overview.workPools.length ? (
               <div className="operations-pool-grid">
-                {overview.workPools.map((pool) => (
-                  <div className="control-kpi-card" key={pool.name}>
-                    <label>{pool.name}</label>
+                {overview.workPools.map((pool, index) => (
+                  <div className="control-kpi-card" key={`${pool.name}-${index}`}>
+                    <label>{pool.name || 'unnamed work pool'}</label>
                     <div className="operations-status-line">
                       <span className={statusBadgeClass(pool.status)}>{pool.status || 'unknown'}</span>
                       <span className={pool.isPaused ? 'badge running' : 'badge completed'}>
@@ -74,11 +80,11 @@ export default function OperationsWorkspace({ adminActor, overview, loadError }:
                   </div>
                 ))}
               </div>
-            ) : <EmptyState label="No work pools returned." />}
+            ) : <EmptyState label={sections.workPools.emptyLabel} />}
           </section>
 
           <section className="card">
-            <SectionHeader title="Deployments" count={overview.deployments.length} />
+            <SectionHeader title="Deployments" count={sections.deployments.value} />
             {overview.deployments.length ? (
               <div className="table-wrap">
                 <table className="registry-table operations-table">
@@ -93,10 +99,10 @@ export default function OperationsWorkspace({ adminActor, overview, loadError }:
                     </tr>
                   </thead>
                   <tbody>
-                    {overview.deployments.map((deployment) => (
-                      <tr key={`${deployment.name}-${deployment.workPoolName}`}>
+                    {overview.deployments.map((deployment, index) => (
+                      <tr key={`${deployment.name}-${index}`}>
                         <td>
-                          <strong>{deployment.displayName || deployment.name}</strong>
+                          <strong>{deployment.displayName || 'unnamed deployment'}</strong>
                           {deployment.displayName && deployment.displayName !== deployment.name ? <div className="small">{deployment.name}</div> : null}
                         </td>
                         <td>{deployment.workPoolName || 'unknown'}</td>
@@ -109,11 +115,11 @@ export default function OperationsWorkspace({ adminActor, overview, loadError }:
                   </tbody>
                 </table>
               </div>
-            ) : <EmptyState label="No deployments returned." />}
+            ) : <EmptyState label={sections.deployments.emptyLabel} />}
           </section>
 
           <section className="card">
-            <SectionHeader title="Upcoming Scheduled Runs" count={overview.scheduledRuns.length} />
+            <SectionHeader title="Upcoming Scheduled Runs" count={sections.scheduledRuns.value} />
             {overview.scheduledRuns.length ? (
               <div className="table-wrap">
                 <table className="registry-table operations-table">
@@ -127,8 +133,8 @@ export default function OperationsWorkspace({ adminActor, overview, loadError }:
                     </tr>
                   </thead>
                   <tbody>
-                    {overview.scheduledRuns.map((run) => (
-                      <tr key={`${run.name}-${run.deploymentName}-${run.expectedStartTime}`}>
+                    {overview.scheduledRuns.map((run, index) => (
+                      <tr key={`${run.name}-${index}`}>
                         <td>{run.name || 'unnamed run'}</td>
                         <td>{run.deploymentName || 'unknown'}</td>
                         <td>{formatPrefectDateTime(run.expectedStartTime, 'Not scheduled')}</td>
@@ -139,11 +145,11 @@ export default function OperationsWorkspace({ adminActor, overview, loadError }:
                   </tbody>
                 </table>
               </div>
-            ) : <EmptyState label="No scheduled runs returned." />}
+            ) : <EmptyState label={sections.scheduledRuns.emptyLabel} />}
           </section>
 
           <section className="card">
-            <SectionHeader title="Recent Failures" count={failures.value} />
+            <SectionHeader title="Recent Failures" count={sections.recentFailures.value} />
             {overview.recentFailures.length ? (
               <div className="table-wrap">
                 <table className="registry-table operations-table">
@@ -173,11 +179,11 @@ export default function OperationsWorkspace({ adminActor, overview, loadError }:
                   </tbody>
                 </table>
               </div>
-            ) : <EmptyState label={failures.emptyLabel} />}
+            ) : <EmptyState label={sections.recentFailures.emptyLabel} />}
           </section>
 
           <section className="card">
-            <SectionHeader title="Recent Runs" count={overview.recentRuns.length} />
+            <SectionHeader title="Recent Runs" count={sections.recentRuns.value} />
             {overview.recentRuns.length ? (
               <div className="table-wrap">
                 <table className="registry-table operations-table">
@@ -192,8 +198,8 @@ export default function OperationsWorkspace({ adminActor, overview, loadError }:
                     </tr>
                   </thead>
                   <tbody>
-                    {overview.recentRuns.map((run) => (
-                      <tr key={`${run.name}-${run.deploymentName}-${run.startTime}`}>
+                    {overview.recentRuns.map((run, index) => (
+                      <tr key={`${run.name}-${index}`}>
                         <td>{run.name || 'unnamed run'}</td>
                         <td>{run.deploymentName || 'unknown'}</td>
                         <td><span className={statusBadgeClass(run.stateName)}>{run.stateName || 'unknown'}</span></td>
@@ -205,7 +211,7 @@ export default function OperationsWorkspace({ adminActor, overview, loadError }:
                   </tbody>
                 </table>
               </div>
-            ) : <EmptyState label="No recent runs returned." />}
+            ) : <EmptyState label={sections.recentRuns.emptyLabel} />}
           </section>
         </>
       ) : null}
@@ -213,7 +219,7 @@ export default function OperationsWorkspace({ adminActor, overview, loadError }:
   )
 }
 
-function Metric({ label, value, tone }: { label: string; value: number | string; tone?: 'green' | 'red' }) {
+function Metric({ label, value, tone }: { label: string; value: string; tone?: 'green' | 'red' }) {
   return (
     <div className="card compact-card">
       <label>{label}</label>
@@ -222,7 +228,7 @@ function Metric({ label, value, tone }: { label: string; value: number | string;
   )
 }
 
-function SectionHeader({ title, count }: { title: string; count: number | string }) {
+function SectionHeader({ title, count }: { title: string; count: string }) {
   return (
     <div className="split-row">
       <h2>{title}</h2>

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { test } from 'vitest'
 import { DataControlWorkspace } from '../components/data-control/DataControlWorkspace'
@@ -18,6 +19,14 @@ test('a number the backend did not send is unknown, never zero', () => {
   assert.equal(countLabel(null), 'Unknown')
 })
 
+test('the zero that fills a table the backend could not read is unknown', () => {
+  const rows = [{ domain: 'filings', available: false, state: 'read_model_unavailable', reason: 'filings_unavailable', rowCount: 0 }, { domain: 'earnings', available: true, state: 'no_observations', rowCount: 0 }]
+  assert.deepEqual(normalizeDomains({ available: true, rows }).rows.map(row => row.rowCount), [null, 0])
+  const domains = { filings: { state: 'unavailable', recordCount: 0 }, marketMetrics: { state: 'missing', recordCount: 0 }, corporateActions: { state: 'not_observed', recordCount: 0 } }
+  const row = normalizeCoverage({ available: true, rows: [{ symbol: 'SPY', domains }] }).rows[0]
+  assert.deepEqual(Object.values(row.domains).map(domain => domain.recordCount), [null, 0, 0])
+})
+
 test('a reported zero stays zero', () => {
   const coverage = normalizeCoverage({ available: true, total: 0, rows: [], summary: { trackedTickers: 3, coreHealthy: 0, coreMissing: 0, coreUnavailable: 3 } })
   assert.deepEqual(coverage.summary, { trackedTickers: 3, coreHealthy: 0, coreMissing: 0, coreUnavailable: 3 })
@@ -35,4 +44,11 @@ test('the page shows no zero before the coverage is read', () => {
   const html = renderToStaticMarkup(<DataControlWorkspace adminActor="fixture" />)
   assert.match(html, /Core missing/)
   assert.doesNotMatch(html, /metric-value">0</)
+})
+
+test('the workspace keeps its five views and says what they mean', () => {
+  const source = readFileSync('components/data-control/DataControlWorkspace.tsx', 'utf8')
+  for (const text of ['Tracked universe coverage', 'Canonical pipeline inventory', 'Source lineage', 'Operational calendar', 'Disclosure monitor', 'Low confidence',
+    'successful empty build means no safe canonical observations']) assert.ok(source.includes(text), text)
+  assert.doesNotMatch(source, /source_cache/)
 })

@@ -1,131 +1,66 @@
+import { readFile, writeFile } from 'node:fs/promises'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { readFile, readdir } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 
+// Compares the closed operation table with the backend contract. It loads the
+// real table, so what is checked is what the server uses.
+const TABLE = 'lib/admin-api/operations.ts'
 const repositoryRoot = resolve(import.meta.dirname, '..')
-// Compile the pure routing function used by the real BFF, so the inventory
-// cannot silently keep validating removed /v1/admin market aliases.
-const require=createRequire(import.meta.url)
-const ts=require('typescript')
-const routingSource=await readFile(resolve(repositoryRoot,'lib/native-admin-client.ts'),'utf8')
-const routingTree=ts.createSourceFile('routing.ts',routingSource,ts.ScriptTarget.Latest,true)
-const routing=routingTree.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text==='backendRoutePath')
-if (!routing) throw Error('Canonical backend routing function is missing')
-const compiled=ts.transpileModule(routing.getText(routingTree),{
-  compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
-const {backendRoutePath}=await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'))
+const ts = createRequire(import.meta.url)('typescript')
 
 const contractPath = process.env.FINANCE_BACKEND_CONTRACT_PATH
-
-if (!contractPath) {
-  throw new Error('FINANCE_BACKEND_CONTRACT_PATH is required and must point to finance-backend/docs/api-contract.json.')
-}
-
+if (!contractPath) throw new Error('FINANCE_BACKEND_CONTRACT_PATH is required and must point to finance-backend/docs/api-contract.json.')
 const contract = JSON.parse(await readFile(resolve(contractPath), 'utf8'))
-if (!Array.isArray(contract.operations)) {
-  throw new Error('Backend contract does not contain an operations array.')
-}
+if (!Array.isArray(contract.operations)) throw new Error('Backend contract does not contain an operations array.')
+// The OpenAPI document next to the contract has the query parameters.
+const openapiPath = resolve(dirname(resolve(contractPath)), 'openapi.json')
+const openapi = existsSync(openapiPath) ? JSON.parse(await readFile(openapiPath, 'utf8')) : null
 
-const manifestOperations = new Map(
-  contract.operations.map((operation) => [
-    operationKey(operation.method, operation.path),
-    operation,
-  ])
-)
-const proxyTargets = await collectProxyTargets(resolve(repositoryRoot, 'app/api'))
-const missingTargets = []
-const unsupportedAudienceTargets = []
+const { OPERATIONS, ADMISSION } = loadModule(resolve(repositoryRoot, TABLE))
+const operations = Object.entries({ ...OPERATIONS, admission: ADMISSION })
+const declared = new Map(contract.operations.map(operation => [`${operation.method.toUpperCase()} ${operation.path}`, operation]))
+const problems = []
 
-for (const target of proxyTargets) {
-  const operation = manifestOperations.get(operationKey(target.method, target.path))
-  if (!operation) {
-    missingTargets.push(target)
-    continue
-  }
-  if (!operation.consumers.includes('backoffice') && !operation.consumers.includes('frontoffice')) {
-    unsupportedAudienceTargets.push({ ...target, consumers: operation.consumers })
-  }
+for (const [id, operation] of operations) {
+  const key = `${operation.method} ${operation.path}`
+  const backend = declared.get(key)
+  if (!backend) { problems.push(`${id}: ${key} is not in the contract.`); continue }
+  if (!backend.consumers.includes('backoffice')) problems.push(`${id}: ${key} is not declared for the backoffice.`)
+  if (openapi) problems.push(...queryProblems(id, operation, openapi.paths?.[operation.path]?.[operation.method.toLowerCase()]))
 }
-
-if (missingTargets.length || unsupportedAudienceTargets.length) {
-  const messages = []
-  if (missingTargets.length) {
-    messages.push(`Proxy targets absent from finance-backend contract:\n${formatTargets(missingTargets)}`)
-  }
-  if (unsupportedAudienceTargets.length) {
-    messages.push(`Proxy targets not declared for a UI consumer:\n${formatTargets(unsupportedAudienceTargets)}`)
-  }
-  throw new Error(messages.join('\n\n'))
-}
+if (problems.length) throw new Error(`The operation table does not match the backend contract:\n${problems.map(problem => `- ${problem}`).join('\n')}`)
 
 if (process.env.ENG196_CONSUMERS_JSON) {
-  const {writeFile}=await import('node:fs/promises')
-  await writeFile(process.env.ENG196_CONSUMERS_JSON,JSON.stringify(proxyTargets,null,2)+'\n')
+  const targets = operations.map(([, { method, path }]) => ({ method, path: path.replace(/\{[^}]+\}/g, '{}'), source: TABLE }))
+  await writeFile(process.env.ENG196_CONSUMERS_JSON, JSON.stringify(targets, null, 2) + '\n')
 }
 
-const declaredForBackoffice = contract.operations.filter((operation) => operation.consumers.includes('backoffice')).length
-console.log(`Validated ${proxyTargets.length} Backoffice proxy targets against contract ${contract.contract_version}.`)
-console.log(`${declaredForBackoffice} backend operations are intended for Backoffice; proxy coverage is intentionally not required to be exhaustive.`)
+const unused = contract.operations.filter(operation => operation.consumers.includes('backoffice') &&
+  !operations.some(([, { method, path }]) => method === operation.method.toUpperCase() && path === operation.path)).length
+console.log(`Validated ${operations.length} operations of ${TABLE} against contract ${contract.contract_version}${openapi ? ', with their query parameters' : ' (no openapi.json next to it: query parameters not checked)'}.`)
+console.log(`${unused} operations declared for the backoffice are not in the table; it is not required to be exhaustive.`)
 
-async function collectProxyTargets(directory) {
-  const entries = await readdir(directory, { withFileTypes: true })
-  const targets = []
-  for (const entry of entries) {
-    const entryPath = resolve(directory, entry.name)
-    if (entry.isDirectory()) {
-      targets.push(...await collectProxyTargets(entryPath))
-      continue
+// Every parameter we send must exist, every required one must be required here too,
+// and no numeric range may be wider than the backend's.
+function queryProblems(id, { query, fixed }, backend) {
+  if (!backend) return [`${id}: the operation is not in openapi.json.`]
+  const parameters = new Map((backend.parameters ?? []).filter(parameter => parameter.in === 'query').map(parameter => [parameter.name, parameter]))
+  const found = []
+  for (const name of [...Object.keys(query), ...Object.keys(fixed)]) if (!parameters.has(name)) found.push(`${id}: the backend has no query parameter ${name}.`)
+  for (const [name, { required, schema }] of parameters) {
+    if (required && !query[name]?.required && !(name in fixed)) found.push(`${id}: the backend requires ${name}.`)
+    for (const beyond of [schema?.maximum + 1, schema?.minimum - 1]) {
+      if (!query[name] || !Number.isFinite(beyond)) continue
+      try { query[name].parse(String(beyond)); found.push(`${id}: ${name} accepts ${beyond}, which the backend refuses.`) } catch { /* refused, as it should be */ }
     }
-    if (entry.name !== 'route.ts') continue
-    const source = await readFile(entryPath, 'utf8')
-    targets.push(...extractProxyTargets(source, entryPath))
   }
-  return targets
+  return found
 }
 
-function extractProxyTargets(source, sourcePath) {
-  const calls = [...source.matchAll(/(?:proxyBackendJson|requestBackendResponse)\s*\(\s*\{/g)]
-  const canonicalCalls = [...source.matchAll(/proxyCanonicalTickerResource\s*\(\s*\{[\s\S]*?resource:\s*'([^']+)'[\s\S]*?\}\s*\)/g)]
-  const targets = []
-
-  for (const match of canonicalCalls) {
-    targets.push({
-      method: 'GET',
-      path: backendRoutePath(`/tickers/{}/${match[1]}`),
-      source: sourcePath.replace(`${repositoryRoot}/`, ''),
-    })
-  }
-
-  for (let index = 0; index < calls.length; index += 1) {
-    const start = calls[index].index
-    const end = calls[index + 1]?.index ?? source.length
-    const block = source.slice(start, end)
-    const pathMatch = block.match(/path:\s*(?:'([^']+)'|"([^"]+)"|`([^`]+)`)/)
-    const methodMatch = block.match(/method:\s*'([A-Z]+)'/)
-    if (!pathMatch || !methodMatch) {
-      throw new Error(`Could not extract path and method from proxy call in ${sourcePath}.`)
-    }
-
-    const path = pathMatch[1] ?? pathMatch[2] ?? pathMatch[3]
-    targets.push({
-      method: methodMatch[1],
-      path: normalizePath(backendRoutePath(path, methodMatch[1])),
-      source: sourcePath.replace(`${repositoryRoot}/`, ''),
-    })
-  }
-  return targets
-}
-
-function operationKey(method, path) {
-  return `${method.toUpperCase()} ${normalizePath(path)}`
-}
-
-function normalizePath(path) {
-  return path
-    .replace(/\$\{[^}]+\}/g, '{}')
-    .replace(/\{[^}]+\}/g, '{}')
-}
-
-function formatTargets(targets) {
-  return targets.map((target) => `- ${target.method} ${target.path} (${target.source})`).join('\n')
+function loadModule(file) {
+  const { outputText } = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } })
+  const loaded = { exports: {} }
+  new Function('require', 'module', 'exports', outputText)(path => loadModule(resolve(dirname(file), `${path}.ts`)), loaded, loaded.exports)
+  return loaded.exports
 }

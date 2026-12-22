@@ -1,8 +1,8 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
-import { asRecord, firstList, type RowRecord } from '@/lib/payload'
+import { readOperation } from '@/lib/admin-api/client'
+import { asRecord, firstList, NOT_READ, readRowCount, type RowRecord } from '@/lib/payload'
 
 type Props = {
   adminActor: string
@@ -28,7 +28,8 @@ type StatementResponse = {
   available: boolean | null
   reason: string | null
   symbol: string | null
-  count: number
+  // null when the rows were not read.
+  count: number | null
   rows: StatementRow[]
 }
 
@@ -52,11 +53,9 @@ export function FinancialStatementsWorkspace({ adminActor }: Props) {
 
     setLoading(true)
     setError(null)
-    const params = new URLSearchParams({ symbol: normalizedSymbol, limit: '250' })
-    if (nextStatementType) params.set('statementType', nextStatementType)
-    if (nextPeriodType) params.set('periodType', nextPeriodType)
     try {
-      setPayload(await requestClientJson(`/api/financial-statements?${params.toString()}`))
+      setPayload(await readOperation('market.financial-statements', { params: { ticker: normalizedSymbol }, query: {
+        limit: 250, statementType: nextStatementType, periodType: nextPeriodType } }))
     } catch (requestError) {
       setPayload(null)
       setError(errorMessage(requestError))
@@ -121,7 +120,7 @@ export function FinancialStatementsWorkspace({ adminActor }: Props) {
         <div className="split-row">
           <div>
             <h2>Line items</h2>
-            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count} rows`}</p>
+            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count ?? 'unknown'} rows`}</p>
           </div>
           <AvailabilityBadge available={response.available} />
         </div>
@@ -144,7 +143,7 @@ export function FinancialStatementsWorkspace({ adminActor }: Props) {
             </thead>
             <tbody>
               {loading ? <EmptyRow message="Loading financial statement rows..." /> : null}
-              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Financial statements read model is unavailable.' : 'No financial statement rows match these filters.'} /> : null}
+              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Financial statements read model is unavailable.' : response.count === null ? NOT_READ : 'No financial statement rows match these filters.'} /> : null}
               {!loading && !error ? response.rows.map((row, index) => (
                 <tr key={`${row.symbol}-${row.statementType}-${row.lineItemId}-${row.periodType}-${row.periodEnd}-${row.knownAt}-${index}`}>
                   <td><strong>{row.displayLabel || row.lineItemId}</strong><div className="small">{row.statementType} · {row.lineItemId}</div></td>
@@ -182,7 +181,7 @@ function normalizeResponse(payload: unknown): StatementResponse {
     available: readBoolean(record?.available),
     reason: readString(record, ['reason']),
     symbol: readString(record, ['symbol']),
-    count: readNumber(record?.count) ?? rows.length,
+    count: readRowCount(payload),
     rows,
   }
 }

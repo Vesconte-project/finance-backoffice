@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
-import { requestClientJson } from '@/lib/client-json'
+import { readSidebarState } from '@/lib/admin-api/client'
 import { activeNavigationHref } from '@/lib/navigation'
 
 export type SidebarDot = 'green' | 'amber' | 'red' | 'gray'
@@ -45,7 +45,7 @@ export function Sidebar({ health, loadStatus = false }: Props) {
 
     async function loadSidebarStatus() {
       try {
-        const payload = await requestClientJson('/api/sidebar-state')
+        const payload = await readSidebarState()
         if (cancelled || !isSidebarState(payload)) return
         setSidebarHealth(payload.health)
       } catch {

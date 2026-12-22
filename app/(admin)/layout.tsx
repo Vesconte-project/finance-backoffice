@@ -15,12 +15,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     </main>
   }
   // Import the panel navigation only after the backend confirms administration.
-  const { Sidebar } = await import('@/components/layout/Sidebar')
-  return <div className="app-shell">
+  const [{ Sidebar }, { AdminPermissionsProvider }, { permittedOperations }] = await Promise.all([
+    import('@/components/layout/Sidebar'), import('@/components/admin/AdminPermissions'), import('@/lib/admin-api/operations')])
+  return <AdminPermissionsProvider operations={permittedOperations(access.permissions)}><div className="app-shell">
     <Sidebar health={grayHealth()} loadStatus />
     <div className="app-main">
       <div className="auth-row"><UserButton /></div>
       <main className="container main">{children}</main>
     </div>
-  </div>
+  </div></AdminPermissionsProvider>
 }

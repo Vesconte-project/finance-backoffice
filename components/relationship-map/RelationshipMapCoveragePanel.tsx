@@ -1,32 +1,16 @@
 'use client'
-import { useEffect, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
-import { parseWeeklyCoverage, type WeeklyCoverage } from '@/lib/atlas-weekly-admin'
+import { useOperation } from '@/lib/admin-api/client'
+import { parseWeeklyCoverage } from '@/lib/atlas-weekly-admin'
 
 export function RelationshipMapCoveragePanel() {
-  const [coverage, setCoverage] = useState<WeeklyCoverage | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let cancelled = false
-    async function load() {
-      try {
-        const result = parseWeeklyCoverage(await requestClientJson('/api/relationship-map/coverage'))
-        if (!cancelled) setCoverage(result)
-      } catch {
-        if (!cancelled) setFailed(true)
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    }
-    void load()
-    return () => { cancelled = true }
-  }, [])
+  const result = useOperation('relationship-map.coverage', {}, parseWeeklyCoverage)
+  const loading = result.state === 'loading'
+  const coverage = result.state === 'ok' ? result.data : null
   return (
     <section className="card" aria-label="Weekly Atlas coverage" aria-busy={loading}>
       <h2>Universe coverage</h2>
       {loading ? <p role="status">Loading coverage for the latest published week…</p> :
-        failed || !coverage ? <p role="alert">Weekly Atlas coverage is unavailable. Reload this page to retry.</p> : (
+        !coverage ? <p role="alert">Weekly Atlas coverage is unavailable. Reload this page to retry.</p> : (
           <>
             <p className="small">Current registered universe compared with the closed week published on {coverage.asOf ?? '—'}.</p>
             {coverage.asOf === null ? <p role="status">No closed week has been published. Coverage is not yet available.</p> : (

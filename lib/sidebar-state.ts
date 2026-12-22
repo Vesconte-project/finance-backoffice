@@ -1,5 +1,7 @@
 import { type SidebarHealth } from '@/components/layout/Sidebar'
-import { requestBackendJson } from '@/lib/backend-client'
+import type { OperationInput, ReadOperationId } from '@/lib/admin-api/operations'
+import { readOperation } from '@/lib/admin-api/server'
+import type { AdminContext } from '@/lib/admin-auth'
 import { asRecord } from '@/lib/payload'
 
 const SIDEBAR_REQUEST_TIMEOUT_MS = 2500
@@ -9,21 +11,17 @@ type SidebarState = {
   health: SidebarHealth
 }
 
-type TimedFetch = { payload: unknown; upstream: Response } | null
-
-export async function loadSidebarState(): Promise<SidebarState> {
+// The caller already holds the admission, which is the proof that the system answers.
+export async function loadSidebarState(admin: AdminContext): Promise<SidebarState> {
   const today = new Date().toISOString().slice(0, 10)
-  const [system, data, production] = await Promise.allSettled([
-    requestBackendJsonWithTimeout({ path: '/me' }),
-    requestBackendJsonWithTimeout({ path: '/analyst/data-ops/health',
-      searchParams: new URLSearchParams({ domains: DATA_HEALTH_DOMAINS.join(','), end_date: today }) }),
-    requestBackendJsonWithTimeout({ path: '/analyst/registry/active-pointers',
-      searchParams: new URLSearchParams({ environment: 'production' }) }),
+  const [data, production] = await Promise.all([
+    readInTime(admin, 'data-ops.health', { query: { domains: DATA_HEALTH_DOMAINS.join(','), end_date: today } }),
+    readInTime(admin, 'models.active-pointers', {}),
   ])
   return { health: {
-    data: dotForDataHealth(settledPayload(data)),
-    production: production.status === 'fulfilled' && production.value?.upstream.ok ? 'green' : 'gray',
-    system: system.status === 'fulfilled' && system.value?.upstream.ok ? 'green' : 'gray',
+    data: dotForDataHealth(data),
+    production: Array.isArray(asRecord(production)?.active_pointers) ? 'green' : 'gray',
+    system: 'green',
   } }
 }
 
@@ -35,22 +33,21 @@ export function grayHealth(): SidebarHealth {
   }
 }
 
-async function requestBackendJsonWithTimeout(options: Parameters<typeof requestBackendJson>[0]): Promise<TimedFetch> {
+// Null when the reading failed or took too long: the dot then stays gray.
+async function readInTime<Id extends ReadOperationId>(admin: AdminContext, id: Id, input: OperationInput<Id>): Promise<unknown> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     return await Promise.race([
-      requestBackendJson(options),
+      readOperation(id, input, admin),
       new Promise<null>((resolve) => {
         timer = setTimeout(() => resolve(null), SIDEBAR_REQUEST_TIMEOUT_MS)
       }),
     ])
+  } catch {
+    return null
   } finally {
     if (timer) clearTimeout(timer)
   }
-}
-
-function settledPayload(result: PromiseSettledResult<TimedFetch>): unknown {
-  return result.status === 'fulfilled' && result.value?.upstream.ok ? result.value.payload : null
 }
 
 // Green needs proof: every requested domain present on every day, no missing day

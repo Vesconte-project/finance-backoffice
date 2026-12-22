@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
-import { dayRepairRefusal } from '@/lib/data-ops-jobs'
+import { AdminRequestError, readOperation, writeOperation } from '@/lib/admin-api/client'
+import { dayRepairRefusal, isRepairableDomain } from '@/lib/data-ops-jobs'
+import { asRecord, NOT_READ } from '@/lib/payload'
 
 type DataDomain = 'market' | 'fundamentals' | 'earnings' | 'macro' | 'release-calendar'
 type InventoryStatus = 'ok' | 'missing' | 'unknown' | string
@@ -104,7 +105,8 @@ const STATUS_OPTIONS = [
 ]
 
 export default function DataWorkspace({ adminActor, initialDomain, initialEntity, initialMonth }: Props) {
-  const [inventory, setInventory] = useState<InventoryItem[]>([])
+  // null until a list was read, so a failed reading never looks like an empty one.
+  const [inventory, setInventory] = useState<InventoryItem[] | null>(null)
   const [unsupported, setUnsupported] = useState<Array<{ domain: string; reason: string }>>([])
   const [inventoryLoading, setInventoryLoading] = useState(true)
   const [inventoryError, setInventoryError] = useState<unknown>(null)
@@ -127,14 +129,16 @@ export default function DataWorkspace({ adminActor, initialDomain, initialEntity
       setInventoryLoading(true)
       setInventoryError(null)
       try {
-        const payload = await requestClientJson('/api/data-ops/inventory?limit=250') as InventoryResponse
+        const payload = parseInventory(await readOperation('data-ops.inventory', { query: { limit: 250 } }))
         if (cancelled) return
-        const items = Array.isArray(payload.items) ? payload.items : []
-        setInventory(items)
-        setUnsupported(Array.isArray(payload.unsupported) ? payload.unsupported : [])
-        setSelected((current) => current ?? selectInitialItem(items, initialDomain, initialEntity))
+        setInventory(payload.items)
+        setUnsupported(payload.unsupported ?? [])
+        setSelected((current) => current ?? selectInitialItem(payload.items, initialDomain, initialEntity))
       } catch (error) {
-        if (!cancelled) setInventoryError(error)
+        if (!cancelled) {
+          setInventory(null)
+          setInventoryError(error)
+        }
       } finally {
         if (!cancelled) setInventoryLoading(false)
       }
@@ -159,13 +163,8 @@ export default function DataWorkspace({ adminActor, initialDomain, initialEntity
       setRepairError(null)
       try {
         const { startDate, endDate } = monthBounds(month)
-        const query = new URLSearchParams({
-          domain: activeSelection.domain,
-          entity_key: activeSelection.entity_key,
-          start_date: startDate,
-          end_date: endDate,
-        })
-        const payload = await requestClientJson(`/api/data-ops/coverage?${query.toString()}`) as CoverageResponse
+        const payload = parseCoverage(await readOperation('data-ops.coverage', { query: {
+          domain: activeSelection.domain, entity_key: activeSelection.entity_key, start_date: startDate, end_date: endDate } }))
         if (!cancelled) setCoverage(payload)
       } catch (error) {
         if (!cancelled) {
@@ -186,7 +185,7 @@ export default function DataWorkspace({ adminActor, initialDomain, initialEntity
 
   const filteredInventory = useMemo(() => {
     const needle = search.trim().toLowerCase()
-    return inventory.filter((item) => {
+    return (inventory ?? []).filter((item) => {
       if (domainFilter !== 'all' && item.domain !== domainFilter) return false
       if (statusFilter !== 'all' && item.status !== statusFilter) return false
       if (!needle) return true
@@ -201,8 +200,8 @@ export default function DataWorkspace({ adminActor, initialDomain, initialEntity
     })
   }, [inventory, domainFilter, statusFilter, search])
 
-  const brokenCount = inventory.filter((item) => item.status === 'missing').length
-  const unknownCount = inventory.filter((item) => item.status === 'unknown').length
+  const inventoryCount = (status?: InventoryStatus) => inventoryLoading ? '...'
+    : inventory ? String(inventory.filter((item) => !status || item.status === status).length) : 'Unknown'
   const visibleCoverage = selected && coverageMatchesSelectionAndMonth(coverage, selected, month) ? coverage : null
 
   return (
@@ -225,9 +224,9 @@ export default function DataWorkspace({ adminActor, initialDomain, initialEntity
       ) : null}
 
       <div className="metric-grid">
-        <KpiCard label="Entities sampled" value={inventoryLoading ? '...' : String(inventory.length)} sub="Loaded from fast data-ops inventory" />
-        <KpiCard label="Flagged in inventory" value={inventoryLoading ? '...' : String(brokenCount)} sub="Only cheap inventory-level signals" />
-        <KpiCard label="Needs coverage check" value={inventoryLoading ? '...' : String(unknownCount)} sub="Select an entity for exact gaps" />
+        <KpiCard label="Entities sampled" value={inventoryCount()} sub="Loaded from fast data-ops inventory" />
+        <KpiCard label="Flagged in inventory" value={inventoryCount('missing')} sub="Only cheap inventory-level signals" />
+        <KpiCard label="Needs coverage check" value={inventoryCount('unknown')} sub="Select an entity for exact gaps" />
       </div>
 
       <div className="data-workspace-grid">
@@ -260,7 +259,7 @@ export default function DataWorkspace({ adminActor, initialDomain, initialEntity
 
           <div className="data-inventory-list">
             {inventoryLoading ? <div className="empty-state">Loading inventory...</div> : null}
-            {!inventoryLoading && filteredInventory.length === 0 ? <div className="empty-state">No inventory rows match the current filters.</div> : null}
+            {!inventoryLoading && filteredInventory.length === 0 ? <div className="empty-state">{inventory ? 'No inventory rows match the current filters.' : NOT_READ}</div> : null}
             {filteredInventory.map((item) => (
               <button
                 className={selected && selected.domain === item.domain && selected.entity_key === item.entity_key ? 'inventory-row selected' : 'inventory-row'}
@@ -329,7 +328,7 @@ export default function DataWorkspace({ adminActor, initialDomain, initialEntity
               )}
             </>
           ) : (
-            <div className="empty-state">Select an inventory row to inspect month coverage.</div>
+            <div className="empty-state">{inventory || inventoryLoading ? 'Select an inventory row to inspect month coverage.' : 'Month coverage needs the inventory, which was not read.'}</div>
           )}
         </section>
       </div>
@@ -380,8 +379,8 @@ function CoverageSummary({ coverage, loading }: { coverage: CoverageResponse | n
       </div>
       <div>
         <label>Missing</label>
-        <strong>{coverage.summary.missing_days}</strong>
-        <span className="small">{coverage.missing_ranges.length} range(s)</span>
+        <strong>{coverage.summary.status === 'unknown' ? 'Unknown' : coverage.summary.missing_days}</strong>
+        <span className="small">{coverage.summary.status === 'unknown' ? 'Not checked' : `${coverage.missing_ranges.length} range(s)`}</span>
       </div>
       <div>
         <label>Status</label>
@@ -442,6 +441,12 @@ function EventCoverageView({ coverage, loading }: { coverage: CoverageResponse |
   )
 }
 
+// Without an expected calendar ('unknown') or without rows ('empty') the backend sends
+// zero gaps because it had nothing to compare.
+function gapsKnown(scan: CoverageResponse): boolean {
+  return scan.summary.status !== 'unknown' && scan.summary.status !== 'empty'
+}
+
 function GapScanPanel({ selected }: { selected: { domain: string; entity_key: string } }) {
   const [scan, setScan] = useState<CoverageResponse | null>(null)
   const [loading, setLoading] = useState(false)
@@ -451,10 +456,9 @@ function GapScanPanel({ selected }: { selected: { domain: string; entity_key: st
     setLoading(true)
     setError(null)
     try {
-      const query = new URLSearchParams({ domain: selected.domain, entity_key: selected.entity_key })
-      const payload = await requestClientJson(`/api/data-ops/coverage-gaps?${query.toString()}`) as CoverageResponse
-      setScan(payload)
+      setScan(parseCoverage(await readOperation('data-ops.coverage-gaps', { query: { domain: selected.domain, entity_key: selected.entity_key } })))
     } catch (err) {
+      setScan(null)
       setError(err)
     } finally {
       setLoading(false)
@@ -472,7 +476,7 @@ function GapScanPanel({ selected }: { selected: { domain: string; entity_key: st
           <p className="small">
             Scanned {scan.start_date || '-'} to {scan.end_date} |{' '}
             {scan.summary.coverage_pct === null ? 'Unknown' : `${scan.summary.coverage_pct}%`} covered |{' '}
-            <strong>{scan.missing_ranges.length}</strong> gap(s)
+            <strong>{gapsKnown(scan) ? scan.missing_ranges.length : 'unknown'}</strong> gap(s)
           </p>
           {scan.missing_ranges.length > 0 ? (
             <div className="table-wrap">
@@ -496,7 +500,7 @@ function GapScanPanel({ selected }: { selected: { domain: string; entity_key: st
               </table>
             </div>
           ) : (
-            <p className="small">No gaps found across full history.</p>
+            <p className="small">{gapsKnown(scan) ? 'No gaps found across full history.' : scan.summary.reason ?? 'The gaps could not be checked.'}</p>
           )}
         </>
       ) : null}
@@ -601,7 +605,7 @@ export function RepairDrawer({
         <Field label="Reason" value={selectedDay.reason ?? 'No issue reported.'} />
         {range ? <Field label="Missing range" value={`${range.start_date} to ${range.end_date} (${range.missing_days} day(s))`} /> : null}
       </div>
-      {repairError ? <ContractError endpoint="/api/data-ops/rebuild-jobs" error={repairError} /> : null}
+      {repairError ? <ContractError endpoint="/analyst/data-ops/rebuild-jobs" error={repairError} /> : null}
       <div className="drawer-actions">
         <button className="primary" type="button" disabled={refusal !== null || repairState === 'submitting'} onClick={onDryRun}>
           {repairState === 'submitting' ? 'Submitting dry run...' : repairState === 'submitted' ? 'Dry run submitted' : 'Run repair dry run'}
@@ -621,34 +625,27 @@ function Field({ label, value }: { label: string; value: string }) {
   )
 }
 
-async function submitDryRunRepair(
+export async function submitDryRunRepair(
   selected: InventoryItem,
   selectedDay: CoverageDay | null,
   coverage: CoverageResponse | null,
   setRepairState: (state: 'idle' | 'submitting' | 'submitted' | 'failed') => void,
   setRepairError: (error: unknown) => void
 ) {
-  if (!selectedDay || dayRepairRefusal(selected.domain, selectedDay.status) !== null) return
+  if (!selectedDay || !isRepairableDomain(selected.domain) || dayRepairRefusal(selected.domain, selectedDay.status) !== null) return
   setRepairState('submitting')
   setRepairError(null)
   const range = coverage?.missing_ranges.find((item) => selectedDay.date >= item.start_date && selectedDay.date <= item.end_date)
   const startDate = range?.start_date ?? selectedDay.date
   const endDate = range?.end_date ?? selectedDay.date
   try {
-    await requestClientJson('/api/data-ops/rebuild-jobs', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        domain: selected.domain,
-        mode: 'rebuild_missing_only',
-        dry_run: true,
-        confirm_phrase: null,
-        requested_scope_label: `${selected.domain} / ${selected.entity_key} / ${startDate} to ${endDate}`,
-        scope: selected.entity_type === 'ticker'
-          ? { scope_type: 'ticker', ticker: selected.entity_key, start_date: startDate, end_date: endDate }
-          : { scope_type: 'series_key', series_key: selected.entity_key, start_date: startDate, end_date: endDate },
-      }),
-    })
+    await writeOperation('data-ops.jobs.create', { body: {
+      domain: selected.domain,
+      mode: 'rebuild_from_start_date',
+      dry_run: true,
+      requested_scope_label: `${selected.domain} / ${selected.entity_key} / ${startDate} to ${endDate}`,
+      scope: { scope_type: 'ticker', ticker: selected.entity_key, start_date: startDate, end_date: endDate },
+    } })
     setRepairState('submitted')
   } catch (error) {
     setRepairError(error)
@@ -658,14 +655,13 @@ async function submitDryRunRepair(
 
 function ContractError({ endpoint, error }: { endpoint: string; error: unknown }) {
   const payload = isRecord(error) ? error : {}
-  const status = payload.statusCode ?? payload.upstreamStatus ?? 'unknown'
+  const status = payload.statusCode || 'unknown'
   const message = payload.message ?? (error instanceof Error ? error.message : 'The data-ops contract is unavailable.')
   return (
     <div className="alert error">
       <strong>Data Ops contract unavailable</strong>
       <div>{endpoint} returned status {String(status)}.</div>
       <div>{String(message)}</div>
-      {typeof payload.upstreamBodyPreview === 'string' && payload.upstreamBodyPreview ? <pre>{payload.upstreamBodyPreview}</pre> : null}
     </div>
   )
 }
@@ -677,6 +673,22 @@ function Legend({ swatch, label }: { swatch: string; label: string }) {
       {label}
     </span>
   )
+}
+
+const malformed = () => new AdminRequestError('malformed', 'The answer does not have the expected format.', 200)
+
+function parseInventory(payload: unknown): InventoryResponse {
+  const record = asRecord(payload)
+  const isList = (value: unknown) => Array.isArray(value) && value.every(asRecord)
+  if (!record || !isList(record.items) || !(record.unsupported === undefined || isList(record.unsupported))) throw malformed()
+  return record as InventoryResponse
+}
+
+// The page reads the summary and these lists without asking whether they are there.
+function parseCoverage(payload: unknown): CoverageResponse {
+  const record = asRecord(payload)
+  if (!record || !asRecord(record.summary) || ![record.days, record.missing_ranges, record.period_gaps].every(Array.isArray)) throw malformed()
+  return record as CoverageResponse
 }
 
 function selectInitialItem(items: InventoryItem[], initialDomain?: string, initialEntity?: string): InventoryItem | null {

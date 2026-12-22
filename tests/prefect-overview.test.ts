@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { test } from 'vitest'
-import { nativeAdminJson, NativeAdminError } from '../lib/native-admin-client'
+import { randomUUID } from 'node:crypto'
+import { afterEach, beforeEach, test, vi } from 'vitest'
+import { AdminApiError } from '../lib/admin-api/upstream'
 import {
   loadPrefectOverview,
   normalizePrefectOverview,
-  PREFECT_OVERVIEW_PATH,
-  recentFailuresSummary,
+  sectionSummary,
+  type PrefectSection,
 } from '../lib/prefect-overview'
 import {
   deploymentLastRunLabel,
@@ -15,19 +16,25 @@ import {
   scheduledRunStateLabel,
 } from '../lib/prefect-labels'
 
-test('prefect overview client loads normal response with backend links', async () => {
-  const originalFetch = globalThis.fetch
+vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: 'fixture-user', getToken: async () => 'session-fixture' }) }))
 
-  globalThis.fetch = async (input, init) => {
-    assert.equal(String(input), `http://127.0.0.1:18095/v1/admin${PREFECT_OVERVIEW_PATH}`)
+let overviewResponse: (url: string, init?: RequestInit) => Response
+beforeEach(() => {
+  vi.stubEnv('BACKEND_BASE_URL', 'http://127.0.0.1:18095')
+  vi.stubGlobal('fetch', async (url: URL, init?: RequestInit) => url.pathname === '/v1/admin/me'
+    ? Response.json({ user_id: randomUUID(), permissions: ['backoffice.access'] }) : overviewResponse(String(url), init))
+})
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
+
+test('prefect overview client loads normal response with backend links', async () => {
+  overviewResponse = (input, init) => {
+    assert.equal(input, 'http://127.0.0.1:18095/v1/admin/ops/prefect/overview')
     assert.equal(init?.method, 'GET')
     assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer session-fixture')
     return new Response(JSON.stringify({
       uiUrl: 'https://prefect.vesconte.com',
       errors: [],
       workPools: [{ name: 'finance-feature-store', status: 'READY', isPaused: false }],
-      deploymentCount: 11,
-      scheduledCount: 21,
       deployments: [{
         displayName: 'Feature build daily',
         name: 'feature-build-daily/feature-build-daily',
@@ -59,17 +66,11 @@ test('prefect overview client loads normal response with backend links', async (
     })
   }
 
-  try {
-    const overview = await loadPrefectOverview(options => nativeAdminJson({ ...options, baseUrl: 'http://127.0.0.1:18095', getToken: async () => 'session-fixture' }))
-    assert.equal(overview.uiUrl, 'https://prefect.vesconte.com')
-    assert.equal(overview.workPools[0].name, 'finance-feature-store')
-    assert.equal(overview.deploymentCount, 11)
-    assert.equal(overview.scheduledCount, 21)
-    assert.equal(overview.deployments[0].url, 'https://prefect.vesconte.com/deployments/deployment-id-from-backend')
-    assert.equal(overview.scheduledRuns[0].url, 'https://prefect.vesconte.com/flow-runs/run-id-from-backend')
-  } finally {
-    globalThis.fetch = originalFetch
-  }
+  const overview = await loadPrefectOverview()
+  assert.equal(overview.uiUrl, 'https://prefect.vesconte.com')
+  assert.equal(overview.workPools[0].name, 'finance-feature-store')
+  assert.equal(overview.deployments[0].url, 'https://prefect.vesconte.com/deployments/deployment-id-from-backend')
+  assert.equal(overview.scheduledRuns[0].url, 'https://prefect.vesconte.com/flow-runs/run-id-from-backend')
 })
 
 test('prefect overview preserves non-blocking backend errors', () => {
@@ -100,7 +101,7 @@ test('a recent failure keeps its run, deployment, state, times and message', () 
 })
 
 test('zero recent failures is green only when the failures were read', () => {
-  const read = (payload: unknown) => recentFailuresSummary(normalizePrefectOverview(payload))
+  const read = (payload: unknown) => sectionSummary(normalizePrefectOverview(payload), 'recentFailures')
   assert.deepEqual(read({ errors: [], recentFailures: [] }), { value: '0', tone: 'green', emptyLabel: 'No recent failures returned.' })
   for (const payload of [{ errors: ['Prefect recent failures unavailable: timeout'], recentFailures: [] }, { errors: [{}], recentFailures: [] },
     { errors: [] }, { recentFailures: [] }, {}, null]) {
@@ -110,33 +111,35 @@ test('zero recent failures is green only when the failures were read', () => {
   assert.equal(read({ errors: ['x'], recentFailures: [{ name: 'run' }] }).tone, 'red')
 })
 
-test('prefect overview client rejects unavailable endpoint', async () => {
-  const originalFetch = globalThis.fetch
-
-  globalThis.fetch = async () => {
-    throw new Error('connection refused')
-  }
-
-  try {
-    await assert.rejects(() => loadPrefectOverview(options => nativeAdminJson({ ...options, baseUrl: 'http://127.0.0.1:18095', getToken: async () => 'session-fixture' })), NativeAdminError)
-  } finally {
-    globalThis.fetch = originalFetch
+test('every section states zero only when its list was read', () => {
+  const lists: Record<PrefectSection, unknown[]> = { workPools: [], deployments: [], scheduledRuns: [], recentRuns: [], recentFailures: [] }
+  for (const section of Object.keys(lists) as PrefectSection[]) {
+    const read = (payload: unknown) => sectionSummary(normalizePrefectOverview(payload), section)
+    assert.equal(read({ ...lists, errors: [] }).value, '0')
+    assert.match(read({ ...lists, errors: [] }).emptyLabel, /^No .+ returned\.$/)
+    for (const payload of [{ ...lists, errors: ['Prefect API unavailable'] }, { ...lists, errors: [], [section]: undefined }, { ...lists, errors: [], [section]: {} }, lists, null]) {
+      assert.equal(read(payload).value, 'Unknown')
+      assert.match(read(payload).emptyLabel, /could not be confirmed\.$/)
+    }
+    assert.equal(read({ ...lists, errors: ['other list failed'], [section]: [{ name: 'a' }, {}] }).value, '2', 'a row without a name still counts')
   }
 })
 
-test('prefect overview client rejects non-ok JSON response', async () => {
-  const originalFetch = globalThis.fetch
+test('prefect overview client rejects unavailable endpoint', async () => {
+  overviewResponse = () => {
+    throw new Error('connection refused')
+  }
 
-  globalThis.fetch = async () => new Response(JSON.stringify({ message: 'overview disabled' }), {
+  await assert.rejects(() => loadPrefectOverview(), AdminApiError)
+})
+
+test('prefect overview client rejects non-ok JSON response', async () => {
+  overviewResponse = () => new Response(JSON.stringify({ message: 'overview disabled' }), {
     status: 503,
     headers: { 'Content-Type': 'application/json' },
   })
 
-  try {
-    await assert.rejects(() => loadPrefectOverview(options => nativeAdminJson({ ...options, baseUrl: 'http://127.0.0.1:18095', getToken: async () => 'session-fixture' })), NativeAdminError)
-  } finally {
-    globalThis.fetch = originalFetch
-  }
+  await assert.rejects(() => loadPrefectOverview(), AdminApiError)
 })
 
 test('operations page does not expose mutable Prefect actions', () => {
@@ -150,13 +153,13 @@ test('operations page does not expose mutable Prefect actions', () => {
 test('prefect operations labels distinguish empty scheduled and run-history fields', () => {
   assert.equal(scheduledRunStateLabel('', '2026-07-14T01:00:00Z'), 'Scheduled')
   assert.equal(scheduledRunStateLabel('', ''), 'unknown')
-  assert.equal(deploymentLastStateLabel(''), 'No runs yet')
-  assert.equal(deploymentLastRunLabel(''), 'No runs yet')
+  assert.equal(deploymentLastStateLabel(''), 'No run reported')
+  assert.equal(deploymentLastRunLabel(''), 'No run reported')
   assert.equal(deploymentNextRunLabel(''), 'Not scheduled')
 })
 
 test('a deployment with a schedule but nothing queued is not called unscheduled', () => {
-  assert.equal(deploymentNextRunLabel('', true), 'Scheduled, none queued')
+  assert.equal(deploymentNextRunLabel('', true), 'Scheduled, no next run reported')
   assert.equal(deploymentNextRunLabel('', false), 'Not scheduled')
   assert.equal(deploymentNextRunLabel('', undefined), 'Not scheduled')
 })

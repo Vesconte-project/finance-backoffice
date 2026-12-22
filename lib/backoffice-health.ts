@@ -1,7 +1,6 @@
-import {
-  backendBaseUrlConfigured,
-  requestBackendJson,
-} from '@/lib/backend-client'
+import { backendBaseUrlConfigured, readOperation } from '@/lib/admin-api/server'
+import { AdminApiError } from '@/lib/admin-api/upstream'
+import { requireAdminUser } from '@/lib/admin-auth'
 
 export type HealthState = 'reachable' | 'unreachable' | 'missing' | 'configured'
 
@@ -36,18 +35,10 @@ export async function loadBackofficeHealth(adminActor: string): Promise<Backoffi
   const backendConfigured = backendBaseUrlConfigured()
 
   const routeChecks = await Promise.all([
-    probeBackendRoute({
-      label: 'Backend administrative identity',
-      path: '/me',
-
-    }),
-    probeBackendRoute({
-      label: 'Data quality health',
-      path: '/analyst/data-ops/health',
-      searchParams: new URLSearchParams({ domains: 'market', end_date: checkedAt.slice(0, 10) }),
-
-    }),
-    probeRegistryRoute(),
+    probe('Backend administrative identity', '/me', requireAdminUser),
+    probe('Data quality health', '/analyst/data-ops/health',
+      () => readOperation('data-ops.health', { query: { domains: 'market', end_date: checkedAt.slice(0, 10) } })),
+    probe('Registry proxy', '/analyst/registry/active-pointers', () => readOperation('models.active-pointers', {})),
   ])
 
   const backendHealthProbe = routeChecks[0]
@@ -73,96 +64,14 @@ export async function loadBackofficeHealth(adminActor: string): Promise<Backoffi
   }
 }
 
-async function probeBackendRoute({
-  label,
-  path,
-  searchParams,
-
-}: {
-  label: string
-  path: string
-  searchParams?: URLSearchParams
-
-}): Promise<RouteProbe> {
-  if (!backendBaseUrlConfigured()) {
-    return missingProbe(label, path, 'Backend base URL is missing.')
-  }
-
+async function probe(label: string, path: string, read: () => Promise<unknown>): Promise<RouteProbe> {
+  const route = { label, method: 'GET', path } as const
+  if (!backendBaseUrlConfigured()) return { ...route, status: 'missing', message: 'Backend base URL is missing.' }
   try {
-    const { upstream } = await requestBackendJson({
-      path,
-      method: 'GET',
-      searchParams,
-
-    })
-    return {
-      label,
-      method: 'GET',
-      path,
-      status: upstream.ok ? 'reachable' : 'unreachable',
-      httpStatus: upstream.status,
-      message: upstream.ok ? 'Reachable.' : `Responded with HTTP ${upstream.status}.`,
-    }
+    const payload = await read()
+    if (!payload || typeof payload !== 'object') return { ...route, status: 'unreachable', message: 'The answer does not have the expected format.' }
+    return { ...route, status: 'reachable', httpStatus: 200, message: 'Reachable.' }
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Route probe failed.'
-    return {
-      label,
-      method: 'GET',
-      path,
-      status: 'unreachable',
-      message,
-    }
-  }
-}
-
-async function probeRegistryRoute(): Promise<RouteProbe> {
-  if (!backendBaseUrlConfigured()) {
-    return missingProbe('Registry proxy', '/analyst/registry/active-pointers', 'Backend base URL is missing.')
-  }
-
-  try {
-    const { payload, upstream } = await requestBackendJson({
-      path: '/analyst/registry/active-pointers',
-      method: 'GET',
-      searchParams: new URLSearchParams({ environment: 'production' }),
-
-    })
-    if (!payload || typeof payload !== 'object') {
-      return {
-        label: 'Registry proxy',
-        method: 'GET',
-        path: '/analyst/registry/active-pointers',
-        status: 'missing',
-        httpStatus: upstream.status,
-        message: 'Registry evidence is not available through finance-backend yet.',
-      }
-    }
-
-    return {
-      label: 'Registry proxy',
-      method: 'GET',
-      path: '/analyst/registry/active-pointers',
-      status: upstream.ok ? 'reachable' : 'unreachable',
-      httpStatus: upstream.status,
-      message: upstream.ok ? 'Reachable.' : `Responded with HTTP ${upstream.status}.`,
-    }
-  } catch (error) {
-    return {
-      label: 'Registry proxy',
-      method: 'GET',
-      path: '/analyst/registry/active-pointers',
-      status: 'unreachable',
-      message: error instanceof Error ? error.message : 'Registry probe failed.',
-    }
-  }
-}
-
-function missingProbe(label: string, path: string, message: string): RouteProbe {
-  return {
-    label,
-    method: 'GET',
-    path,
-    status: 'missing',
-    message,
+    return { ...route, status: 'unreachable', message: error instanceof AdminApiError ? error.message : 'Route probe failed.' }
   }
 }

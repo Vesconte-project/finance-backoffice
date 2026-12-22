@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
+import { readOperation } from '@/lib/admin-api/client'
 import {
   countLabel, emptyRowsLabel, normalizeCoverage, normalizeDomains, normalizeSemanticInventory, normalizeSources, stringValue,
   type BuildRecord, type Coverage, type Domains, type DomainSnapshot, type SemanticEventRow, type SemanticInventory, type Sources,
@@ -40,14 +40,14 @@ export function DataControlWorkspace({ adminActor }: Props) {
   const calendar = useMemo(() => normalizeSemanticInventory(calendarPayload), [calendarPayload])
   const disclosures = useMemo(() => normalizeSemanticInventory(disclosuresPayload), [disclosuresPayload])
 
+  // A failed reading clears its view: rows of an earlier page or filter would pass for the ones just asked for.
   async function loadCoverage(nextSearch = search, nextOffset = offset) {
     setLoading(true)
     setError(null)
-    const params = new URLSearchParams({ limit: String(COVERAGE_PAGE_SIZE), offset: String(nextOffset) })
-    if (nextSearch.trim()) params.set('search', nextSearch.trim().toUpperCase())
     try {
-      setCoveragePayload(await requestClientJson(`/api/data-control/coverage?${params.toString()}`))
+      setCoveragePayload(await readOperation('data-control.coverage', { query: { limit: COVERAGE_PAGE_SIZE, offset: nextOffset, search: nextSearch.trim().toUpperCase() } }))
     } catch (requestError) {
+      setCoveragePayload(null)
       setError(message(requestError))
     } finally {
       setLoading(false)
@@ -58,8 +58,9 @@ export function DataControlWorkspace({ adminActor }: Props) {
     setLoading(true)
     setError(null)
     try {
-      setSourcesPayload(await requestClientJson('/api/data-control/sources?limit=500'))
+      setSourcesPayload(await readOperation('data-control.sources', { query: { limit: 500 } }))
     } catch (requestError) {
+      setSourcesPayload(null)
       setError(message(requestError))
     } finally {
       setLoading(false)
@@ -70,8 +71,9 @@ export function DataControlWorkspace({ adminActor }: Props) {
     setLoading(true)
     setError(null)
     try {
-      setDomainsPayload(await requestClientJson('/api/data-control/domains'))
+      setDomainsPayload(await readOperation('data-control.domains', {}))
     } catch (requestError) {
+      setDomainsPayload(null)
       setError(message(requestError))
     } finally {
       setLoading(false)
@@ -81,18 +83,13 @@ export function DataControlWorkspace({ adminActor }: Props) {
   async function loadSemantic(view: 'calendar' | 'disclosures') {
     setLoading(true)
     setError(null)
-    const params = new URLSearchParams({ limit: semanticLimit, latestOnly: String(latestOnly) })
-    if (semanticSymbol.trim()) params.set('symbol', semanticSymbol.trim().toUpperCase())
-    if (semanticAsOf) params.set('asOf', semanticAsOf)
-    if (view === 'calendar') {
-      if (calendarStartDate) params.set('startDate', calendarStartDate)
-      if (calendarEndDate) params.set('endDate', calendarEndDate)
-    }
+    const query = { limit: semanticLimit, latestOnly, symbol: semanticSymbol.trim().toUpperCase(), asOf: semanticAsOf }
     try {
-      const payload = await requestClientJson(`/api/data-control/${view}?${params.toString()}`)
-      if (view === 'calendar') setCalendarPayload(payload)
-      else setDisclosuresPayload(payload)
+      if (view === 'calendar') setCalendarPayload(await readOperation('data-control.calendar', { query: { ...query, startDate: calendarStartDate, endDate: calendarEndDate } }))
+      else setDisclosuresPayload(await readOperation('data-control.disclosures', { query }))
     } catch (requestError) {
+      if (view === 'calendar') setCalendarPayload(null)
+      else setDisclosuresPayload(null)
       setError(message(requestError))
     } finally {
       setLoading(false)
