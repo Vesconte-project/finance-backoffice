@@ -24,14 +24,20 @@ checks the exact permission of every operation. React's request cache avoids a s
 `/v1/admin/me` read between the layout and the page. No cache outlives the request
 or is shared between users.
 
+When the backend refuses a person who is already inside, the next page shows the error screen of
+the shell, without data. "Try again" renders the layout too, so it leads to the screens above.
+
 The same reading gives the permissions. The layout passes the operations they allow
 to `AdminPermissionsProvider`, so a page can hide or disable a control with `useCan`.
 
 After admission the shell reads its counters (`lib/ops/shell-readings.ts`) without holding
-the page. It asks only for what the permissions allow and stops waiting after 8 seconds.
-A counter that was not read is absent, and the status bar says which source is missing.
+the page, on a visit or on a refresh. It asks only for what the permissions allow and stops
+waiting after 8 seconds. A counter that was not read is absent, and the status bar says which
+source is missing.
 
 `tests/admin-shell.test.tsx` renders the real layout for each situation and fails if
 a refusal imports the navigation or evaluates a page. `tests/ui/access-graph.test.ts`
-follows the imports of the layout and fails if the browser gets the navigation with it. `tests/admin-api-route.test.ts`
-proves that no operation is reached without admission.
+follows the imports of the layout and fails if the browser gets the navigation with it.
+`tests/ui/admin-layout.test.tsx` renders the layout with real permissions and fails if a page
+waits for the counters. `tests/admin-api-route.test.ts` proves that no operation is
+reached without admission.

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test, vi } from 'vitest'
 import { SOURCE_KEYS, type EvidenceSource, type OpsPipelines } from '../lib/answers/ops-pipelines'
+import type { LayoutData } from '../components/shell/ShellContext'
+import ShellReadings from '../components/shell/ShellReadings'
 import { awaitedSources, shellReadings, SHELL_WAIT_MS } from '../lib/ops/shell-readings'
 import { pipelineSources } from '../lib/ops/sources'
 
@@ -33,6 +35,14 @@ test('each source fails alone, with no number and the reason in the bar', async 
   assert.deepEqual(counts, { '/operations': null, '/universe/requests': null, '/data/jobs': { problems: 1, problemsIsMinimum: false } })
   assert.deepEqual(sources.map(({ label, state }) => `${label} ${state}`), ['Pipelines not_served', 'Requests unavailable', 'Jobs answered'])
   assert.deepEqual(calls.sort(), [`${PATHS[2]}?limit=100`, PATHS[0], `${PATHS[1]}?status=pending_validation&limit=200`].sort())
+})
+
+test('the shell gets the counts, the sources and the clock of the layout', async () => {
+  answers[PATHS[2]] = () => Response.json({ jobs: [failedJob] })
+  const { readings }: Parameters<typeof LayoutData>[0] = (await ShellReadings({ permissions: ALL, now: NOW.toISOString() })).props
+  assert.deepEqual(readings.counts, { '/operations': null, '/universe/requests': null, '/data/jobs': { problems: 1, problemsIsMinimum: false } })
+  assert.deepEqual(readings.sources.map(({ label, state }) => `${label} ${state}`), ['Pipelines unavailable', 'Requests unavailable', 'Jobs answered'])
+  assert.equal(readings.at, NOW.toISOString())
 })
 
 test('an answer that cannot be read is not an empty one', async () => {

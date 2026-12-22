@@ -68,6 +68,16 @@ test('the search gets every ticker of the index, and fails when the index cannot
   await expect(loadTickers()).rejects.toThrow()
 })
 
+test('the search of the shell finds a ticker', async () => {
+  HTMLDialogElement.prototype.showModal = function showModal() { this.open = true }
+  HTMLDialogElement.prototype.close = function close() { this.open = false }
+  vi.stubGlobal('fetch', async () => Response.json({ generatedAt: '2026-07-22T09:00:00Z', version: '1', items: [{ symbol: 'MC.PA', name: 'LVMH', exchange: null, exchangeMic: null, currency: null, hasSignals: false }] }))
+  render(<AdminShell permissions={[]} environment={null} now="2026-07-22T09:02:00Z">page</AdminShell>)
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'lvmh' } })
+  expect((await screen.findByRole('option', { name: /LVMH/ })).textContent).toContain('MC.PA')
+})
+
 test('an environment that nobody configured is not known', () => {
   expect(['production', 'preview', 'development'].map(environmentName)).toEqual(['Production', 'Preview', 'Development'])
   expect([environmentName(''), environmentName('staging')]).toEqual([null, null])

@@ -17,8 +17,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       permissions={access.permissions} environment={environmentName()} now={now} sources={awaitedSources(access.permissions)}
       initialCollapsed={parseSidebarCollapsed((await cookies()).get(SIDEBAR_COOKIE)?.value)}
     >
-      {/* No page waits for the counters. */}
-      <Suspense fallback={null}><ShellReadings permissions={access.permissions} now={now} /></Suspense>
+      {/* No page waits for the counters. Without a new key a refresh would: React keeps the old screen while a boundary already shown waits. */}
+      <Suspense key={now} fallback={null}><ShellReadings permissions={access.permissions} now={now} /></Suspense>
       {children}
     </AdminShell>
   </AdminPermissionsProvider>
