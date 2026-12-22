@@ -11,9 +11,9 @@ const said = (value: string | null, className = styles.whole) => value ? <span c
 
 const columns = (now: string): Column<ModelPointer & { index: number }>[] => [
   { key: 'strategy', label: 'Strategy', rowHeader: true, strong: true, phone: 'title', render: row => said(row.strategy) },
-  { key: 'universe', label: 'Universe', width: 180, phone: 'badge', render: row => said(row.universe, styles.beside) },
-  { key: 'model', label: 'Model', width: 240, mono: true, phone: 'start', phoneLabel: '', render: row => said(row.model) },
-  { key: 'since', label: 'Active since, UTC', width: 160, mono: true, phone: 'end', phoneLabel: 'Since', render: row => <Timestamp value={row.since} format="datetime" now={now} missing="not_recorded" /> },
+  { key: 'universe', label: 'Universe', width: 130, phone: 'badge', render: row => said(row.universe, styles.beside) },
+  { key: 'model', label: 'Model', width: 190, mono: true, phone: 'start', phoneLabel: '', render: row => said(row.model) },
+  { key: 'since', label: 'Active since, UTC', width: 150, mono: true, phone: 'end', phoneLabel: 'Since', render: row => <Timestamp value={row.since} format="datetime" now={now} missing="not_recorded" /> },
 ]
 
 const list = { caption: 'Production models', rowKey: ({ index }: { index: number }) => String(index) }
