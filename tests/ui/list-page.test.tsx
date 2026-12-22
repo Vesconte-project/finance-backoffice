@@ -661,8 +661,10 @@ test('a list that is gone listens to no more clicks', () => {
 
 test.each(['?q=x', '?offset=50', '?selected=fx-daily', ''])('a failed read is never an empty list, with the address "%s"', search => {
   window.history.replaceState(null, '', `/operations${search}`)
-  render(<List mode="server" rows={[]} footer={pagesOf(0)} failed={<PromptPanel tone="error" label="Not read" title="Pipelines could not be read" />} />)
+  // Rows of an older read do not show under the failure.
+  render(<List mode="server" footer={pagesOf(0)} failed={<PromptPanel tone="error" label="Not read" title="Pipelines could not be read" />} />)
   expect(screen.getAllByRole('heading').map(node => node.textContent)).toEqual(['Pipelines could not be read'])
+  expect(shownRows()).toEqual([])
   expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull()
   expect(screen.getByRole('search', { name: 'Filters' })).toBeTruthy()
   expect(document.body.textContent).not.toMatch(/0 shown|Not in this list/)
@@ -685,6 +687,36 @@ test('between the phone and 1440 px, what the detail covers is out of reach unti
   expect(screen.getByRole('textbox', { name: 'Filter pipelines' }).closest('[inert]')).toBeNull()
   await user.keyboard('{Escape}')
   expect(covered()).toEqual([])
+})
+
+test('what the detail covers is measured again when the window changes, and only while it is open', async () => {
+  width = 1000
+  let edge = 600
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect(this: Element) {
+    return this.matches('aside') ? new DOMRect(edge, 40, 400, 700) : new DOMRect(this.closest('[role="search"]') ? 700 : 16, 50, 80, 28)
+  })
+  const added = vi.spyOn(window, 'addEventListener')
+  const removed = vi.spyOn(window, 'removeEventListener')
+  const user = userEvent.setup()
+  render(<List />)
+  await user.click(rowOf('Feature build'))
+  expect(document.querySelectorAll('[inert]').length).toBeGreaterThan(0)
+  edge = 900
+  act(() => { window.dispatchEvent(new Event('resize')) })
+  expect(document.querySelectorAll('[inert]')).toHaveLength(0)
+  edge = 600
+  act(() => { window.dispatchEvent(new Event('resize')) })
+  expect(document.querySelectorAll('[inert]').length).toBeGreaterThan(0)
+  await user.keyboard('{Escape}')
+  const resize = (calls: unknown[][]) => calls.filter(([type]) => type === 'resize').map(call => call[1])
+  expect(resize(added.mock.calls).length).toBeGreaterThan(0)
+  expect(resize(removed.mock.calls)).toEqual(resize(added.mock.calls))
+})
+
+test('notices of a list lose their frame by their place', () => {
+  render(<List notices={<PromptPanel size="line" tone="error" title="Host could not be read" />} />)
+  expect(screen.getByText('Host could not be read').closest('[data-prompt]')?.parentElement?.hasAttribute('data-notices')).toBe(true)
+  expect(readFileSync('components/ui/PromptPanel.module.css', 'utf8')).toMatch(/^\[data-notices\] > \.line \{\n[^}]*border/m)
 })
 
 /** The page of the list, until another one is read. It leaves together with the change of address, as in Next.js. */
