@@ -1,7 +1,9 @@
 import { type SidebarHealth } from '@/components/layout/Sidebar'
 import { requestBackendJson } from '@/lib/backend-client'
+import { asRecord } from '@/lib/payload'
 
 const SIDEBAR_REQUEST_TIMEOUT_MS = 2500
+const DATA_HEALTH_DOMAINS = ['market', 'macro', 'release-calendar']
 
 type SidebarState = {
   health: SidebarHealth
@@ -14,7 +16,7 @@ export async function loadSidebarState(): Promise<SidebarState> {
   const [system, data, production] = await Promise.allSettled([
     requestBackendJsonWithTimeout({ path: '/me' }),
     requestBackendJsonWithTimeout({ path: '/analyst/data-ops/health',
-      searchParams: new URLSearchParams({ domains: 'market,macro,release-calendar', end_date: today }) }),
+      searchParams: new URLSearchParams({ domains: DATA_HEALTH_DOMAINS.join(','), end_date: today }) }),
     requestBackendJsonWithTimeout({ path: '/analyst/registry/active-pointers',
       searchParams: new URLSearchParams({ environment: 'production' }) }),
   ])
@@ -51,39 +53,24 @@ function settledPayload(result: PromiseSettledResult<TimedFetch>): unknown {
   return result.status === 'fulfilled' && result.value?.upstream.ok ? result.value.payload : null
 }
 
-function dotForDataHealth(payload: unknown): SidebarHealth['data'] {
-  const rows = readItems(payload, ['rows'])
-  if (!payload) return 'gray'
-  if (rows.some((row) => Object.values(readRecord(row, 'domains')).some((cell) => readString(cell, ['status']) === 'missing'))) return 'red'
-  if (rows.some((row) => Object.values(readRecord(row, 'domains')).some((cell) => readString(cell, ['status']) !== 'ok'))) return 'amber'
-  return 'green'
-}
-
-function readItems(payload: unknown, keys: string[]): Record<string, unknown>[] {
-  if (Array.isArray(payload)) return payload.filter(isRecord)
-  if (!isRecord(payload)) return []
-  for (const key of keys) {
-    const value = payload[key]
-    if (Array.isArray(value)) return value.filter(isRecord)
+// Green needs proof: every requested domain present on every day, no missing day
+// and at least one day with rows in each domain. `n/a` is a day without expected
+// data. Anything the contract does not define is unknown, which is gray.
+export function dotForDataHealth(payload: unknown, domains: string[] = DATA_HEALTH_DOMAINS): SidebarHealth['data'] {
+  const rows = asRecord(payload)?.rows
+  if (!Array.isArray(rows) || rows.length === 0) return 'gray'
+  const covered = new Set<string>()
+  let missing = false
+  let unknown = false
+  for (const row of rows) {
+    const cells = asRecord(asRecord(row)?.domains)
+    for (const domain of domains) {
+      const status = asRecord(cells?.[domain])?.status
+      if (status === 'missing') missing = true
+      else if (status === 'ok') covered.add(domain)
+      else if (status !== 'n/a') unknown = true
+    }
   }
-  return []
-}
-
-function readRecord(payload: unknown, key: string): Record<string, unknown> {
-  if (!isRecord(payload)) return {}
-  const value = payload[key]
-  return isRecord(value) ? value : {}
-}
-
-function readString(payload: unknown, keys: string[]): string {
-  if (!isRecord(payload)) return ''
-  for (const key of keys) {
-    const value = payload[key]
-    if (typeof value === 'string') return value.toLowerCase()
-  }
-  return ''
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+  if (missing) return 'red'
+  return !unknown && domains.every(domain => covered.has(domain)) ? 'green' : 'gray'
 }

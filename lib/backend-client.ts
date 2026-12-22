@@ -1,3 +1,4 @@
+import { auth } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 import { mapAuthErrorStatus, requireAdminUser } from './admin-auth'
 import { NativeAdminError, nativeAdminJson, nativeAdminRequest } from './native-admin-client'
@@ -47,7 +48,6 @@ export function backendBaseUrlConfigured(): boolean {
 }
 
 export async function requestBackendJson({ path, method = 'GET', searchParams, body }: ProxyBackendJsonOptions): Promise<{ payload: unknown; upstream: Response }> {
-  const { auth } = await import('@clerk/nextjs/server')
   const session = await auth()
   if (!session.userId) throw new NativeAdminError(401)
   return nativeAdminJson({ baseUrl: backendBaseUrl(), path, method, searchParams, body,
@@ -115,7 +115,6 @@ export async function withAdminRoute(handler: () => Promise<NextResponse>): Prom
 }
 
 export async function requestBackendResponse(options: ProxyBackendJsonOptions): Promise<Response> {
-  const { auth } = await import('@clerk/nextjs/server')
   const session = await auth()
   if (!session.userId) throw new NativeAdminError(401)
   return nativeAdminRequest({ ...options, baseUrl: backendBaseUrl(),
