@@ -4,10 +4,12 @@ import Timestamp from '@/components/ui/Timestamp'
 import type { PipelineRow } from '@/lib/answers/ops-pipelines'
 import { classify, dataDate, isRunning } from '@/lib/ops/health'
 import { pipelineName } from '@/lib/ops/pipelines'
+import { runDuration } from '@/lib/ops/runs'
+import type { RunRow } from '@/lib/operations/runs'
 import { elapsedSeconds } from '@/lib/ui/format'
 import styles from './Panel.module.css'
 
-// The values of a pipeline that the list and the panel share.
+// The values of a pipeline or a run that its list and its panel share.
 
 /** When it started and how long it took. The run before it is not served. */
 export function LastRun({ row, now }: { row: PipelineRow; now: string }) {
@@ -35,4 +37,11 @@ export function NextRun({ row, now }: { row: PipelineRow; now: string }) {
   if (kind === 'disabled' || classify(row).group === 'off') return <QuietFact fact="None" />
   if (kind === 'triggered') return row.triggered_by ? <span className={styles.words}>After {pipelineName(row.triggered_by)}</span> : <MissingValue reason="not_known" />
   return <Timestamp value={row.next_expected_at} format="time" now={now} />
+}
+
+export function RunTime({ run, now }: { run: RunRow; now: string }) {
+  const duration = runDuration(run)
+  if (!duration) return <MissingValue reason="not_known" />
+  if ('seconds' in duration) return <Duration seconds={duration.seconds} />
+  return <><Duration seconds={elapsedSeconds(duration.since, now)} /><span className={styles.words}> so far</span></>
 }
