@@ -12,6 +12,8 @@ import { OPERATIONS } from '@/lib/admin-api/operations'
 import { LayoutData, ShellData, usePageShortcuts } from '@/components/shell/ShellContext'
 
 const route = vi.hoisted(() => ({ pathname: '/', push: vi.fn() }))
+const link = vi.hoisted(() => ({ pending: false }))
+vi.mock('next/link', async original => ({ ...await original<typeof import('next/link')>(), useLinkStatus: () => ({ pending: link.pending }) }))
 vi.mock('next/navigation', () => ({ usePathname: () => route.pathname, useRouter: () => ({ push: route.push }) }))
 
 const NOW = '2026-07-22T09:02:30Z'
@@ -41,6 +43,7 @@ function installDialog() {
 beforeAll(installDialog)
 beforeEach(() => {
   route.pathname = '/'
+  link.pending = false
   route.push.mockClear()
   narrow = false
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -139,6 +142,16 @@ test('an icon shows three characters at most, and its name keeps the whole numbe
     expect(form.getByRole('link', { name: /^Data ?, 100\+ problems$/ }).querySelector('span[aria-hidden]')?.textContent).toBe('99+')
     expect(form.getByRole('link', { name: /^Operations ?, 120 problems$/ }).querySelector('span[aria-hidden]')?.textContent).toBe('99+')
   }
+})
+
+test('a link that was followed is marked until its page arrives', () => {
+  const { rerender } = render(shell())
+  expect(document.querySelector('[data-pending]')).toBeNull()
+  link.pending = true
+  rerender(shell({ permissions: [...EVERYTHING] }))
+  const unmarked = [...document.querySelectorAll('[data-form] a, [aria-label="Sections"] a')].filter(node => !node.querySelector('[data-pending]'))
+  expect(unmarked).toEqual([])
+  expect(readFileSync('components/shell/SidebarNav.module.css', 'utf8')).toContain(':has([data-pending])')
 })
 
 // jsdom has no layout. In a browser, without this the focus can stop behind a bar.

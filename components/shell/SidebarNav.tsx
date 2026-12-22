@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link, { useLinkStatus } from 'next/link'
 import Icon from '@/components/ui/Icon'
 import StatusMark from '@/components/ui/StatusMark'
 import VisuallyHidden from '@/components/ui/VisuallyHidden'
@@ -47,6 +47,11 @@ function Badge({ group, counts }: { group: NavigationGroup; counts: NavigationCo
   )
 }
 
+/** Inside a link that was followed, until its page arrives: the styles mark that link. */
+function Pending() {
+  return useLinkStatus().pending ? <span hidden data-pending="" /> : null
+}
+
 /** Both forms are in the page and CSS shows one, because the server does not know the width. */
 export default function SidebarNav({ groups, counts, location }: NavigationProps) {
   return (
@@ -56,7 +61,7 @@ export default function SidebarNav({ groups, counts, location }: NavigationProps
           <section key={group.label} className={styles.group}>
             {group.direct ? (
               <Link href={group.entries[0].href} className={styles.direct} aria-current={current(group.entries[0], location)}>
-                <Icon name={group.icon} />{group.label}<Counts entry={group.entries[0]} count={counts[group.entries[0].href]} />
+                <Icon name={group.icon} />{group.label}<Counts entry={group.entries[0]} count={counts[group.entries[0].href]} /><Pending />
               </Link>
             ) : (
               <>
@@ -65,7 +70,7 @@ export default function SidebarNav({ groups, counts, location }: NavigationProps
                   {group.entries.map(entry => (
                     <li key={entry.href}>
                       <Link href={entry.href} className={styles.link} aria-current={current(entry, location)}>
-                        <span>{entry.label}</span><Counts entry={entry} count={counts[entry.href]} />
+                        <span>{entry.label}</span><Counts entry={entry} count={counts[entry.href]} /><Pending />
                       </Link>
                     </li>
                   ))}
@@ -79,7 +84,7 @@ export default function SidebarNav({ groups, counts, location }: NavigationProps
         {groups.map(group => (
           <li key={group.label}>
             <Link href={group.entries[0].href} className={styles.icon} title={group.label} aria-current={currentGroup(group, location)}>
-              <Icon name={group.icon} /><VisuallyHidden>{group.label}</VisuallyHidden><Badge group={group} counts={counts} />
+              <Icon name={group.icon} /><VisuallyHidden>{group.label}</VisuallyHidden><Badge group={group} counts={counts} /><Pending />
             </Link>
           </li>
         ))}
@@ -95,7 +100,7 @@ export function TabBar({ groups, counts, location, drawerOpen, drawerId, onMore 
     <nav className={styles.tabs} aria-label="Sections">
       {groups.filter(group => group.tab).map(group => (
         <Link key={group.label} href={group.entries[0].href} className={styles.tab} aria-current={currentGroup(group, location)}>
-          <Icon name={group.icon} size={19} />{group.label}<Badge group={group} counts={counts} />
+          <Icon name={group.icon} size={19} />{group.label}<Badge group={group} counts={counts} /><Pending />
         </Link>
       ))}
       {/* The groups without a tab are behind it. */}

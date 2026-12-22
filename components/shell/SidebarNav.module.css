@@ -73,6 +73,13 @@
   box-shadow: inset 2px 0 var(--accent);
 }
 
+/* Followed, and its page is on its way. Without the accent: that one says where you are. */
+:is(.direct, .link, .icon, .tab):has([data-pending]) {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 2px 0 var(--line-control);
+}
+
 .counts {
   display: inline-flex;
   align-items: center;
@@ -167,6 +174,10 @@
     box-shadow: inset 0 2px var(--accent);
   }
 
+  .tab:has([data-pending]) {
+    box-shadow: inset 0 2px var(--line-control);
+  }
+
   .tab .badge {
     top: 6px;
     right: auto;
@@ -177,6 +188,11 @@
 @media (forced-colors: active) {
   :is(.direct, .link, .icon, .tab)[aria-current] {
     outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  :is(.direct, .link, .icon, .tab):has([data-pending]) {
+    outline: 1px dashed Highlight;
     outline-offset: -1px;
   }
 
