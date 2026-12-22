@@ -1,0 +1,107 @@
+.page {
+  height: 100%;
+}
+
+/* The tables need the width, so the right column goes below. */
+@media (max-width: 1279px) {
+  .page [data-aside] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page aside {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+}
+
+.section {
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: 8px;
+}
+
+.loading {
+  display: grid;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.note {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.commit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.subtitle {
+  margin: 14px 0 2px;
+  color: var(--text-small);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.names {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.names li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 26px;
+}
+
+/* Several facts of one kind, one a line. */
+.facts {
+  display: grid;
+  gap: 4px;
+}
+
+.fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+
+/* The page has no panel, so the name of a row is whole. */
+.page tbody th[scope='row'] {
+  height: auto;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* A line of a card is lower than a button that a finger can press. */
+@media (max-width: 767px) {
+  tr > td:has(> .commit) {
+    height: 44px !important;
+    line-height: 44px !important;
+  }
+
+  .page tbody th[scope='row'] {
+    height: auto !important;
+  }
+
+  .commit {
+    vertical-align: middle;
+  }
+}

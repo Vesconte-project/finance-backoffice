@@ -9,7 +9,7 @@ const load = (file: string) => import(/* @vite-ignore */ join(process.cwd(), 'ap
 
 afterEach(() => { vi.doUnmock('@/lib/admin-auth'); vi.unstubAllGlobals() })
 
-test('the administrative pages are found', () => { assert.ok(PAGES.includes('(old)/page.tsx') && PAGES.length > 10) })
+test('the administrative pages are found', () => { assert.ok(PAGES.includes('(home)/page.tsx') && PAGES.length > 10) })
 
 // The layout is not a boundary: Next.js may answer with the segment of the page alone.
 test.each(PAGES)('%s refuses by itself who is not an administrator', async file => {

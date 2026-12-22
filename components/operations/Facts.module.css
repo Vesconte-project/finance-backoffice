@@ -1,0 +1,9 @@
+.stack {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+}
+
+.muted {
+  color: var(--text-muted);
+}

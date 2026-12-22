@@ -56,6 +56,8 @@ export type ListFrameProps = {
   notices?: ReactNode
   /** Only for a list that was read and has nothing. Active filters and a page past the end have their own message. */
   empty: ReactNode
+  /** What active filters without a match say, when the list needs its own words. */
+  noMatch?: { title: string; description?: string }
   /** A PromptPanel that says the list could not be read. It takes the place of the rows, of `empty` and of the pages. */
   failed?: ReactNode
   footer?: ReactNode
@@ -65,7 +67,7 @@ export type ListFrameProps = {
 }
 
 export default function ListFrame({
-  mode = 'browser', caption, columns, rows, groups, density, state, filters: spec = NO_FILTERS, toolbarActions, notices, empty, failed,
+  mode = 'browser', caption, columns, rows, groups, density, state, filters: spec = NO_FILTERS, toolbarActions, notices, empty, noMatch, failed,
   footer, panels, views, openFirst = null,
 }: ListFrameProps) {
   const url = useUrlParams()
@@ -236,7 +238,8 @@ export default function ListFrame({
     <PromptPanel
       tone="empty"
       label="No match"
-      title="Nothing matches these filters"
+      title={noMatch?.title ?? 'Nothing matches these filters'}
+      description={noMatch?.description}
       action={<Button onClick={clear}>Clear filters</Button>}
     />
   ) : empty

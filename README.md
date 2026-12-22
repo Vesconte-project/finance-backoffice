@@ -8,7 +8,7 @@ application, separate from the public site, and talks only to `finance-backend`.
 
 | Path | Content |
 | --- | --- |
-| `/` | Links to the operational tools |
+| `/` | What needs attention now, last night, coverage, recovery and what waits on an admin |
 | `/data-control` | Tracked-universe coverage, event calendar, disclosures, pipelines and sources |
 | `/data` | Rows per day, coverage by exchange and session, queues, active tickers with a price, domains and duplicates |
 | `/data/entities` | Listings without a company, review queue and sources |
@@ -18,7 +18,9 @@ application, separate from the public site, and talks only to `finance-backend`.
 | `/relationship-map` | Weekly Atlas health and coverage, ticker onboarding and removal |
 | `/filings`, `/financial-statements`, `/market-metrics`, `/earnings-events`, `/corporate-actions` | Data of one ticker |
 | `/production`, `/production/daily-inference` | Published model pointers and inference jobs |
-| `/operations` | Prefect overview (read-only) |
+| `/operations` | Health of each pipeline, with its evidence and next step (read-only) |
+| `/operations/runs` | The latest Prefect runs, failures and refusals (read-only) |
+| `/operations/system` | State of the server, backups, releases, backend contract and configuration (read-only) |
 | `/contracts`, `/diagnostics` | Backend contract and connectivity checks |
 | `/research` | Exceptional access to one private resource, with a mandatory reason |
 
