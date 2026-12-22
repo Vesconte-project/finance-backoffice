@@ -1,7 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
+import { readOperation } from '@/lib/admin-api/client'
 import { ENTITY_QUERY_KEYS, type EntityQueryParam } from '@/lib/entity-query'
 import { asRecord, firstList, type RowRecord } from '@/lib/payload'
 
@@ -28,12 +28,12 @@ type CountRow = {
   detail?: string
 }
 
-const endpointRequests: Array<[EndpointKey, string]> = [
-  ['summary', '/api/entity-layer/summary'],
-  ['dedup', '/api/entity-layer/dedup?limit=20'],
-  ['tail', '/api/entity-layer/tail?limit=20'],
-  ['sourceHealth', '/api/entity-layer/source-health?sample_limit=10'],
-  ['review', '/api/entity-layer/review'],
+const endpointRequests: Array<[EndpointKey, () => Promise<unknown>]> = [
+  ['summary', () => readOperation('entity-layer.summary', {})],
+  ['dedup', () => readOperation('entity-layer.dedup', { query: { limit: 20 } })],
+  ['tail', () => readOperation('entity-layer.tail', { query: { limit: 20 } })],
+  ['sourceHealth', () => readOperation('entity-layer.source-health', { query: { sample_limit: 10 } })],
+  ['review', () => readOperation('entity-layer.review', {})],
 ]
 
 const sourceLabels = [
@@ -63,7 +63,7 @@ export function EntityLayerWorkspace({ adminActor }: Props) {
   async function loadWorkspace() {
     setState((current) => ({ ...current, loading: true, errors: {} }))
     const results = await Promise.allSettled(
-      endpointRequests.map(async ([key, url]) => [key, await requestClientJson(url)] as const)
+      endpointRequests.map(async ([key, read]) => [key, await read()] as const)
     )
     const next: WorkspaceState = {
       summary: null,
@@ -98,8 +98,7 @@ export function EntityLayerWorkspace({ adminActor }: Props) {
     setEntitiesLoading(true)
     setEntitiesError(null)
     try {
-      const params = new URLSearchParams({ [kind]: trimmed })
-      setEntitiesPayload(await requestClientJson(`/api/entity-layer/entities?${params.toString()}`))
+      setEntitiesPayload(await readOperation('entity-layer.entities', { query: { [kind]: trimmed } }))
     } catch (error) {
       setEntitiesPayload(null)
       setEntitiesError(errorMessage(error))

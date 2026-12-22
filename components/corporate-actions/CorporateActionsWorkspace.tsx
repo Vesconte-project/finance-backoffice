@@ -1,7 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
+import { readOperation } from '@/lib/admin-api/client'
 import { asRecord, firstList, type RowRecord } from '@/lib/payload'
 
 type Props = { adminActor: string }
@@ -61,15 +61,9 @@ export function CorporateActionsWorkspace({ adminActor }: Props) {
     }
     setLoading(true)
     setError(null)
-    const params = new URLSearchParams({
-      symbol: normalizedSymbol,
-      latestOnly: String(nextLatestOnly),
-      limit: String(normalizeLimit(nextLimit)),
-    })
-    if (nextActionType) params.set('actionType', nextActionType)
-    if (nextAsOf) params.set('asOf', nextAsOf)
     try {
-      setPayload(await requestClientJson(`/api/corporate-actions?${params.toString()}`))
+      setPayload(await readOperation('market.corporate-actions', { params: { ticker: normalizedSymbol }, query: {
+        latestOnly: nextLatestOnly, limit: normalizeLimit(nextLimit), actionType: nextActionType, asOf: nextAsOf } }))
     } catch (requestError) {
       setPayload(null)
       setError(errorMessage(requestError))

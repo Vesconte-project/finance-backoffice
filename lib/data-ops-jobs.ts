@@ -27,10 +27,10 @@ const KNOWN_STATUSES: ReadonlySet<string> = new Set(['queued', 'running', 'compl
 
 // The backend refuses every repair of macro and release-calendar with 410 (ENG-1292),
 // so only these domains can be repaired or retried (ENG-1298).
-const REPAIRABLE_DOMAINS: ReadonlySet<string> = new Set(['market', 'fundamentals', 'earnings'])
+export const REPAIRABLE_DOMAINS = ['market', 'fundamentals', 'earnings'] as const
 
-export function isRepairableDomain(domain: string | null): boolean {
-  return domain !== null && REPAIRABLE_DOMAINS.has(domain)
+export function isRepairableDomain(domain: string | null): domain is typeof REPAIRABLE_DOMAINS[number] {
+  return REPAIRABLE_DOMAINS.some(repairable => repairable === domain)
 }
 
 // Why a coverage day cannot be repaired from the calendar, or null when it can.

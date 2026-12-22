@@ -1,13 +1,12 @@
 import { requireAdminUser } from '@/lib/admin-auth'
-import { requestBackendJson } from '@/lib/backend-client'
+import { readOperation } from '@/lib/admin-api/server'
 
 export default async function ProductionPage() {
   await requireAdminUser()
   let pointers: Record<string, unknown>[] = []
   let available = false
   try {
-    const { payload } = await requestBackendJson({ path: '/analyst/registry/active-pointers',
-      searchParams: new URLSearchParams({ environment: 'production' }) })
+    const payload = await readOperation('models.active-pointers', {})
     const rows = payload && typeof payload === 'object' && 'active_pointers' in payload ? payload.active_pointers : null
     if (Array.isArray(rows) && rows.every(row => row && typeof row === 'object' && row.environment === 'production')) {
       pointers = rows; available = true

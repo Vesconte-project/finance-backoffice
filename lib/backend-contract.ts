@@ -1,4 +1,4 @@
-import { requestBackendJson } from './backend-client'
+import { readOperation } from './admin-api/server'
 
 export type BackendContractOperation = {
   method: string
@@ -22,11 +22,7 @@ export type BackendContract = {
 }
 
 export async function fetchBackendContract(): Promise<BackendContract> {
-  const { payload } = await requestBackendJson({
-    path: '/contracts',
-
-  })
-  return parseBackendContract(payload)
+  return parseBackendContract(await readOperation('contracts.read', {}))
 }
 
 export function parseBackendContract(payload: unknown): BackendContract {

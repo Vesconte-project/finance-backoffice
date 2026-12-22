@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
-import { dayRepairRefusal } from '@/lib/data-ops-jobs'
+import { readOperation, writeOperation } from '@/lib/admin-api/client'
+import { dayRepairRefusal, isRepairableDomain } from '@/lib/data-ops-jobs'
 
 type DataDomain = 'market' | 'fundamentals' | 'earnings' | 'macro' | 'release-calendar'
 type InventoryStatus = 'ok' | 'missing' | 'unknown' | string
@@ -127,7 +127,7 @@ export default function DataWorkspace({ adminActor, initialDomain, initialEntity
       setInventoryLoading(true)
       setInventoryError(null)
       try {
-        const payload = await requestClientJson('/api/data-ops/inventory?limit=250') as InventoryResponse
+        const payload = await readOperation('data-ops.inventory', { query: { limit: 250 } }) as InventoryResponse
         if (cancelled) return
         const items = Array.isArray(payload.items) ? payload.items : []
         setInventory(items)
@@ -159,13 +159,8 @@ export default function DataWorkspace({ adminActor, initialDomain, initialEntity
       setRepairError(null)
       try {
         const { startDate, endDate } = monthBounds(month)
-        const query = new URLSearchParams({
-          domain: activeSelection.domain,
-          entity_key: activeSelection.entity_key,
-          start_date: startDate,
-          end_date: endDate,
-        })
-        const payload = await requestClientJson(`/api/data-ops/coverage?${query.toString()}`) as CoverageResponse
+        const payload = await readOperation('data-ops.coverage', { query: {
+          domain: activeSelection.domain, entity_key: activeSelection.entity_key, start_date: startDate, end_date: endDate } }) as CoverageResponse
         if (!cancelled) setCoverage(payload)
       } catch (error) {
         if (!cancelled) {
@@ -451,8 +446,7 @@ function GapScanPanel({ selected }: { selected: { domain: string; entity_key: st
     setLoading(true)
     setError(null)
     try {
-      const query = new URLSearchParams({ domain: selected.domain, entity_key: selected.entity_key })
-      const payload = await requestClientJson(`/api/data-ops/coverage-gaps?${query.toString()}`) as CoverageResponse
+      const payload = await readOperation('data-ops.coverage-gaps', { query: { domain: selected.domain, entity_key: selected.entity_key } }) as CoverageResponse
       setScan(payload)
     } catch (err) {
       setError(err)
@@ -601,7 +595,7 @@ export function RepairDrawer({
         <Field label="Reason" value={selectedDay.reason ?? 'No issue reported.'} />
         {range ? <Field label="Missing range" value={`${range.start_date} to ${range.end_date} (${range.missing_days} day(s))`} /> : null}
       </div>
-      {repairError ? <ContractError endpoint="/api/data-ops/rebuild-jobs" error={repairError} /> : null}
+      {repairError ? <ContractError endpoint="/analyst/data-ops/rebuild-jobs" error={repairError} /> : null}
       <div className="drawer-actions">
         <button className="primary" type="button" disabled={refusal !== null || repairState === 'submitting'} onClick={onDryRun}>
           {repairState === 'submitting' ? 'Submitting dry run...' : repairState === 'submitted' ? 'Dry run submitted' : 'Run repair dry run'}
@@ -628,27 +622,20 @@ async function submitDryRunRepair(
   setRepairState: (state: 'idle' | 'submitting' | 'submitted' | 'failed') => void,
   setRepairError: (error: unknown) => void
 ) {
-  if (!selectedDay || dayRepairRefusal(selected.domain, selectedDay.status) !== null) return
+  if (!selectedDay || !isRepairableDomain(selected.domain) || dayRepairRefusal(selected.domain, selectedDay.status) !== null) return
   setRepairState('submitting')
   setRepairError(null)
   const range = coverage?.missing_ranges.find((item) => selectedDay.date >= item.start_date && selectedDay.date <= item.end_date)
   const startDate = range?.start_date ?? selectedDay.date
   const endDate = range?.end_date ?? selectedDay.date
   try {
-    await requestClientJson('/api/data-ops/rebuild-jobs', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        domain: selected.domain,
-        mode: 'rebuild_missing_only',
-        dry_run: true,
-        confirm_phrase: null,
-        requested_scope_label: `${selected.domain} / ${selected.entity_key} / ${startDate} to ${endDate}`,
-        scope: selected.entity_type === 'ticker'
-          ? { scope_type: 'ticker', ticker: selected.entity_key, start_date: startDate, end_date: endDate }
-          : { scope_type: 'series_key', series_key: selected.entity_key, start_date: startDate, end_date: endDate },
-      }),
-    })
+    await writeOperation('data-ops.jobs.create', { body: {
+      domain: selected.domain,
+      mode: 'rebuild_missing_only',
+      dry_run: true,
+      requested_scope_label: `${selected.domain} / ${selected.entity_key} / ${startDate} to ${endDate}`,
+      scope: { scope_type: 'ticker', ticker: selected.entity_key, start_date: startDate, end_date: endDate },
+    } })
     setRepairState('submitted')
   } catch (error) {
     setRepairError(error)
@@ -658,14 +645,13 @@ async function submitDryRunRepair(
 
 function ContractError({ endpoint, error }: { endpoint: string; error: unknown }) {
   const payload = isRecord(error) ? error : {}
-  const status = payload.statusCode ?? payload.upstreamStatus ?? 'unknown'
+  const status = payload.statusCode || 'unknown'
   const message = payload.message ?? (error instanceof Error ? error.message : 'The data-ops contract is unavailable.')
   return (
     <div className="alert error">
       <strong>Data Ops contract unavailable</strong>
       <div>{endpoint} returned status {String(status)}.</div>
       <div>{String(message)}</div>
-      {typeof payload.upstreamBodyPreview === 'string' && payload.upstreamBodyPreview ? <pre>{payload.upstreamBodyPreview}</pre> : null}
     </div>
   )
 }

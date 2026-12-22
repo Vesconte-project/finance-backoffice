@@ -1,7 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
+import { readOperation } from '@/lib/admin-api/client'
 import { asRecord, firstList, type RowRecord } from '@/lib/payload'
 
 type Props = { adminActor: string }
@@ -60,15 +60,9 @@ export function FilingsWorkspace({ adminActor }: Props) {
     }
     setLoading(true)
     setError(null)
-    const params = new URLSearchParams({
-      symbol: normalizedSymbol,
-      latestOnly: String(nextLatestOnly),
-      limit: String(normalizeLimit(nextLimit)),
-    })
-    if (nextFormType.trim()) params.set('formType', nextFormType.trim().toUpperCase())
-    if (nextAsOf) params.set('asOf', nextAsOf)
     try {
-      setPayload(await requestClientJson(`/api/filings?${params.toString()}`))
+      setPayload(await readOperation('market.filings', { params: { ticker: normalizedSymbol }, query: {
+        latestOnly: nextLatestOnly, limit: normalizeLimit(nextLimit), formType: nextFormType.trim().toUpperCase(), asOf: nextAsOf } }))
     } catch (requestError) {
       setPayload(null)
       setError(errorMessage(requestError))

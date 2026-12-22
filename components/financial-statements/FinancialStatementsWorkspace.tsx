@@ -1,7 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
+import { readOperation } from '@/lib/admin-api/client'
 import { asRecord, firstList, type RowRecord } from '@/lib/payload'
 
 type Props = {
@@ -52,11 +52,9 @@ export function FinancialStatementsWorkspace({ adminActor }: Props) {
 
     setLoading(true)
     setError(null)
-    const params = new URLSearchParams({ symbol: normalizedSymbol, limit: '250' })
-    if (nextStatementType) params.set('statementType', nextStatementType)
-    if (nextPeriodType) params.set('periodType', nextPeriodType)
     try {
-      setPayload(await requestClientJson(`/api/financial-statements?${params.toString()}`))
+      setPayload(await readOperation('market.financial-statements', { params: { ticker: normalizedSymbol }, query: {
+        limit: 250, statementType: nextStatementType, periodType: nextPeriodType } }))
     } catch (requestError) {
       setPayload(null)
       setError(errorMessage(requestError))

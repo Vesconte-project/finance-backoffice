@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
+import { readOperation, writeOperation } from '@/lib/admin-api/client'
 import { asRecord, firstList, type RowRecord } from '@/lib/payload'
 import {
   baseOnboardingRow,
@@ -72,7 +72,7 @@ export function RelationshipMapFrontierPanel() {
       setLoading(true)
       setError(null)
       try {
-        const response = await requestClientJson('/api/relationship-map/frontier')
+        const response = await readOperation('relationship-map.frontier', {})
         if (!cancelled) setPayload(normalizeFrontierPayload(response))
       } catch (requestError) {
         if (!cancelled) {
@@ -116,9 +116,7 @@ export function RelationshipMapFrontierPanel() {
     const targets = sourceRows.filter((row) => row.status !== 'ready' && row.status !== 'rejected')
     if (targets.length === 0) return
     const results = await Promise.allSettled(targets.map(async (row) => {
-      const query = new URLSearchParams({ ticker: row.symbol, region: row.region })
-      if (row.exchange) query.set('exchange', row.exchange)
-      const response = await requestClientJson(`/api/tickers/status?${query.toString()}`)
+      const response = await readOperation('tickers.status', { query: { ticker: row.symbol, region: row.region, exchange: row.exchange } })
       return { row, response }
     }))
 
@@ -197,11 +195,7 @@ export function RelationshipMapFrontierPanel() {
     const results = await Promise.allSettled(onboardableTargets.map(async (candidate) => {
       const body = buildOnboardingRequestPayload(candidate)
       if (!body) throw new Error(candidate.notOnboardableReason ?? 'Candidate is not onboardable.')
-      const response = await requestClientJson('/api/tickers/request', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
+      const response = await writeOperation('tickers.request', { body })
       return { candidate, response }
     }))
 
@@ -241,7 +235,7 @@ export function RelationshipMapFrontierPanel() {
     setPreviewReason(null)
     setSelectedPreviewKey(null)
     try {
-      const response = await requestClientJson(`/api/tickers/onboarding-preview?q=${encodeURIComponent(query)}`)
+      const response = await readOperation('tickers.onboarding-preview', { query: { q: query } })
       const preview = normalizeOnboardingPreview(response)
       setPreviewCandidates(preview.candidates)
       setPreviewReason(preview.reason)
@@ -289,15 +283,7 @@ export function RelationshipMapFrontierPanel() {
     // The bulk endpoint takes one region, one optional exchange, and a ticker list.
     const bulkGroups = groupCandidatesForBulkOnboard(onboardableCandidates)
     const results = await Promise.allSettled(bulkGroups.map(async (group) => {
-      const response = await requestClientJson('/api/tickers/backfill-bulk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tickers: group.tickers,
-          region: group.region,
-          ...(group.exchange ? { exchange: group.exchange } : {}),
-        }),
-      })
+      const response = await writeOperation('tickers.backfill-bulk', { body: { tickers: group.tickers, region: group.region, exchange: group.exchange } })
       return { candidates: group.candidates, response }
     }))
 
@@ -361,16 +347,8 @@ export function RelationshipMapFrontierPanel() {
       [row.key]: { ...row, loading: true, error: null, updatedAt: new Date().toISOString() },
     }))
     try {
-      const response = await requestClientJson('/api/tickers/remove', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ticker: row.symbol,
-          region: row.region,
-          exchange: row.exchange,
-          reason: 'operator_removed_before_daily_build',
-        }),
-      })
+      const response = await writeOperation('tickers.remove', { body: {
+        ticker: row.symbol, region: row.region, exchange: row.exchange, reason: 'operator_removed_before_daily_build' } })
       setOnboarding((current) => ({
         ...current,
         [row.key]: normalizeOnboardingRow(response, rowToCandidate(row), null),
@@ -746,9 +724,6 @@ function FrontierError({ error }: { error: unknown }) {
     <div className="alert error">
       <strong>Relationship-map frontier unavailable.</strong>
       <div>{message}</div>
-      {typeof record?.upstreamStatus === 'number' ? <div className="small">Upstream status: {record.upstreamStatus}</div> : null}
-      {typeof record?.upstreamContentType === 'string' ? <div className="small">Content-Type: {record.upstreamContentType}</div> : null}
-      {typeof record?.upstreamBodyPreview === 'string' && record.upstreamBodyPreview ? <pre>{record.upstreamBodyPreview}</pre> : null}
     </div>
   )
 }

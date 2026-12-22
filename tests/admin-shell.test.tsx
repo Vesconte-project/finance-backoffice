@@ -83,9 +83,13 @@ test('server verifier distinguishes missing permission, malformed data, and no s
     counts.backendCalls = 0
     arrange(scenario)
     const { requireAdminUser } = await import('@/lib/admin-auth')
-    const { NativeAdminError } = await import('@/lib/native-admin-client')
-    if (scenario === 'admin') assert.ok((await requireAdminUser()).userId)
-    else await assert.rejects(requireAdminUser(), error => error instanceof NativeAdminError && error.status === expectedStatus[scenario])
+    const { AdminApiError } = await import('@/lib/admin-api/upstream')
+    if (scenario === 'admin') {
+      const admin = await requireAdminUser()
+      assert.ok(admin.userId)
+      assert.deepEqual(admin.permissions, ['backoffice.access'])
+    }
+    else await assert.rejects(requireAdminUser(), error => error instanceof AdminApiError && error.status === expectedStatus[scenario])
     assert.equal(counts.backendCalls, scenario === 'signed-out' ? 0 : 1)
   }
 })

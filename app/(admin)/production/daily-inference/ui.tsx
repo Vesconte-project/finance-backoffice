@@ -1,8 +1,7 @@
 'use client'
 
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
-import { readApiError } from '@/lib/api-error'
-import { requestClientJson } from '@/lib/client-json'
+import { readOperation } from '@/lib/admin-api/client'
 import { unwrapList } from '@/lib/payload'
 import { ApiErrorBox, EvidenceGap, JsonBlock, formatUnknown } from '@/app/components/workspace-data'
 
@@ -20,15 +19,12 @@ export default function DailyInferenceWorkspace() {
     setLoading(true)
     setError(null)
     try {
-      const params = new URLSearchParams()
-      if (date.trim()) params.set('date', date.trim())
-      if (environment.trim()) params.set('environment', environment.trim())
-      params.set('limit', '200')
-      const response = await requestClientJson(`/api/production/daily-inference?${params.toString()}`)
+      // The backend has no date filter and answers only for production, so neither field is sent.
+      const response = await readOperation('models.daily-inference', { query: { limit: 200 } })
       setPayload(response)
       setJobs(normalizeJobs(response))
     } catch (requestError) {
-      setError(readApiError(requestError, 'Failed to load daily inference jobs.'))
+      setError(requestError instanceof Error ? requestError.message : 'Failed to load daily inference jobs.')
     } finally {
       setLoading(false)
     }

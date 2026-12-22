@@ -1,7 +1,6 @@
-import { BackendProxyError, requestBackendJson } from './backend-client'
+import { readOperation } from './admin-api/server'
 import { asRecord } from './payload'
 
-export const PREFECT_OVERVIEW_PATH = '/ops/prefect/overview'
 export const PREFECT_FALLBACK_UI_URL = 'https://prefect.vesconte.com'
 
 export type PrefectWorkPool = {
@@ -63,20 +62,8 @@ export type PrefectOverview = {
   recentFailuresComplete: boolean
 }
 
-export async function loadPrefectOverview(requester: typeof requestBackendJson = requestBackendJson): Promise<PrefectOverview> {
-  const { payload, upstream } = await requester({
-    path: PREFECT_OVERVIEW_PATH,
-
-  })
-  if (!upstream.ok) {
-    throw new BackendProxyError(
-      'PREFECT_OVERVIEW_UNAVAILABLE',
-      readBackendErrorMessage(payload) || `Prefect overview endpoint returned HTTP ${upstream.status}.`,
-      502,
-      { upstreamStatus: upstream.status }
-    )
-  }
-  return normalizePrefectOverview(payload)
+export async function loadPrefectOverview(): Promise<PrefectOverview> {
+  return normalizePrefectOverview(await readOperation('prefect.overview', {}))
 }
 
 export function normalizePrefectOverview(payload: unknown): PrefectOverview {
@@ -214,7 +201,3 @@ function readBoolean(record: Record<string, unknown>, keys: string[]): boolean |
   return null
 }
 
-function readBackendErrorMessage(payload: unknown): string {
-  const record = asRecord(payload)
-  return record ? readString(record, ['message', 'error', 'detail']) : ''
-}

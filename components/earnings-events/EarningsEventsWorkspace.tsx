@@ -1,7 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
+import { readOperation } from '@/lib/admin-api/client'
 import { asRecord, firstList, type RowRecord } from '@/lib/payload'
 
 type Props = { adminActor: string }
@@ -63,13 +63,11 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
     }
     setLoading(true)
     setError(null)
-    const params = new URLSearchParams({ symbol: normalizedSymbol, limit: '250' })
-    if (nextMode === 'pit') params.set('latestOnly', String(nextLatestOnly))
-    if (nextStatus) params.set('eventStatus', nextStatus)
-    if (nextPeriod.trim()) params.set('fiscalPeriod', nextPeriod.trim())
+    const params = { ticker: normalizedSymbol }
+    const query = { limit: 250, eventStatus: nextStatus, fiscalPeriod: nextPeriod.trim() }
     try {
-      const path = nextMode === 'latest' ? '/api/earnings-events/latest' : '/api/earnings-events'
-      setPayload(await requestClientJson(`${path}?${params.toString()}`))
+      setPayload(nextMode === 'latest' ? await readOperation('market.earnings-events.latest', { params, query })
+        : await readOperation('market.earnings-events', { params, query: { ...query, latestOnly: nextLatestOnly } }))
     } catch (requestError) {
       setPayload(null)
       setError(errorMessage(requestError))
