@@ -23,6 +23,8 @@ export const NO_WRITE_CHECK: readonly string[] = ['dataops-daily']
 const MADE = ['run_pending', 'run_paused', 'run_state_unknown', 'refused', 'no_rows']
 const BY_STATE = new Map([['RUNNING', 'run_in_progress'], ['PENDING', 'run_pending'], ['PAUSED', 'run_paused'], ['CANCELLING', 'run_cancelling'], ['AWAITING_RETRY', 'run_awaiting_retry'], ['NOT_STARTED', 'run_not_started']])
 
+const FINISHED = ['run_returned_rows', 'output_not_verified', 'partial_output', 'receipt_ambiguous', 'output_source_unavailable']
+
 export function readReason({ reason, last_run: run }: Pick<HealthRow, 'reason' | 'last_run'>): string {
   const state = String(run?.outcome ?? run?.state_type ?? '').toUpperCase()
   if (MADE.includes(reason)) return 'unknown'
@@ -34,8 +36,9 @@ export function readReason({ reason, last_run: run }: Pick<HealthRow, 'reason' |
     }
     return BY_STATE.get(state) ?? 'run_state_unknown'
   }
-  // The backend also says this of a run whose state it does not know: "finished" would be false.
-  if (reason === 'output_not_verified' && state && state !== 'COMPLETED') return 'run_state_unknown'
+  // These say that the run finished, so without a finished run they are false. The backend
+  // also says `output_not_verified` of a run whose state it does not know.
+  if (FINISHED.includes(reason) && state !== 'COMPLETED') return 'run_state_unknown'
   return reason
 }
 
@@ -54,11 +57,14 @@ export function classify(row: HealthRow): { group: Group; part: Part | null } {
   if (['disabled_on_purpose', 'schedule_retired'].includes(reason)) return { group: 'off', part: null }
   if (wasRefused(row)) return row.critical ? { group: 'attention', part: 'refused' } : { group: 'unverified', part: null }
   if (BAD.includes(row.headline)) return { group: 'attention', part: 'problem' }
+  const unverified = { group: row.critical ? 'attention' : 'unverified', part: row.critical ? 'unverified' : null } as const
+  // A headline that is not known here may be a problem, whatever the reason says.
+  if (!NOT_BAD.includes(row.headline)) return unverified
   if (['run_in_progress', 'run_pending', 'run_awaiting_retry', 'waiting_for_parent'].includes(reason)) return { group: 'progress', part: null }
   if (reason === 'run_returned_rows') return { group: 'ran', part: null }
   if (reason === 'output_not_verified' && (!row.critical || NO_WRITE_CHECK.includes(row.key))) return { group: 'ran', part: null }
   // An unknown reason ends here too.
-  return row.critical ? { group: 'attention', part: 'unverified' } : { group: 'unverified', part: null }
+  return unverified
 }
 
 // The mark and the word of a row.
@@ -84,6 +90,7 @@ export function statusOf(row: HealthRow): HealthStatus {
   if (wasRefused(row)) return { status: 'refused', label: 'Refused' }
   const bad = HEADLINES.get(row.headline)
   if (bad) return bad
+  if (!NOT_BAD.includes(row.headline)) return { status: 'unknown', label: 'Not verified' }
   if (reason === 'output_not_verified' && group === 'ran') return { status: 'normal', label: 'Completed' }
   if (NOT_SEEN.includes(reason) && otherRuns(row.evidence)) return { status: 'unknown', label: 'No run counted' }
   return REASONS.get(reason) ?? { status: 'unknown', label: 'Not verified' }
@@ -107,6 +114,8 @@ export type Headline = {
   problems: number; suspected: number; refused: number; unverified: number
   // Rows that need attention only because Prefect did not answer. The title counts them as one.
   unread: number
+  // The summary is bad, or new, and nothing listed explains it. The title says so in words.
+  unexplained: boolean
 }
 
 // The title of Home. It speaks of pipelines and of runs that are stuck, and of nothing else.
@@ -124,13 +133,13 @@ export function headline(rows: readonly HealthRow[], { alarms, hostRead, summary
 
   const some = (count: number, words: string) => count ? [`${count} ${words}${count === 1 ? '' : 's'}`] : []
   const parts = [...some(problems, 'pipeline problem'), ...some(suspected, 'possible pipeline problem'), ...(refused ? [`${refused} refused`] : []), ...(unverified ? [`${unverified} not verified`] : [])]
+  // A bad summary, or one with a word not known here, that nothing in the list explains.
+  const unexplained = !problems && !suspected && !NOT_BAD.includes(summary) && !(summary === 'FAILED' && refused)
   if (!problems && !suspected) {
     const clean = !parts.length && allSourcesRead && rows.length > 0 && rows.every((row, index) => row.headline === 'HEALTHY' || classes[index].group === 'off')
-    // A bad summary, or one with a word not known here, that nothing in the list explains.
-    const unexplained = !NOT_BAD.includes(summary) && !(summary === 'FAILED' && refused)
     parts.unshift(unexplained ? 'Pipeline problem reported, not listed' : clean ? 'No pipeline problems' : 'No known pipeline problems')
   }
-  return { h1: parts.join(', '), groups, total: rows.length, problems, suspected, refused, unverified, unread }
+  return { h1: parts.join(', '), groups, total: rows.length, problems, suspected, refused, unverified, unread, unexplained }
 }
 
 // ---- Next step: one closed table by reason. The values in braces come from the backend.

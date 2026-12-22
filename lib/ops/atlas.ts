@@ -19,6 +19,8 @@ export function atlasState({ status, latestAsOf, expectedAsOf, expectedWeekStart
   if (status === 'calendar_unavailable') return unknown('The market calendar could not be read.')
   if (status === 'unknown' || !latestAsOf) return unknown('The state of the map is not known.')
   if (status === 'current') return { view: null, week: `Week to ${day(latestAsOf)}`, sentence: null }
+  // The backend says `stale` of any day that is not the expected one, a later one too.
+  if (expectedAsOf && latestAsOf > expectedAsOf) return unknown('The state of the map is not known.')
   // The backend takes the week as closed on Saturday and the map is built on Sunday.
   const start = Date.parse(expectedWeekStart), latest = Date.parse(latestAsOf), read = Date.parse(generatedAt)
   const justClosed = read >= start + 5 * DAY && read < start + 7 * DAY

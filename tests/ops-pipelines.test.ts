@@ -121,7 +121,7 @@ test('a source that was not read has no counter, and a zero is a zero', () => {
     assert.deepEqual([pendingRequests(failure), suspensionsPastReview(failure, clock), failedJobs(failure, { now: clock, limit: 100 })], [null, null, null])
   }
   assert.deepEqual(navigationCounts({ pipelines: ok(answer([pipeline('fx-daily', 'run_returned_rows')])), pending: requests([]), jobs: { reading: jobs(), now: clock, limit: 100 } }),
-    { '/operations': { problems: 0, unverified: 0 }, '/universe/requests': { waiting: 0, waitingIsMinimum: false }, '/data/jobs': { problems: 0 } })
+    { '/operations': { problems: 0, unverified: 0 }, '/universe/requests': { waiting: 0, waitingIsMinimum: false }, '/data/jobs': { problems: 0, problemsIsMinimum: false } })
   assert.deepEqual(navigationCounts({ pending: requests([request()]) }), { '/universe/requests': { waiting: 1, waitingIsMinimum: false } }, 'a page gives only what it read')
 })
 
@@ -131,6 +131,16 @@ test('the navigation has the numbers of the title', () => {
   assert.equal(headline(read.pipelines, read).h1, '2 pipeline problems, 1 possible pipeline problem, 1 refused, 1 not verified')
   assert.deepEqual(navigationCounts({ pipelines: ok(read) }), { '/operations': { problems: 2, unverified: 3 } })
   assert.equal(statusOf(read.pipelines[2]).label, 'Cancelling')
+})
+
+test('a summary that nothing listed explains leaves a mark in the navigation', () => {
+  for (const word of ['MISSED_RUN', 'NEW_WORD']) {
+    const read = answer([pipeline('fx-daily', 'run_returned_rows')], { summary: { headline: word } })
+    assert.equal(headline(read.pipelines, read).h1, 'Pipeline problem reported, not listed')
+    assert.deepEqual(navigationCounts({ pipelines: ok(read) }), { '/operations': { problems: 0, unverified: 1 } })
+  }
+  const listed = answer([pipeline('fx-daily', 'run_failed', { headline: 'FAILED' })], { summary: { headline: 'FAILED' } })
+  assert.deepEqual(navigationCounts({ pipelines: ok(listed) }), { '/operations': { problems: 1, unverified: 0 } })
 })
 
 test('only pending requests wait, and a cut list is a minimum', () => {
@@ -153,4 +163,6 @@ test('the failed jobs are the ones of 8 days, and none in a cut list is not zero
   assert.deepEqual(failedJobs(jobs(job('failed'), job('failed', null), job('failed', '2026-12-13T08:59:59Z'), job('completed')), query), { count: 2, more: false })
   assert.deepEqual(failedJobs(jobs(...Array(100).fill(job('failed'))), query), { count: 100, more: true })
   assert.equal(failedJobs(jobs(...Array(100).fill(job('completed'))), query), null)
+  const cut = jobs(...Array(98).fill(job('completed')), job('failed'), job('failed'))
+  assert.deepEqual([failedJobs(cut, query), navigationCounts({ jobs: { reading: cut, ...query } })], [{ count: 2, more: true }, { '/data/jobs': { problems: 2, problemsIsMinimum: true } }])
 })

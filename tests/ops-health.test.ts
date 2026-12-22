@@ -9,9 +9,11 @@ type Reading = Parameters<typeof headline>[1]
 
 const AT = '2026-12-22T08:00:00Z'
 const run = (overrides: Partial<Run> = {}): Run => ({ state_type: 'RUNNING', state_name: 'Running', started_at: null, ended_at: null, ...overrides })
+// The reasons that say the run finished.
+const FINISHED = ['run_returned_rows', 'output_not_verified', 'partial_output', 'receipt_ambiguous', 'output_source_unavailable']
 const row = (reason: string, headline: string, critical: boolean, overrides: Partial<HealthRow> = {}): HealthRow => ({
   key: 'x', critical, headline, reason, triggered_by: null, expected_at: null, session_as_of: null, receiptsRead: true, evidence: [],
-  last_run: reason === 'run_in_progress' ? run({ started_at: AT }) : null, ...overrides,
+  last_run: reason === 'run_in_progress' ? run({ started_at: AT }) : FINISHED.includes(reason) ? run({ state_type: 'COMPLETED' }) : null, ...overrides,
 })
 const title = (rows: HealthRow[], reading: Partial<Reading> = {}) => headline(rows, { alarms: [], hostRead: true, summary: 'UNKNOWN', allSourcesRead: true, ...reading })
 
@@ -154,6 +156,28 @@ test('a finished run needs a finished state', () => {
   assert.equal(statusOf(at('UNKNOWN')).label, 'Not verified')
   assert.equal(classify(at('UNKNOWN')).group, 'attention')
   assert.doesNotMatch(nextStep(at('UNKNOWN')).line, /finished/)
+})
+
+test('a reason that says finished proves nothing without a finished run', () => {
+  for (const reason of FINISHED) for (const critical of [true, false]) for (const key of ['x', 'dataops-daily']) {
+    for (const last_run of [null, run({ state_type: 'FAILED' }), run({ state_type: 'COMPLETED', outcome: 'crashed' })]) {
+      const one = row(reason, 'UNKNOWN', critical, { key, last_run }), name = JSON.stringify(one)
+      assert.equal(classify(one).group, critical ? 'attention' : 'unverified', name)
+      assert.deepEqual(statusOf(one), { status: 'unknown', label: 'Not verified' }, name)
+      assert.doesNotMatch(nextStep(one).line + nextStep(one).pane, /finished/, name)
+    }
+    assert.equal(readReason(row(reason, 'UNKNOWN', critical, { key, last_run: run({ outcome: 'completed' }) })), reason)
+  }
+})
+
+test('a headline that is not known is not verified, whatever the reason says', () => {
+  for (const reason of ['run_returned_rows', 'output_not_verified', 'run_in_progress', 'waiting_for_parent']) for (const critical of [true, false]) {
+    const one = row(reason, 'DEGRADED', critical)
+    assert.deepEqual(classify(one), critical ? { group: 'attention', part: 'unverified' } : { group: 'unverified', part: null }, reason)
+    assert.deepEqual(statusOf(one), { status: 'unknown', label: 'Not verified' }, reason)
+  }
+  assert.equal(title([row('run_returned_rows', 'DEGRADED', true)]).h1, 'No known pipeline problems, 1 not verified')
+  assert.equal(classify(row('disabled_on_purpose', 'DEGRADED', true)).group, 'off')
 })
 
 test('a name made here is not a code of the backend', () => {

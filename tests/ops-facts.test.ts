@@ -27,6 +27,10 @@ test('the state of the Atlas is a week or a sentence', () => {
   for (const overrides of [{ status: 'new' }, { status: 'current', latestAsOf: null }]) assert.deepEqual([weekly(overrides).view?.status, weekly(overrides).sentence], ['unknown', 'The state of the map is not known.'])
 })
 
+test('a map that is newer than the expected one is not behind', () => {
+  assert.deepEqual(weekly({ latestAsOf: '2026-12-18', expectedAsOf: '2026-12-17' }), { view: { status: 'unknown', label: 'Not verified' }, week: null, sentence: 'The state of the map is not known.' })
+})
+
 test('only on the weekend that closes a week is its map not seen yet', () => {
   for (const generatedAt of ['2026-12-19T00:00:00Z', '2026-12-20T23:59:59Z']) {
     assert.deepEqual([weekly({ generatedAt }).view?.status, weekly({ generatedAt }).sentence], ['unknown', 'This week’s map is not seen yet.'])
@@ -39,8 +43,8 @@ test('only on the weekend that closes a week is its map not seen yet', () => {
 
 const REQUIRED = ['financialStatements', 'marketMetrics', 'earningsEvents']
 const domains = (states: Row = {}): Row => Object.fromEntries(COVERAGE_DOMAINS.map(key => [key, { state: states[key] ?? 'healthy', coverageClass: REQUIRED.includes(key) ? 'required' : 'observational', recordCount: 0, latestKnownAt: '2026-12-01T00:00:00', latestIngestedAt: null, sources: [] }]))
-const coverage = (rows: Row[], { total = rows.length, unavailable = [] as string[] } = {}) => parseCoverage({ available: true, reason: null, total,
-  summary: { trackedTickers: total, coreHealthy: 0, coreMissing: 0, coreUnavailable: 0, unavailableDomains: unavailable },
+const coverage = (rows: Row[], { total = rows.length, tracked, unavailable = [] }: { total?: number; tracked?: number; unavailable?: string[] } = {}) => parseCoverage({ available: true, reason: null, total,
+  summary: { trackedTickers: tracked ?? total, coreHealthy: 0, coreMissing: 0, coreUnavailable: 0, unavailableDomains: unavailable },
   rows: rows.map((states, index) => ({ symbol: `T${index}`, readinessState: null, coreStatus: 'healthy', missingCoreDomains: [], unavailableCoreDomains: [], observedDomains: 5, domains: domains(states) })) })
 
 test('the coverage cell comes from the state, never from the count', () => {
@@ -54,6 +58,10 @@ test('a domain is counted only when every ticker was read', () => {
   assert.equal(domainCount(coverage([{}, { filings: 'unavailable' }]), 'filings'), null)
   assert.equal(domainCount(coverage([{}], { unavailable: ['filings'] }), 'filings'), null)
   assert.equal(domainCount(coverage([{}], { total: 2 }), 'filings'), null)
+})
+
+test('an answer to a search is not the whole list', () => {
+  for (const read of [coverage([{}], { tracked: 412 }), coverage([], { tracked: 412 })]) assert.deepEqual([domainCount(read, 'marketMetrics'), tickersWithGaps(read)], [null, null])
 })
 
 test('the tickers with gaps need every required domain, and only those', () => {

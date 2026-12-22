@@ -15,8 +15,9 @@ export function coverageCell({ state, latestKnownAt }: Pick<DomainCoverage, 'sta
 
 const isRead = (domain: DomainCoverage) => coverageCell(domain).kind !== 'unknown'
 
-// Every tracked ticker is in the answer. Without it no count is made.
-export const isWhole = ({ rows, total }: Coverage): boolean => rows.length === total
+// Every tracked ticker is in the answer. Without it no count is made. `total` is what a
+// search found, so it does not say how many are tracked.
+export const isWhole = ({ rows, total, summary }: Coverage): boolean => rows.length === total && total === summary.trackedTickers
 
 // "409 of 412", over the whole list.
 export function domainCount(coverage: Coverage, domain: CoverageDomain): { covered: number; missing: number; total: number } | null {

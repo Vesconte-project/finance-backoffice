@@ -41,7 +41,7 @@ export function failedJobs(reading: ReadState<DataOpsJob[]>, { now, limit }: { n
 }
 
 // The numbers of one link of the navigation. Null when they were not read.
-export type NavigationCount = { waiting?: number; waitingIsMinimum?: boolean; unverified?: number; problems?: number } | null
+export type NavigationCount = { waiting?: number; waitingIsMinimum?: boolean; unverified?: number; problems?: number; problemsIsMinimum?: boolean } | null
 
 // A page gives only the readings it made: the others keep the number they had.
 export function navigationCounts({ pipelines, pending, jobs }: { pipelines?: ReadState<OpsPipelines>; pending?: ReadState<TickerRequests>; jobs?: { reading: ReadState<DataOpsJob[]>; now: Date; limit: number } }): Record<string, NavigationCount> {
@@ -53,13 +53,13 @@ export function navigationCounts({ pipelines, pending, jobs }: { pipelines?: Rea
   }
   if (jobs) {
     const failed = failedJobs(jobs.reading, jobs)
-    counts['/data/jobs'] = failed && { problems: failed.count }
+    counts['/data/jobs'] = failed && { problems: failed.count, problemsIsMinimum: failed.more }
   }
   return counts
 }
 
 function pipelinesCount(reading: ReadState<OpsPipelines>): NavigationCount {
   if (reading.state !== 'ok') return null
-  const { problems, unverified, refused, suspected } = headline(reading.data.pipelines, reading.data)
-  return { problems, unverified: unverified + refused + suspected }
+  const { problems, unverified, refused, suspected, unexplained } = headline(reading.data.pipelines, reading.data)
+  return { problems, unverified: unverified + refused + suspected + (unexplained ? 1 : 0) }
 }
