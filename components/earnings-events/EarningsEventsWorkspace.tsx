@@ -31,7 +31,8 @@ type EarningsResponse = {
   available: boolean | null
   reason: string | null
   symbol: string | null
-  count: number
+  // null when the rows were not read.
+  count: number | null
   mode: string | null
   isPointInTime: boolean | null
   rows: EarningsRow[]
@@ -145,7 +146,7 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
         <div className="split-row">
           <div>
             <h2>Observations</h2>
-            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count} rows`}{response.mode === 'latest' || response.isPointInTime === false ? ' | latest / non-PIT' : ''}</p>
+            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count ?? 'unknown'} rows`}{response.mode === 'latest' || response.isPointInTime === false ? ' | latest / non-PIT' : ''}</p>
           </div>
           <AvailabilityBadge available={response.available} />
         </div>
@@ -207,7 +208,7 @@ function normalizeResponse(payload: unknown): EarningsResponse {
     available: typeof record?.available === 'boolean' ? record.available : null,
     reason: readString(record, ['reason']),
     symbol: readString(record, ['symbol']),
-    count: readNumber(record?.count) ?? rows.length,
+    count: record?.available === false ? null : readNumber(record?.count) ?? (Array.isArray(record?.rows) ? rows.length : null),
     mode: readString(record, ['mode']),
     isPointInTime: typeof record?.isPointInTime === 'boolean' ? record.isPointInTime : typeof record?.is_point_in_time === 'boolean' ? record.is_point_in_time : null,
     rows,

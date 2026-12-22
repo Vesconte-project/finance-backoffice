@@ -31,7 +31,8 @@ type CorporateActionsResponse = {
   available: boolean | null
   reason: string | null
   symbol: string | null
-  count: number
+  // null when the rows were not read.
+  count: number | null
   rows: CorporateActionRow[]
 }
 
@@ -131,7 +132,7 @@ export function CorporateActionsWorkspace({ adminActor }: Props) {
         <div className="split-row">
           <div>
             <h2>Canonical actions</h2>
-            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count} rows`}</p>
+            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count ?? 'unknown'} rows`}</p>
           </div>
           <AvailabilityBadge available={response.available} />
         </div>
@@ -189,7 +190,7 @@ function normalizeResponse(payload: unknown): CorporateActionsResponse {
     available: typeof record?.available === 'boolean' ? record.available : null,
     reason: readString(record, ['reason']),
     symbol: readString(record, ['symbol']),
-    count: readNumber(record?.count) ?? rows.length,
+    count: record?.available === false ? null : readNumber(record?.count) ?? (Array.isArray(record?.rows) ? rows.length : null),
     rows,
   }
 }

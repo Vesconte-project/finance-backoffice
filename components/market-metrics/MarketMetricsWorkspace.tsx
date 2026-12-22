@@ -24,7 +24,8 @@ type MarketMetricsResponse = {
   available: boolean | null
   reason: string | null
   symbol: string | null
-  count: number
+  // null when the rows were not read.
+  count: number | null
   rows: MarketMetricRow[]
 }
 
@@ -106,7 +107,7 @@ export function MarketMetricsWorkspace({ adminActor }: Props) {
         <div className="split-row">
           <div>
             <h2>Observations</h2>
-            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count} rows`}</p>
+            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count ?? 'unknown'} rows`}</p>
           </div>
           <AvailabilityBadge available={response.available} />
         </div>
@@ -167,7 +168,7 @@ function normalizeResponse(payload: unknown): MarketMetricsResponse {
     available: readBoolean(record?.available),
     reason: readString(record, ['reason']),
     symbol: readString(record, ['symbol']),
-    count: readNumber(record?.count) ?? rows.length,
+    count: record?.available === false ? null : readNumber(record?.count) ?? (Array.isArray(record?.rows) ? rows.length : null),
     rows,
   }
 }

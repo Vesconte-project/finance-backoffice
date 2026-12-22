@@ -38,10 +38,10 @@ type FrontierTheme = {
 type FrontierPayload = {
   generatedAt: string | null
   summary: {
-    holdingCount: number
-    trackedHoldingCount: number
-    candidateCount: number
-    untappedThemeCount: number
+    holdingCount: number | null
+    trackedHoldingCount: number | null
+    candidateCount: number | null
+    untappedThemeCount: number | null
   }
   adjacentCandidates: FrontierCandidate[]
   untappedThemes: FrontierTheme[]
@@ -347,8 +347,7 @@ export function RelationshipMapFrontierPanel() {
       [row.key]: { ...row, loading: true, error: null, updatedAt: new Date().toISOString() },
     }))
     try {
-      const response = await writeOperation('tickers.remove', { body: {
-        ticker: row.symbol, region: row.region, exchange: row.exchange, reason: 'operator_removed_before_daily_build' } })
+      const response = await requestRemoval(row)
       setOnboarding((current) => ({
         ...current,
         [row.key]: normalizeOnboardingRow(response, rowToCandidate(row), null),
@@ -716,6 +715,11 @@ function FrontierMetric({ label, value, sub }: { label: string; value: string; s
   )
 }
 
+export function requestRemoval(row: Pick<OnboardingRow, 'symbol' | 'region' | 'exchange'>): Promise<unknown> {
+  return writeOperation('tickers.remove', { body: {
+    ticker: row.symbol, region: row.region, exchange: row.exchange, reason: 'operator_removed_before_daily_build' } })
+}
+
 function FrontierError({ error }: { error: unknown }) {
   const record = asRecord(error)
   const message = readString(record, ['message', 'error']) ?? (error instanceof Error ? error.message : 'Relationship-map frontier is unavailable.')
@@ -738,16 +742,16 @@ function readErrorMessage(error: unknown): string {
   )
 }
 
-function normalizeFrontierPayload(payload: unknown): FrontierPayload {
+export function normalizeFrontierPayload(payload: unknown): FrontierPayload {
   const record = asRecord(payload) ?? {}
   const summary = asRecord(record.summary) ?? {}
   return {
     generatedAt: readString(record, ['generatedAt', 'generated_at']),
     summary: {
-      holdingCount: readNumber(summary, ['holdingCount', 'holding_count']) ?? 0,
-      trackedHoldingCount: readNumber(summary, ['trackedHoldingCount', 'tracked_holding_count']) ?? 0,
-      candidateCount: readNumber(summary, ['candidateCount', 'candidate_count']) ?? 0,
-      untappedThemeCount: readNumber(summary, ['untappedThemeCount', 'untapped_theme_count']) ?? 0,
+      holdingCount: readNumber(summary, ['holdingCount', 'holding_count']),
+      trackedHoldingCount: readNumber(summary, ['trackedHoldingCount', 'tracked_holding_count']),
+      candidateCount: readNumber(summary, ['candidateCount', 'candidate_count']),
+      untappedThemeCount: readNumber(summary, ['untappedThemeCount', 'untapped_theme_count']),
     },
     adjacentCandidates: firstList(payload, ['adjacentCandidates', 'adjacent_candidates']).map(normalizeCandidate).filter((row): row is FrontierCandidate => Boolean(row)),
     untappedThemes: firstList(payload, ['untappedThemes', 'untapped_themes']).map(normalizeTheme).filter((row): row is FrontierTheme => Boolean(row)),
@@ -847,9 +851,9 @@ function parseSymbolInput(value: string): string[] {
   )
 }
 
-function summaryValue(value: number | undefined, loading: boolean, unavailable: boolean): string {
+function summaryValue(value: number | null | undefined, loading: boolean, unavailable: boolean): string {
   if (loading) return '...'
-  if (unavailable || value === undefined) return '-'
+  if (unavailable || value === undefined || value === null) return '-'
   return String(value)
 }
 
