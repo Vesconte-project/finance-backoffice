@@ -70,6 +70,8 @@ function Shell({
   // The drawer belongs to the page it was opened on, so going to another one closes it.
   const [drawerPath, setDrawerPath] = useState<string | null>(null)
   const narrow = useSyncExternalStore(subscribeToWidth, isNarrow, () => false)
+  // A drawer left open when the window grows must not come back when it shrinks.
+  if (!narrow && drawerPath !== null) setDrawerPath(null)
   const drawerOpen = narrow && drawerPath === pathname
 
   const location = locate(pathname)
@@ -100,8 +102,6 @@ function Shell({
       setDrawerPath(pathname)
       return
     }
-    // A drawer left open before the window grew must not come back when it shrinks.
-    closeDrawer()
     setCollapsed(!collapsed)
     storeSidebarCollapsed(!collapsed)
   }

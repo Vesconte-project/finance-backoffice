@@ -362,6 +362,8 @@ test('More opens the whole navigation, and a wider window frees the page', async
   expect(more.getAttribute('aria-expanded')).toBe('true')
   resize(false)
   expect(document.querySelector('[data-drawer], [inert]')).toBeNull()
+  resize(true)
+  expect(document.querySelector('[data-drawer]')).toBeNull()
 })
 
 test('More is where you are on the pages that have no place of their own in the bar', () => {
