@@ -110,6 +110,11 @@
   text-align: center;
 }
 
+.badge[data-wide] {
+  right: 0;
+  padding: 0 1px;
+}
+
 .tabs {
   display: none;
 }

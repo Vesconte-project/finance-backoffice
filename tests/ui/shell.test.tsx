@@ -123,14 +123,22 @@ test('counts have words, zero shows nothing and an unread one says so', () => {
   const names = full().getAllByRole('link').map(link => link.textContent)
   expect(names).toEqual(expect.arrayContaining([
     'Requests, 200+ waiting', 'Pipelines, 2 not verified, 2 problems', 'Repair jobs, 1 failed in 8 days', 'Runs', 'Accounts, count not read', 'Domains, count not read']))
-  expect(tabs().getByRole('link', { name: /Operations/ }).textContent).toBe('Operations, 2 problems')
-  expect(tabs().getByRole('link', { name: /Data/ }).textContent).toBe('Data, 1 problem, count not read')
+  expect(tabs().getByRole('link', { name: /^Operations ?, 2 problems$/ })).toBeTruthy()
+  expect(tabs().getByRole('link', { name: /^Data ?, 1 problem ?, count not read$/ })).toBeTruthy()
 })
 
 test('a number read from a cut list is a minimum, also on the icon', () => {
   render(shell({ counts: { '/data/jobs': { problems: 2, problemsIsMinimum: true } } }))
   expect(full().getByRole('link', { name: /Repair jobs/ }).textContent).toBe('Repair jobs, 2+ failed in 8 days')
-  expect(rail().getByRole('link', { name: /Data/ }).textContent).toBe('Data, 2+ problems')
+  expect(rail().getByRole('link', { name: /^Data ?, 2\+ problems$/ }).querySelector('span[aria-hidden]')?.textContent).toBe('2+')
+})
+
+test('an icon shows three characters at most, and its name keeps the whole number', () => {
+  render(shell({ counts: { '/data/jobs': { problems: 100, problemsIsMinimum: true }, '/operations': { problems: 120 } } }))
+  for (const form of [rail(), tabs()]) {
+    expect(form.getByRole('link', { name: /^Data ?, 100\+ problems$/ }).querySelector('span[aria-hidden]')?.textContent).toBe('99+')
+    expect(form.getByRole('link', { name: /^Operations ?, 120 problems$/ }).querySelector('span[aria-hidden]')?.textContent).toBe('99+')
+  }
 })
 
 // jsdom has no layout. In a browser, without this the focus can stop behind a bar.

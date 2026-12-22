@@ -37,9 +37,11 @@ function Counts({ entry, count: given }: { entry: NavigationEntry; count: Naviga
 /** The number on an icon: only confirmed problems fit there. */
 function Badge({ group, counts }: { group: NavigationGroup; counts: NavigationCounts }) {
   const { problems, isMinimum, complete } = groupProblems(group, counts)
+  // Three characters at most, or it covers the icon. The hidden text keeps the whole number.
+  const shown = problems > 99 ? '99+' : `${problems}${isMinimum ? '+' : ''}`
   return (
     <>
-      {problems > 0 ? <span className={styles.badge}><VisuallyHidden>, </VisuallyHidden>{problems}{isMinimum ? '+' : null}<VisuallyHidden> {problemWord({}, problems)}</VisuallyHidden></span> : null}
+      {problems > 0 ? <span className={styles.badge} data-wide={shown.length > 2 || undefined}><span aria-hidden="true">{shown}</span><VisuallyHidden>, {problems}{isMinimum ? '+' : null} {problemWord({}, problems)}</VisuallyHidden></span> : null}
       {complete ? null : <VisuallyHidden>, count not read</VisuallyHidden>}
     </>
   )
