@@ -6,7 +6,8 @@ import { AdminApiError } from '../lib/admin-api/upstream'
 import {
   loadPrefectOverview,
   normalizePrefectOverview,
-  recentFailuresSummary,
+  sectionSummary,
+  type PrefectSection,
 } from '../lib/prefect-overview'
 import {
   deploymentLastRunLabel,
@@ -34,8 +35,6 @@ test('prefect overview client loads normal response with backend links', async (
       uiUrl: 'https://prefect.vesconte.com',
       errors: [],
       workPools: [{ name: 'finance-feature-store', status: 'READY', isPaused: false }],
-      deploymentCount: 11,
-      scheduledCount: 21,
       deployments: [{
         displayName: 'Feature build daily',
         name: 'feature-build-daily/feature-build-daily',
@@ -70,8 +69,6 @@ test('prefect overview client loads normal response with backend links', async (
   const overview = await loadPrefectOverview()
   assert.equal(overview.uiUrl, 'https://prefect.vesconte.com')
   assert.equal(overview.workPools[0].name, 'finance-feature-store')
-  assert.equal(overview.deploymentCount, 11)
-  assert.equal(overview.scheduledCount, 21)
   assert.equal(overview.deployments[0].url, 'https://prefect.vesconte.com/deployments/deployment-id-from-backend')
   assert.equal(overview.scheduledRuns[0].url, 'https://prefect.vesconte.com/flow-runs/run-id-from-backend')
 })
@@ -104,7 +101,7 @@ test('a recent failure keeps its run, deployment, state, times and message', () 
 })
 
 test('zero recent failures is green only when the failures were read', () => {
-  const read = (payload: unknown) => recentFailuresSummary(normalizePrefectOverview(payload))
+  const read = (payload: unknown) => sectionSummary(normalizePrefectOverview(payload), 'recentFailures')
   assert.deepEqual(read({ errors: [], recentFailures: [] }), { value: '0', tone: 'green', emptyLabel: 'No recent failures returned.' })
   for (const payload of [{ errors: ['Prefect recent failures unavailable: timeout'], recentFailures: [] }, { errors: [{}], recentFailures: [] },
     { errors: [] }, { recentFailures: [] }, {}, null]) {
@@ -112,6 +109,20 @@ test('zero recent failures is green only when the failures were read', () => {
     assert.equal(read(payload).tone, undefined)
   }
   assert.equal(read({ errors: ['x'], recentFailures: [{ name: 'run' }] }).tone, 'red')
+})
+
+test('every section states zero only when its list was read', () => {
+  const lists: Record<PrefectSection, unknown[]> = { workPools: [], deployments: [], scheduledRuns: [], recentRuns: [], recentFailures: [] }
+  for (const section of Object.keys(lists) as PrefectSection[]) {
+    const read = (payload: unknown) => sectionSummary(normalizePrefectOverview(payload), section)
+    assert.equal(read({ ...lists, errors: [] }).value, '0')
+    assert.match(read({ ...lists, errors: [] }).emptyLabel, /^No .+ returned\.$/)
+    for (const payload of [{ ...lists, errors: ['Prefect API unavailable'] }, { ...lists, errors: [], [section]: undefined }, { ...lists, errors: [], [section]: {} }, lists, null]) {
+      assert.equal(read(payload).value, 'Unknown')
+      assert.match(read(payload).emptyLabel, /could not be confirmed\.$/)
+    }
+    assert.equal(read({ ...lists, errors: ['other list failed'], [section]: [{ name: 'a' }, {}] }).value, '2', 'a row without a name still counts')
+  }
 })
 
 test('prefect overview client rejects unavailable endpoint', async () => {
@@ -142,13 +153,13 @@ test('operations page does not expose mutable Prefect actions', () => {
 test('prefect operations labels distinguish empty scheduled and run-history fields', () => {
   assert.equal(scheduledRunStateLabel('', '2026-07-14T01:00:00Z'), 'Scheduled')
   assert.equal(scheduledRunStateLabel('', ''), 'unknown')
-  assert.equal(deploymentLastStateLabel(''), 'No runs yet')
-  assert.equal(deploymentLastRunLabel(''), 'No runs yet')
+  assert.equal(deploymentLastStateLabel(''), 'No run reported')
+  assert.equal(deploymentLastRunLabel(''), 'No run reported')
   assert.equal(deploymentNextRunLabel(''), 'Not scheduled')
 })
 
 test('a deployment with a schedule but nothing queued is not called unscheduled', () => {
-  assert.equal(deploymentNextRunLabel('', true), 'Scheduled, none queued')
+  assert.equal(deploymentNextRunLabel('', true), 'Scheduled, no next run reported')
   assert.equal(deploymentNextRunLabel('', false), 'Not scheduled')
   assert.equal(deploymentNextRunLabel('', undefined), 'Not scheduled')
 })

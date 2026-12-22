@@ -47,19 +47,22 @@ export type PrefectRecentFailure = {
   url: string
 }
 
+const SECTIONS = {
+  workPools: 'work pools', deployments: 'deployments', scheduledRuns: 'scheduled runs', recentRuns: 'recent runs', recentFailures: 'recent failures',
+}
+export type PrefectSection = keyof typeof SECTIONS
+
 export type PrefectOverview = {
   uiUrl: string
   errors: string[]
   workPools: PrefectWorkPool[]
-  deploymentCount: number
-  scheduledCount: number
   deployments: PrefectDeployment[]
   scheduledRuns: PrefectScheduledRun[]
   recentRuns: PrefectRecentRun[]
   recentFailures: PrefectRecentFailure[]
-  // False when an empty failure list proves nothing: the backend reported a read
-  // error, or a list is missing from the response.
-  recentFailuresComplete: boolean
+  // False when an empty list proves nothing: the backend reported an error, which
+  // leaves the list it could not read empty, or the list is missing.
+  emptyIsProven: Record<PrefectSection, boolean>
 }
 
 export async function loadPrefectOverview(): Promise<PrefectOverview> {
@@ -68,33 +71,38 @@ export async function loadPrefectOverview(): Promise<PrefectOverview> {
 
 export function normalizePrefectOverview(payload: unknown): PrefectOverview {
   const record = asRecord(payload) ?? {}
-  const deployments = readList(record.deployments).map(normalizeDeployment).filter((deployment) => deployment.name || deployment.displayName)
-  const scheduledRuns = readList(record.scheduledRuns ?? record.upcomingScheduledRuns).map(normalizeScheduledRun).filter((run) => run.name || run.deploymentName)
-  const recentRuns = readList(record.recentRuns).map(normalizeRecentRun).filter((run) => run.name || run.deploymentName)
-  const recentFailures = readList(record.recentFailures).map(normalizeRecentFailure)
-
   const errors = readErrors(record.errors)
+  const lists: Record<PrefectSection, unknown> = {
+    workPools: record.workPools ?? record.work_pools,
+    deployments: record.deployments,
+    scheduledRuns: record.scheduledRuns ?? record.upcomingScheduledRuns,
+    recentRuns: record.recentRuns,
+    recentFailures: record.recentFailures,
+  }
+  const proven = (section: PrefectSection) => Array.isArray(lists[section]) && Array.isArray(record.errors) && errors.length === 0
 
+  // A row without a name is kept: dropping it would lower the count.
   return {
     uiUrl: readString(record, ['uiUrl', 'ui_url']) || PREFECT_FALLBACK_UI_URL,
     errors,
-    workPools: readList(record.workPools ?? record.work_pools).map(normalizeWorkPool).filter((pool) => pool.name),
-    deploymentCount: readNumber(record, ['deploymentCount', 'deployment_count']) ?? deployments.length,
-    scheduledCount: readNumber(record, ['scheduledCount', 'scheduled_count']) ?? scheduledRuns.length,
-    deployments,
-    scheduledRuns,
-    recentRuns,
-    recentFailures,
-    recentFailuresComplete: Array.isArray(record.recentFailures) && Array.isArray(record.errors) && errors.length === 0,
+    workPools: readList(lists.workPools).map(normalizeWorkPool),
+    deployments: readList(lists.deployments).map(normalizeDeployment),
+    scheduledRuns: readList(lists.scheduledRuns).map(normalizeScheduledRun),
+    recentRuns: readList(lists.recentRuns).map(normalizeRecentRun),
+    recentFailures: readList(lists.recentFailures).map(normalizeRecentFailure),
+    emptyIsProven: { workPools: proven('workPools'), deployments: proven('deployments'), scheduledRuns: proven('scheduledRuns'),
+      recentRuns: proven('recentRuns'), recentFailures: proven('recentFailures') },
   }
 }
 
-// The failure count as the page may state it. Zero is good news only when the
-// failures were really read.
-export function recentFailuresSummary({ recentFailures, recentFailuresComplete }: Pick<PrefectOverview, 'recentFailures' | 'recentFailuresComplete'>): { value: string; tone?: 'green' | 'red'; emptyLabel: string } {
-  if (recentFailures.length) return { value: String(recentFailures.length), tone: 'red', emptyLabel: '' }
-  if (!recentFailuresComplete) return { value: 'Unknown', emptyLabel: 'Recent failures could not be confirmed.' }
-  return { value: '0', tone: 'green', emptyLabel: 'No recent failures returned.' }
+// The count of a section as the page may state it. Zero is stated only when the list
+// was really read, and only then is it good news for the failures.
+export function sectionSummary(overview: PrefectOverview, section: PrefectSection): { value: string; tone?: 'green' | 'red'; emptyLabel: string } {
+  const count = overview[section].length
+  const failures = section === 'recentFailures'
+  if (count) return { value: String(count), tone: failures ? 'red' : undefined, emptyLabel: '' }
+  if (overview.emptyIsProven[section]) return { value: '0', tone: failures ? 'green' : undefined, emptyLabel: `No ${SECTIONS[section]} returned.` }
+  return { value: 'Unknown', emptyLabel: `${SECTIONS[section][0].toUpperCase()}${SECTIONS[section].slice(1)} could not be confirmed.` }
 }
 
 function normalizeWorkPool(value: unknown): PrefectWorkPool {
@@ -183,14 +191,6 @@ function readString(record: Record<string, unknown>, keys: string[]): string {
     if (typeof value === 'number' || typeof value === 'boolean') return String(value)
   }
   return ''
-}
-
-function readNumber(record: Record<string, unknown>, keys: string[]): number | undefined {
-  for (const key of keys) {
-    const value = record[key]
-    if (typeof value === 'number' && Number.isFinite(value)) return value
-  }
-  return undefined
 }
 
 function readBoolean(record: Record<string, unknown>, keys: string[]): boolean | null {
