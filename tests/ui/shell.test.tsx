@@ -8,6 +8,7 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import AccessScreen from '@/components/shell/AccessScreen'
 import AppShell, { type AppShellProps } from '@/components/shell/AppShell'
 import { groupProblems, locate, NAVIGATION, readCount, visibleNavigation } from '@/components/shell/navigation'
+import { OPERATIONS } from '@/lib/admin-api/operations'
 import { ShellData, usePageShortcuts } from '@/components/shell/ShellContext'
 
 const route = vi.hoisted(() => ({ pathname: '/', push: vi.fn() }))
@@ -126,10 +127,26 @@ test('counts have words, zero shows nothing and an unread one says so', () => {
   expect(tabs().getByRole('link', { name: /Data/ }).textContent).toBe('Data, 1 problem, count not read')
 })
 
+test('a number read from a cut list is a minimum, also on the icon', () => {
+  render(shell({ counts: { '/data/jobs': { problems: 2, problemsIsMinimum: true } } }))
+  expect(full().getByRole('link', { name: /Repair jobs/ }).textContent).toBe('Repair jobs, 2+ failed in 8 days')
+  expect(rail().getByRole('link', { name: /Data/ }).textContent).toBe('Data, 2+ problems')
+})
+
+test('every permission that opens a page belongs to an operation, or to one the backend does not serve yet', () => {
+  const known = new Set(Object.values(OPERATIONS).flatMap(operation => operation.permissions))
+  expect([...new Set(EVERYTHING)].filter(name => !known.has(name))).toEqual(['GET /v1/admin/tickers/lifecycle', 'GET /v1/admin/data-control/quality'])
+  const opened = (permission: string) => visibleNavigation([permission]).flatMap(group => group.entries.map(entry => entry.href)).slice(1)
+  expect(opened('GET /v1/admin/analyst/entity-layer/tail')).toEqual(['/data/entities'])
+  expect(opened('GET /v1/admin/analyst/entity-layer/summary')).toEqual([])
+  expect(opened('GET /v1/admin/data-control/quality')).toEqual(['/data'])
+  expect(opened('GET /v1/admin/ops/prefect/overview')).toEqual(['/operations/runs', '/operations/system'])
+})
+
 test('a count that is not a whole number was not read', () => {
   expect([{ waiting: -1 }, { problems: 1.5 }, { unverified: Infinity }].map(count => readCount(count))).toEqual([null, null, null])
   expect(readCount(undefined)).toBeUndefined()
-  expect(groupProblems(NAVIGATION[3], { '/operations': null, '/operations/runs': { problems: 3 } })).toEqual({ problems: 3, complete: false })
+  expect(groupProblems(NAVIGATION[3], { '/operations': null, '/operations/runs': { problems: 3 } })).toEqual({ problems: 3, isMinimum: false, complete: false })
 })
 
 test.each([

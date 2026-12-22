@@ -1,3 +1,4 @@
+import type { NavigationCount } from '@/components/shell/navigation'
 import type { OpsPipelines } from '../answers/ops-pipelines'
 import type { TickerRequest, TickerRequests } from '../answers/tickers-requests'
 import { recentFailedJobs, type DataOpsJob } from '../data-ops-jobs'
@@ -39,9 +40,6 @@ export function failedJobs(reading: ReadState<DataOpsJob[]>, { now, limit }: { n
   // None among the ones read says nothing of the others.
   return more && !jobs.length ? null : { count: jobs.length, more }
 }
-
-// The numbers of one link of the navigation. Null when they were not read.
-export type NavigationCount = { waiting?: number; waitingIsMinimum?: boolean; unverified?: number; problems?: number; problemsIsMinimum?: boolean } | null
 
 // A page gives only the readings it made: the others keep the number they had.
 export function navigationCounts({ pipelines, pending, jobs }: { pipelines?: ReadState<OpsPipelines>; pending?: ReadState<TickerRequests>; jobs?: { reading: ReadState<DataOpsJob[]>; now: Date; limit: number } }): Record<string, NavigationCount> {

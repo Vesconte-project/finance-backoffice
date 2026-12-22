@@ -28,7 +28,7 @@ function Counts({ entry, count: given }: { entry: NavigationEntry; count: Naviga
         <span className={styles.count}><StatusMark mark="unknown" size={12} /><VisuallyHidden>, </VisuallyHidden>{count.unverified}<VisuallyHidden> not verified</VisuallyHidden></span>
       ) : null}
       {count.problems ? (
-        <span className={styles.count}><StatusMark mark="failed" size={12} /><VisuallyHidden>, </VisuallyHidden>{count.problems}<VisuallyHidden> {problemWord(entry, count.problems)}{entry.period ? ` ${entry.period}` : null}</VisuallyHidden></span>
+        <span className={styles.count}><StatusMark mark="failed" size={12} /><VisuallyHidden>, </VisuallyHidden>{count.problems}{count.problemsIsMinimum ? '+' : null}<VisuallyHidden> {problemWord(entry, count.problems)}{entry.period ? ` ${entry.period}` : null}</VisuallyHidden></span>
       ) : null}
     </span>
   )
@@ -36,10 +36,10 @@ function Counts({ entry, count: given }: { entry: NavigationEntry; count: Naviga
 
 /** The number on an icon: only confirmed problems fit there. */
 function Badge({ group, counts }: { group: NavigationGroup; counts: NavigationCounts }) {
-  const { problems, complete } = groupProblems(group, counts)
+  const { problems, isMinimum, complete } = groupProblems(group, counts)
   return (
     <>
-      {problems > 0 ? <span className={styles.badge}><VisuallyHidden>, </VisuallyHidden>{problems}<VisuallyHidden> {problemWord({}, problems)}</VisuallyHidden></span> : null}
+      {problems > 0 ? <span className={styles.badge}><VisuallyHidden>, </VisuallyHidden>{problems}{isMinimum ? '+' : null}<VisuallyHidden> {problemWord({}, problems)}</VisuallyHidden></span> : null}
       {complete ? null : <VisuallyHidden>, count not read</VisuallyHidden>}
     </>
   )

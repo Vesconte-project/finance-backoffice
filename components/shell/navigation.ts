@@ -5,7 +5,8 @@ import { shortId } from '@/lib/ui/palette'
  * The whole navigation. A page enters or leaves here and nowhere else.
  *
  * `opensWith`: the backend permissions that let the page show something, any one of them.
- * They only hide links. The backend decides every read.
+ * They only hide links. The backend decides every read. A permission can be here before the
+ * backend serves its operation, which then is not in `lib/admin-api/operations.ts` yet.
  */
 export type NavigationEntry = {
   label: string
@@ -32,20 +33,20 @@ export type NavigationGroup = {
 export const NAVIGATION: readonly NavigationGroup[] = [
   { label: 'Home', icon: 'home', direct: true, tab: true, entries: [{ label: 'Home', href: '/', opensWith: [] }] },
   { label: 'Universe', icon: 'universe', tab: true, entries: [
-    { label: 'Tickers', href: '/universe', objects: '/tickers', opensWith: ['GET /v1/admin/data-control/coverage'] },
+    { label: 'Tickers', href: '/universe', objects: '/tickers', opensWith: ['GET /v1/admin/data-control/coverage', 'GET /v1/admin/tickers/lifecycle'] },
     { label: 'Requests', href: '/universe/requests', opensWith: ['GET /v1/admin/tickers/requests'] },
     { label: 'Onboarding', href: '/universe/onboarding', opensWith: ['GET /v1/admin/tickers/onboarding-preview', 'GET /v1/admin/analyst/relationship-map/frontier'] },
   ] },
   { label: 'Data', icon: 'data', tab: true, entries: [
-    { label: 'Domains', href: '/data', opensWith: ['GET /v1/admin/data-control/domains'] },
-    { label: 'Entities', href: '/data/entities', opensWith: ['GET /v1/admin/analyst/entity-layer/summary', 'GET /v1/admin/analyst/entity-layer/entities'] },
+    { label: 'Domains', href: '/data', opensWith: ['GET /v1/admin/data-control/domains', 'GET /v1/admin/data-control/quality'] },
+    { label: 'Entities', href: '/data/entities', opensWith: ['GET /v1/admin/analyst/entity-layer/tail', 'GET /v1/admin/analyst/entity-layer/entities'] },
     { label: 'Atlas', href: '/data/atlas', opensWith: ['GET /v1/admin/relationship-map/source-health', 'GET /v1/admin/analyst/relationship-map/coverage'] },
     { label: 'Repair jobs', href: '/data/jobs', objects: '/data/jobs', problem: 'failed', period: 'in 8 days', opensWith: ['GET /v1/admin/analyst/data-ops/rebuild-jobs'] },
   ] },
   { label: 'Operations', icon: 'operations', tab: true, entries: [
     { label: 'Pipelines', href: '/operations', opensWith: ['GET /v1/admin/ops/pipelines'] },
     { label: 'Runs', href: '/operations/runs', opensWith: ['GET /v1/admin/ops/prefect/overview'] },
-    { label: 'System', href: '/operations/system', opensWith: ['GET /v1/admin/operational-state', 'GET /v1/admin/contracts'] },
+    { label: 'System', href: '/operations/system', opensWith: ['GET /v1/admin/operational-state', 'GET /v1/admin/contracts', 'GET /v1/admin/ops/configuration', 'GET /v1/admin/ops/prefect/overview'] },
   ] },
   { label: 'Models', icon: 'models', direct: true, entries: [
     { label: 'Models', href: '/models', opensWith: ['GET /v1/admin/analyst/registry/active-pointers'] },
@@ -103,6 +104,8 @@ export type NavigationCount = {
   waitingIsMinimum?: boolean
   unverified?: number
   problems?: number
+  /** As `waitingIsMinimum`: "2+". */
+  problemsIsMinimum?: boolean
 } | null
 
 /** By route, such as `/operations`. */
@@ -115,7 +118,7 @@ export function readCount(count: NavigationCount | undefined): NavigationCount |
 }
 
 /** The confirmed problems of a group, for its icon. `complete` is false when a part was not read. */
-export function groupProblems(group: NavigationGroup, counts: NavigationCounts): { problems: number; complete: boolean } {
+export function groupProblems(group: NavigationGroup, counts: NavigationCounts): { problems: number; isMinimum: boolean; complete: boolean } {
   const read = group.entries.map(entry => readCount(counts[entry.href]))
-  return { problems: read.reduce((sum, count) => sum + (count?.problems ?? 0), 0), complete: !read.includes(null) }
+  return { problems: read.reduce((sum, count) => sum + (count?.problems ?? 0), 0), isMinimum: read.some(count => count?.problemsIsMinimum), complete: !read.includes(null) }
 }
