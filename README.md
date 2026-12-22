@@ -32,7 +32,8 @@ application, separate from the public site, and talks only to `finance-backend`.
   `GET /v1/admin/me` first and then call the backend without cookies, caching or
   redirects. A 401 is retried once with a fresh token.
 - A parameter or body field outside the table is refused with 400. A write must be
-  JSON, within its size limit, and come from a page of the same host. `/api` answers
+  JSON, within its size limit, and come from a page of the same host. A read that the
+  browser marks as coming from another site is refused too. `/api` answers
   401 in JSON without a session, never a redirect.
 - `useCan()` in the browser and `can()` on the server say whether an operation may be
   offered. They only shape the interface: the backend decides every call.

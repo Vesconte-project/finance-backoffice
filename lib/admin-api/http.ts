@@ -28,16 +28,24 @@ export function streamResponse(upstream: Response): Response {
   return new Response(upstream.body, { status: upstream.status, headers })
 }
 
+const originRefused = () => new AdminApiError(403, { code: 'ORIGIN_REFUSED', message: 'The request did not come from this backoffice.' })
+
+// Every /api route is called by a page of this backoffice. A link from another site
+// cannot read the answer, but would spend backend calls and audit records. Clients
+// that send no Sec-Fetch-Site are left to requireSameOrigin, for writes.
+export function refuseOtherSites(request: Request): void {
+  const site = request.headers.get('sec-fetch-site')
+  if (site !== null && site !== 'same-origin') throw originRefused()
+}
+
 // A write must come from a page of this same host. Browsers send Origin on every
 // POST, so a request without it is refused too.
 export function requireSameOrigin(request: Request): void {
-  const site = request.headers.get('sec-fetch-site')
   const host = (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '').split(',')[0].trim().toLowerCase()
   let origin: URL | null = null
   try { origin = new URL(request.headers.get('origin') ?? '') } catch { /* refused below */ }
   const secure = origin?.protocol === 'https:' || (origin?.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(origin.hostname))
-  if (!origin || !secure || !host || origin.host !== host || (site !== null && site !== 'same-origin'))
-    throw new AdminApiError(403, { code: 'ORIGIN_REFUSED', message: 'The request did not come from this backoffice.' })
+  if (!origin || !secure || !host || origin.host !== host) throw originRefused()
 }
 
 export async function readJsonBody(request: Request, maximum: number): Promise<unknown> {

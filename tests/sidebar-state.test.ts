@@ -26,6 +26,7 @@ test('a missing day is red, even next to unreadable rows', () => {
   assert.equal(dotForDataHealth({ rows: [day('missing'), {}] }), 'red')
 })
 
+const request = (headers?: HeadersInit) => new Request('https://backoffice.fixture.invalid/api/sidebar-state', { headers })
 let health: unknown
 let pointers: () => Response
 let admissions: number
@@ -49,7 +50,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 test('the navigation state reports each reading on its own', async () => {
   for (const [payload, dot] of [[{ rows: [day('ok')] }, 'green'], [{ unexpected: true }, 'gray'], ['refused', 'gray']] as const) {
     health = payload
-    assert.deepEqual(await (await GET()).json(), { health: { data: dot, production: 'gray', system: 'green' } })
+    assert.deepEqual(await (await GET(request())).json(), { health: { data: dot, production: 'gray', system: 'green' } })
   }
 })
 
@@ -58,7 +59,13 @@ test('the state costs one admission, and pointers are green only when they were 
   for (const [answer, dot] of [[{ active_pointers: [] }, 'green'], [{}, 'gray']] as const) {
     admissions = 0
     pointers = () => Response.json(answer)
-    assert.equal((await (await GET()).json()).health.production, dot)
+    assert.equal((await (await GET(request())).json()).health.production, dot)
     assert.equal(admissions, 1)
   }
+})
+
+test('a request from another site is refused before any call', async () => {
+  for (const site of ['cross-site', 'same-site', 'none']) assert.equal((await GET(request({ 'Sec-Fetch-Site': site }))).status, 403)
+  assert.equal(admissions, 0)
+  assert.equal((await GET(request({ 'Sec-Fetch-Site': 'same-origin' }))).status, 200)
 })

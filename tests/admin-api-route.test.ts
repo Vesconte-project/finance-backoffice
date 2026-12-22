@@ -203,6 +203,15 @@ test('a write from anywhere else is refused before any call', async () => {
   assert.equal((await post('tickers.request', '{"ticker":"SPY"}', { ...WRITE, Host: 'localhost:3101', Origin: 'http://localhost:3101' })).status, 200)
 })
 
+test('a read from another site is refused before any call', async () => {
+  for (const site of ['cross-site', 'same-site', 'none']) {
+    const response = await get('contracts.read', { headers: { 'Sec-Fetch-Site': site } })
+    assert.deepEqual([response.status, (await response.json()).error], [403, 'ORIGIN_REFUSED'])
+  }
+  assert.deepEqual(calls, [])
+  assert.equal((await get('contracts.read', { headers: { 'Sec-Fetch-Site': 'same-origin' } })).status, 200)
+})
+
 test('a written reason may have lines and tabs, and goes on as written', async () => {
   const access = { resource_type: 'ai_run', resource_id: 'one' }
   for (const reason of ['two\nlines', 'two\r\nlines', 'tab\there', 'x'.repeat(500)]) {

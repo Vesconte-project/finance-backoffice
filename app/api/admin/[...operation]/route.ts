@@ -1,4 +1,4 @@
-import { errorResponse, jsonResponse, readJsonBody, requireSameOrigin, streamResponse } from '@/lib/admin-api/http'
+import { errorResponse, jsonResponse, readJsonBody, refuseOtherSites, requireSameOrigin, streamResponse } from '@/lib/admin-api/http'
 import { findOperation } from '@/lib/admin-api/operations'
 import { runOperation } from '@/lib/admin-api/server'
 import { AdminApiError, readUpstreamJson } from '@/lib/admin-api/upstream'
@@ -11,6 +11,7 @@ const PREFIX = '/api/admin/'
 
 async function handle(request: Request): Promise<Response> {
   try {
+    refuseOtherSites(request)
     if (request.method !== 'GET') requireSameOrigin(request)
     const admin = await requireAdminUser()
     const { pathname, searchParams } = new URL(request.url)
