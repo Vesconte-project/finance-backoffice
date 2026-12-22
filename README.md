@@ -19,6 +19,11 @@ application, separate from the public site, and talks only to `finance-backend`.
 | `/contracts`, `/diagnostics` | Backend contract and connectivity checks |
 | `/research` | Exceptional access to one private resource, with a mandatory reason |
 
+These pages are in `app/(admin)/(old)`, with their own sheet, always light. The new pages
+replace them one by one: a new page deletes the old one at its address. The shell around
+them (`components/shell`) already lists the new addresses, so a link can open "No page at
+this address".
+
 ## Access and privacy
 
 - Every request uses the user's Clerk session JWT. The backend verifies it, requires
@@ -75,6 +80,7 @@ Copy `.env.example` to `.env.local`.
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Clerk instance, the same one the backend verifies |
 | `NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | `/sign-in` and `/sign-up` |
 | `BACKEND_BASE_URL` | Origin of `finance-backend`, without a path; HTTPS except on loopback |
+| `VERCEL_ENV` | Set by Vercel. The environment name in the top bar; without it the bar says it is not known |
 | `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` | Optional pair for an origin behind Cloudflare Access; transport only, never a permission |
 
 ## Development
