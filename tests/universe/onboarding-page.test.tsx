@@ -28,7 +28,7 @@ const overview = (recentRuns: Row[] = []) => ({ uiUrl: null, generatedAt: NOW, w
 const BACKEND = 'https://backend.fixture.invalid'
 const PREVIEW = '/v1/admin/tickers/onboarding-preview', FRONTIER = '/v1/admin/analyst/relationship-map/frontier', REQUESTS = '/v1/admin/tickers/requests', RUNS = '/v1/admin/ops/prefect/overview'
 let answers: Record<string, (search: string) => Response>
-let calls: string[], sent: { path: string; body: unknown }[], permissions: string[], write: () => Response
+let calls: string[], sent: { path: string; body: unknown }[], permissions: string[], write: () => Response | Promise<Response>
 const push = vi.fn()
 const router = { push, replace: vi.fn(), refresh: vi.fn() }
 
@@ -71,7 +71,8 @@ async function show(params: Params) {
 const box = (symbol: string) => screen.getByRole<HTMLInputElement>('checkbox', { name: `Select ${symbol}` })
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
 
-/** Selects, asks, and brings the page that the browser asked for. */
+let again: () => Promise<void>
+/** Selects, asks, and brings the page that the browser asked for. `again` reads that page once more, without the check. */
 async function ask(...symbols: string[]) {
   router.refresh.mockClear()
   window.history.replaceState(null, '', '/universe/onboarding?q=a')
@@ -82,6 +83,7 @@ async function ask(...symbols: string[]) {
   expect(router.refresh).toHaveBeenCalledOnce()
   view.rerender(await page({ q: 'a', check: new URLSearchParams(window.location.search).getAll('check') }))
   expect(window.location.search).toBe('?q=a')
+  again = async () => view.rerender(await page({ q: 'a' }))
   return user
 }
 
@@ -258,6 +260,61 @@ test('an answer that started nothing says so, and a lost one is not sent again',
   expect(parseRequest(keptRequest('ARM|us|NASDAQ'), 'ARM|us|NASDAQ')?.answered).toBe(false)
 })
 
+test('the page that is read again does not take away the question or a lost answer', async () => {
+  let arrive = (_: Response) => {}
+  write = () => new Promise<Response>(resolve => { arrive = resolve })
+  const user = await ask('ARM')
+  await again()
+  await user.click(button('Start onboarding'))
+  await again()
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  arrive(Response.json({}, { status: 504 }))
+  await screen.findByText("We don't know if it was sent")
+  await again()
+  expect(screen.getByText("We don't know if it was sent")).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Read the registry' }).getAttribute('href')).toContain('follow=ARM')
+  await user.click(button('Close'))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.body.textContent).toContain('0 of 60 selected')
+  expect(button('Onboard').disabled).toBe(true)
+  expect(sent).toHaveLength(1)
+})
+
+test('an answer that is not known is not taken for a request that was accepted', async () => {
+  for (const result of ['queued', undefined]) {
+    write = json({ result, onboarding_flow_run_id: 'run-1' })
+    const user = await ask('ARM')
+    await user.click(button('Start onboarding'))
+    await screen.findByText("We don't know if it was sent")
+    expect(parseRequest(keptRequest('ARM|us|NASDAQ'), 'ARM|us|NASDAQ')?.answered).toBe(false)
+    cleanup()
+  }
+  expect(push).not.toHaveBeenCalled()
+})
+
+test('what the registry said of other tickers asks nothing of these', async () => {
+  const user = userEvent.setup(), view = render(await page({ q: 'a' }))
+  await user.click(box('ARM')); await user.click(button('Onboard ARM'))
+  view.rerender(await page({ q: 'a', check: ['MRVL|us|NASDAQ'] }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(button('Onboard ARM').disabled).toBe(false)
+  expect(sent).toEqual([])
+})
+
+test('a registry that is not served or not allowed is not one that failed', async () => {
+  for (const [answer, words] of [[json({ detail: 'Not Found' }, 404), 'The registry: not on this backend yet.'], [json({ detail: PRIVATE }, 403), `The registry: no permission. Needs GET ${REQUESTS}`]] as const) {
+    answers[REQUESTS] = answer
+    await ask('ARM')
+    expect(document.body.textContent).toContain(words)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    cleanup()
+    keepRequest({ action: 'onboard', registryKey: 'ARM|us|NASDAQ', updatedAt: null, readAt: NOW, runId: null, answered: true })
+    expect(await show({ follow: 'ARM|us|NASDAQ' })).toContain(words.replace('The registry', 'Registry'))
+    expect(await show({ follow: ['ARM|us|NASDAQ', 'MRVL|us|NASDAQ'] })).toContain(words)
+    sessionStorage.clear()
+  }
+})
+
 test('a run service that cannot be reached started nothing, for one and for many', async () => {
   for (const [status, symbols, start] of [[503, ['ARM'], 'Start onboarding'], [409, ['ARM', 'MRVL'], 'Start 2 runs']] as const) {
     write = json({ message: 'x' }, status)
@@ -297,6 +354,8 @@ test('a rejected onboarding says why', async () => {
   answers[RUNS] = json(overview([run('run-1', 'x', 'COMPLETED')]))
   answers[REQUESTS] = () => Response.json({ ...registry([entry('ARM', 'rejected', { updated_at: '2026-12-22T09:02:00Z', validation_reason: 'market_required_failed:market_daily_empty' })]), evaluated_at: '2026-12-22T09:05:00Z' })
   const shown = await show({ follow: key })
+  expect(shown).toContain('Onboard ARM Rejected')
+  expect(shown).not.toContain('Not changed')
   expect(shown).toContain('ARM was rejected.')
   expect(shown).toContain('market_required_failed:market_daily_empty')
 })

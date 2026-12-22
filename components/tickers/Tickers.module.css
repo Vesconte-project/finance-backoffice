@@ -26,6 +26,7 @@
 .quiet {
   margin: 0;
   color: var(--text-muted);
+  overflow-wrap: anywhere;
 }
 
 .quiet + .quiet {

@@ -13,6 +13,7 @@ import type { FollowReading } from '@/lib/universe/registry'
 import { tickerHref } from '@/lib/universe/tickers'
 import NameText from './NameText'
 import ReadAgain from './ReadAgain'
+import { UnreadText } from './Unread'
 import styles from './Universe.module.css'
 
 type Line = { id: string; ticker: string; href: string; request: SentRequest | null; followed: Followed; absent: boolean }
@@ -20,17 +21,17 @@ type Line = { id: string; ticker: string; href: string; request: SentRequest | n
 const never = () => () => {}
 
 /** Follows the tickers of one request, each by its own entry. It is read again only when asked. */
-export default function FollowedBatch({ keys, reading: { runs, entries, entryReadAt, registry }, closeHref, now }: { keys: string[]; reading: FollowReading; closeHref: string; now: string }) {
+export default function FollowedBatch({ keys, reading: { runs, entries, entryReadAt, failure }, closeHref, now }: { keys: string[]; reading: FollowReading; closeHref: string; now: string }) {
   // One text, because a new list at each reading would never settle. Undefined on the server.
   const kept = useSyncExternalStore<string | undefined>(never, () => JSON.stringify(keys.map(keptRequest)), () => undefined)
   if (kept === undefined) return null
   const requests = (JSON.parse(kept) as (string | null)[]).map((text, index) => parseRequest(text, keys[index]))
   const lines = keys.map((key, index): Line => {
     const entry = entries[index], request = requests[index], ticker = key.split('|')[0]
-    return { id: key, ticker, request, href: tickerHref(entry?.normalized_symbol ?? ticker), followed: follow({ registryKey: key, request, entry, entryReadAt, runs }), absent: entry === undefined && registry === 'ok' }
+    return { id: key, ticker, request, href: tickerHref(entry?.normalized_symbol ?? ticker), followed: follow({ registryKey: key, request, entry, entryReadAt, runs }), absent: entry === undefined && !failure }
   })
   const columns: Column<Line>[] = [
-    { key: 'ticker', label: 'Ticker', width: 104, mono: true, rowHeader: true, phone: 'title', render: line => <TextLink kind="object" href={line.href}>{line.ticker}</TextLink> },
+    { key: 'ticker', label: 'Ticker', width: 104, mono: true, rowHeader: true, phone: 'title', render: line => <TextLink kind="object" className={styles.whole} href={line.href}>{line.ticker}</TextLink> },
     { key: 'state', label: 'State', width: 128, phone: 'badge', render: ({ followed }) => <StatusBadge {...describeAction(followed.phase).status} /> },
     { key: 'result', label: 'Result', phone: 'start', phoneLabel: '', render: line => <Result {...line} now={now} /> },
   ]
@@ -39,7 +40,7 @@ export default function FollowedBatch({ keys, reading: { runs, entries, entryRea
     <div className={styles.batch}>
       <div role="status">
         <p className={styles.strong}>{known.length === 0 ? `${keys.length} tickers` : known.every(({ answered }) => answered) ? `Request sent for ${keys.length} tickers. Follow each ticker for its result.` : "We don't know if it was sent."}</p>
-        <p className={styles.quiet}>{registry === 'ok' ? <>Read at <Timestamp value={entryReadAt} format="time" zone="utc" now={now} /></> : 'The registry could not be read.'}{runs.state === 'ok' ? null : ' Runs could not be read.'}</p>
+        <p className={styles.quiet}>{failure ? <UnreadText name="The registry" failure={failure} /> : <>Read at <Timestamp value={entryReadAt} format="time" zone="utc" now={now} /></>}{runs.state === 'ok' ? null : <> <UnreadText name="Runs" failure={runs} /></>}</p>
       </div>
       <div className={styles.buttons}><ReadAgain label="Read again" /><LinkButton href={closeHref}>Close</LinkButton></div>
     </div>

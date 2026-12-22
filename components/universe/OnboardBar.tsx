@@ -14,6 +14,7 @@ import { CHECK_PARAM, FOLLOW_PARAM, isOneListing, judge, MOST, onboardingQuestio
 import type { RegistryCheck } from '@/lib/universe/registry'
 import { writeFailure } from '@/lib/universe/write'
 import { useSelection } from './OnboardingSelection'
+import { UnreadText } from './Unread'
 import styles from './Universe.module.css'
 
 const ONE = 'tickers.request', MANY = 'tickers.backfill-bulk'
@@ -27,6 +28,7 @@ type OnboardBarProps = {
   now: string
 }
 type Checked = Extract<RegistryCheck, { read: true }> & { verdict: Verdict }
+type Asked = { judged: Checked; question: ReturnType<typeof onboardingQuestion>; followHref: string }
 
 const keysOf = (targets: readonly Target[]) => targets.map(({ key }) => key)
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every(key => b.includes(key))
@@ -62,6 +64,8 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
   const can = useCan(), router = useRouter(), search = useSearchParams()
   const { change, written } = useUrlParams()
   const [nothing, setNothing] = useState<string | null>(null)
+  // The open question. The page can be read again under it, and that one has no check.
+  const [open, setOpen] = useState<Asked | null>(null)
   // Read when the dialog closes, which is before this renders again.
   const unsent = useRef<string | null>(null)
   const keys = keysOf(targets)
@@ -75,9 +79,11 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
   const failed = answer && !answer.read ? answer : null
   const judged: Checked | null = answer?.read ? { ...answer, verdict: judge(targets, answer.entries) } : null
   const question = judged && !judged.verdict.blocked.length ? onboardingQuestion(judged.verdict, now) : null
+  if (!open && judged && question) {
+    setOpen({ judged, question, followHref: `${PATH}${changedSearch(search.toString(), { [FOLLOW_PARAM]: keysOf(judged.verdict.send), [CHECK_PARAM]: null })}` })
+  }
   const many = targets.length > 1, mixed = !isOneListing(targets)
   const missing = targets.length && !can(many ? MANY : ONE) ? (many ? permissions.many : permissions.one) : null
-  const followHref = judged ? `${PATH}${changedSearch(search.toString(), { [FOLLOW_PARAM]: keysOf(judged.verdict.send), [CHECK_PARAM]: null })}` : PATH
 
   return <>
     <div className={styles.bar} role="group" aria-label="Selection">
@@ -86,7 +92,7 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
         {mixed ? <p>Choose one exchange at a time</p> : null}
         {missing ? <p>Needs <span className={styles.mono}>{missing}</span></p> : null}
         {nothing ? <p>{nothing}</p> : null}
-        {failed ? <p>The registry could not be read.{failed.permission ? <> Needs <span className={styles.mono}>{failed.permission}</span></> : null}</p> : null}
+        {failed ? <p><UnreadText name="The registry" failure={failed.failure ?? { state: 'unavailable' }} /></p> : null}
         {judged?.verdict.blocked.length ? <ul className={styles.blocked}>
           {judged.verdict.active.length ? <li>{`${judged.verdict.active.length} already active, not included.`}</li> : null}
           {judged.verdict.blocked.map(({ ticker, text, pending: waiting }) => <li key={ticker}>{text}{waiting ? <> <TextLink href={`/universe/requests?q=${encodeURIComponent(ticker)}`}>See the request</TextLink></> : null}</li>)}
@@ -102,20 +108,20 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
         }}>{failed ? 'Try again' : many ? `Onboard ${targets.length} tickers` : targets.length ? `Onboard ${targets[0].ticker}` : 'Onboard'}</Button>
       </div>
     </div>
-    {judged && question ? <ConfirmDialog
-      open {...question} environment={environment} onConfirm={async () => {
-        const { outcome, nothing: text } = await onboard(judged)
+    {open ? <ConfirmDialog
+      open {...open.question} environment={environment} onConfirm={async () => {
+        const { outcome, nothing: text } = await onboard(open.judged)
         unsent.current = text ?? null
         return outcome
-      }} check={{ href: followHref, label: 'Read the registry' }}
+      }} check={{ href: open.followHref, label: 'Read the registry' }}
       onClose={reason => {
-        ask(null)
-        if (reason === 'cancelled') return select(targets.filter(target => !judged.verdict.active.includes(target)))
+        ask(null); setOpen(null)
+        if (reason === 'cancelled') return select(targets.filter(target => !open.judged.verdict.active.includes(target)))
         // They may be on their way, so they are not left ready to be sent again.
         select([])
         if (reason !== 'accepted') return
         if (unsent.current) setNothing(unsent.current)
-        else router.push(followHref)
+        else router.push(open.followHref)
       }}
     /> : null}
   </>

@@ -3,11 +3,12 @@ import { TextLink } from '@/components/ui/LinkButton'
 import PageSection from '@/components/ui/PageSection'
 import Relations, { type Relation } from '@/components/ui/Relations'
 import Timeline from '@/components/ui/Timeline'
+import { UnreadText } from '@/components/universe/Unread'
 import { parseDataOpsJobList } from '@/lib/data-ops-jobs'
 import { statusOf } from '@/lib/ops/health'
 import { exchangeName } from '@/lib/ops/names'
 import { pipelineName } from '@/lib/ops/pipelines'
-import { readState } from '@/lib/ops/read'
+import { readState, type ReadFailure } from '@/lib/ops/read'
 import { readPipelines } from '@/lib/ops/shell-readings'
 import { dayText, onlyEntry, type TickerReadings } from '@/lib/universe/ticker'
 import { parseLifecycle } from '@/lib/universe/ticker-answers'
@@ -67,12 +68,17 @@ export async function RelationsPart({ symbol, readings, now }: Props & { reading
     ...(listings ?? []).filter(listing => listing.symbol !== symbol).map(({ symbol: other, exchange, mic, country }) => ({
       relation: 'Same company', href: tickerHref(other), label: other, mono: true, note: `${exchangeName({ mic, exchange })?.text ?? 'Exchange not recorded'}, ${country ?? 'country not recorded'}` })),
   ]
-  const unread = [pipelines.state === 'ok' ? null : 'Pipelines not known.', jobs.state === 'ok' ? null : 'Repair jobs not known.', listings ? null : 'Other listings not known.'].filter(text => text !== null)
+  const unread: { name: string; failure: ReadFailure }[] = [
+    ...(pipelines.state === 'ok' ? [] : [{ name: 'Pipelines', failure: pipelines }]), ...(jobs.state === 'ok' ? [] : [{ name: 'Repair jobs', failure: jobs }]),
+    ...(summary.state === 'ok' || summary.state === 'not_found' ? [] : [{ name: 'Other listings', failure: summary }])]
+  // The summary was answered, and without them.
+  const unlisted = (summary.state === 'ok' && !listings) || summary.state === 'not_found'
   return (
     <PageSection title="Relations">
       <Relations items={items} />
-      {unread.map(text => <p key={text} className={styles.quiet}>{text}</p>)}
-      {items.length || unread.length ? null : <p className={styles.quiet}>No related object is recorded.</p>}
+      {unread.map(item => <p key={item.name} className={styles.quiet}><UnreadText {...item} /></p>)}
+      {unlisted ? <p className={styles.quiet}>Other listings not known.</p> : null}
+      {items.length || unread.length || unlisted ? null : <p className={styles.quiet}>No related object is recorded.</p>}
     </PageSection>
   )
 }

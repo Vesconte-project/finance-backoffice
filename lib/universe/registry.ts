@@ -1,7 +1,7 @@
 import { parseTickerRequests, type TickerRequest } from '../answers/tickers-requests'
 import { registryEntry } from '../ops/follow'
 import { exchangeName, regionName, registryName } from '../ops/names'
-import { readState, type ReadState } from '../ops/read'
+import { readState, type ReadFailure, type ReadState } from '../ops/read'
 import { parseRuns, type Runs } from '../ops/runs'
 import { EVERY_STATUS } from './requests'
 
@@ -51,8 +51,8 @@ const entryOf = ({ entries, whole }: RegistryReading, registryKey: string) => re
 const readEntries = (keys: readonly string[], pages: number) => keys.length === 1 ? readRegistry(keys[0].split('|')[0]) : readRegion(keys[0].split('|')[1], pages)
 
 export type CheckedEntry = { registryKey: string; status: string; updatedAt: string }
-/** `permission`: the one that is missing, when that is why. */
-export type RegistryCheck = { keys: string[] } & ({ read: true; readAt: string; entries: CheckedEntry[] } | { read: false; permission: string | null })
+/** `failure`: null when it was read and does not say it all. */
+export type RegistryCheck = { keys: string[] } & ({ read: true; readAt: string; entries: CheckedEntry[] } | { read: false; failure: ReadFailure | null })
 
 // Without an entry for that exchange, the backend answers with the one of another exchange of
 // the region.
@@ -64,17 +64,17 @@ function otherListing({ entries }: RegistryReading, registryKey: string): Ticker
 /** What the registry has for these keys, right before a request. Unless all of them are certain, it was not read. */
 export async function checkRegistry(keys: string[]): Promise<RegistryCheck> {
   const reading = await readEntries(keys, PAGES)
-  if (reading.state !== 'ok') return { keys, read: false, permission: reading.state === 'no_permission' ? reading.permissions.join(', ') : null }
+  if (reading.state !== 'ok') return { keys, read: false, failure: reading }
   const found = keys.map(key => {
     const entry = entryOf(reading.data, key)
     return entry === null ? otherListing(reading.data, key) : entry
   })
-  if (found.includes(undefined)) return { keys, read: false, permission: null }
+  if (found.includes(undefined)) return { keys, read: false, failure: null }
   return { keys, read: true, readAt: reading.data.readAt, entries: found.flatMap((entry, index) => entry ? [{ registryKey: keys[index], status: entry.status, updatedAt: entry.updated_at }] : []) }
 }
 
-/** `entries`: one per key, in their order. */
-export type FollowReading = { runs: ReadState<Runs>; entries: (TickerRequest | null | undefined)[]; entryReadAt: string; registry: ReadState<unknown>['state'] }
+/** `entries`: one per key, in their order. `failure`: why the registry was not read. */
+export type FollowReading = { runs: ReadState<Runs>; entries: (TickerRequest | null | undefined)[]; entryReadAt: string; failure: ReadFailure | null }
 
 // The runs first and the registry after them: an entry read before the end of a run is not its
 // result.
@@ -83,6 +83,6 @@ export async function readFollowed(keys: readonly string[]): Promise<FollowReadi
   const entryReadAt = new Date().toISOString()
   // One page is enough for many tickers, because the changed ones come first.
   const reading = await readEntries(keys, 1)
-  if (reading.state !== 'ok') return { runs, entries: keys.map(() => undefined), entryReadAt, registry: reading.state }
-  return { runs, entries: keys.map(key => entryOf(reading.data, key)), entryReadAt: reading.data.readAt, registry: 'ok' }
+  if (reading.state !== 'ok') return { runs, entries: keys.map(() => undefined), entryReadAt, failure: reading }
+  return { runs, entries: keys.map(key => entryOf(reading.data, key)), entryReadAt: reading.data.readAt, failure: null }
 }

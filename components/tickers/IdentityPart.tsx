@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react'
 import FactList, { type Fact } from '@/components/ui/FactList'
 import PageSection from '@/components/ui/PageSection'
 import NameText from '@/components/universe/NameText'
-import { missing, shortEntity } from '@/components/universe/TickerIdentity'
+import { shortEntity } from '@/components/universe/TickerIdentity'
+import { missing, UnreadText } from '@/components/universe/Unread'
 import { readinessName, registryName } from '@/lib/ops/names'
 import { registryTexts } from '@/lib/universe/registry'
 import { registryStates, tickerListing, type TickerReadings } from '@/lib/universe/ticker'
@@ -33,15 +35,16 @@ export default function IdentityPart({ readings }: { readings: TickerReadings })
   )
 }
 
-/** When the two answers disagree, both are said. */
+/** When the two answers disagree, both are said, and also when one of them was not read. */
 function registryValue(readings: TickerReadings) {
   const { summary, registry } = registryStates(readings), reading = readings.registry
   const said = registryName(summary)
   const texts = reading.state === 'ok' ? registryTexts(reading.data) ?? [] : []
   const entries = texts.length ? texts : registry ? [registryName(registry) ?? 'Not known'] : []
+  if (said && reading.state !== 'ok') return lines([said, <UnreadText key="registry" name="Registry" failure={reading} />])
   if (said && summary === registry) return entries.length > 1 ? lines(entries) : said
   if (said && registry) return lines([`${said} in the summary`, `${entries[0]} in the registry`])
   if (said) return lines(entries.length ? [`${said} in the summary`, ...entries] : [said])
   return entries.length ? lines(entries) : reading.state === 'ok' ? null : missing(reading)
 }
-const lines = (texts: readonly string[]) => texts.map((text, at) => <span key={at} className={styles.entry}>{text}</span>)
+const lines = (texts: readonly ReactNode[]) => texts.map((text, at) => <span key={at} className={styles.entry}>{text}</span>)
