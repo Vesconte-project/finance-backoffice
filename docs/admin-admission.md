@@ -1,6 +1,6 @@
 # Administrative admission
 
-`app/layout.tsx` mounts only Clerk and styles. Administrative pages live in the
+`app/layout.tsx` mounts only Clerk, fonts, styles and the saved theme. Administrative pages live in the
 `(admin)` route group, which does not change their URLs. Sign-in and the API routes
 stay outside that shell.
 

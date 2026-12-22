@@ -1,3 +1,4 @@
+@layer legacy {
 * {
   box-sizing: border-box;
 }
@@ -1309,4 +1310,5 @@ details summary {
   .detail-panel {
     position: static;
   }
+}
 }
