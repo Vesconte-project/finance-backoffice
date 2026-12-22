@@ -136,7 +136,8 @@ export default function ListFrame({
 
   function select(key: string, reason: SelectReason) {
     if (reason === 'open' && width === 'phone') focusNext.current = { to: 'panel' }
-    change({ [SELECTED_PARAM]: key, [VIEW_PARAM]: null }, reason === 'move'
+    // A filter of the page may have the same name: only an open form leaves with the choice.
+    change({ [SELECTED_PARAM]: key, ...(view === null ? {} : { [VIEW_PARAM]: null }) }, reason === 'move'
       ? { mode: 'browser', wait: ARROW_WAIT }
       // Back closes what a tap opened, instead of leaving the list.
       : { mode: 'browser', history: open ? 'replace' : 'push' })

@@ -10,7 +10,10 @@ application, separate from the public site, and talks only to `finance-backend`.
 | --- | --- |
 | `/` | Links to the operational tools |
 | `/data-control` | Tracked-universe coverage, event calendar, disclosures, pipelines and sources |
-| `/data` | Inventory sample, daily coverage and repair dry runs |
+| `/data` | Rows per day, coverage by exchange and session, queues, active tickers with a price, domains and duplicates |
+| `/data/entities` | Listings without a company, review queue and sources |
+| `/data/atlas` | Health and coverage of the weekly map |
+| `/data/jobs`, `/data/jobs/[id]` | Repair jobs, what each one covered, and dry runs |
 | `/entity-layer` | Entity identity, deduplication and review queue (read-only) |
 | `/relationship-map` | Weekly Atlas health and coverage, ticker onboarding and removal |
 | `/filings`, `/financial-statements`, `/market-metrics`, `/earnings-events`, `/corporate-actions` | Data of one ticker |
@@ -19,7 +22,7 @@ application, separate from the public site, and talks only to `finance-backend`.
 | `/contracts`, `/diagnostics` | Backend contract and connectivity checks |
 | `/research` | Exceptional access to one private resource, with a mandatory reason |
 
-These pages are in `app/(admin)/(old)`, with their own sheet, always light. The new pages
+The old pages are in `app/(admin)/(old)`, with their own sheet, always light. The new pages
 replace them one by one: a new page deletes the old one at its address. The shell around
 them (`components/shell`) already lists the new addresses, so a link can open "No page at
 this address".

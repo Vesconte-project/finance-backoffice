@@ -44,7 +44,7 @@ agent-browser install --with-deps
 Basic verification flow for the Data tab:
 
 ```bash
-agent-browser open 'http://localhost:3101/data?domain=market&entity=SPY&month=2026-06'
+agent-browser open 'http://localhost:3101/data?exchange=mic:XNYS'
 agent-browser wait --load networkidle
 agent-browser screenshot --full
 agent-browser snapshot -i
@@ -80,20 +80,26 @@ canónicas `/v1/admin/*` apenas no perfil local sintético.
 
 ## Data Ops Contract
 
-The `/data` page reads these operations:
+The `/data` page reads these operations. Each one has its own state on the page:
 
-- `GET /v1/admin/analyst/data-ops/inventory`
-- `GET /v1/admin/analyst/data-ops/coverage`
-- `GET /v1/admin/analyst/data-ops/coverage-gaps`
+- `GET /v1/admin/data-control/quality`, where each section also fails alone
+- `GET /v1/admin/data-control/domains`
+- `GET /v1/admin/data-control/coverage`
+- `GET /v1/admin/analyst/data-ops/duplicates`, only after a click
 
-It sends only repair dry runs, to `POST /v1/admin/analyst/data-ops/rebuild-jobs`. The
-backend refuses every repair of `macro` and `release-calendar` with 410, so the page does
-not offer it.
+`/data/entities` reads `GET /v1/admin/analyst/entity-layer/*` and `/data/atlas` reads the
+weekly map. `/data/jobs` and `/data/jobs/[id]` read
+`GET /v1/admin/analyst/data-ops/rebuild-jobs`. A repair is only offered as a dry run, by the
+form of `/data/jobs?new=1`, which any page can link to with `domain`, `target`, `ticker`,
+`region`, `from` and `to`, or with the `job` to copy. It is sent once to
+`POST /v1/admin/analyst/data-ops/rebuild-jobs`, after a confirmation. The backend refuses
+every repair of `macro` and `release-calendar` with 410, so no page offers them.
 
-There is intentionally no fallback to `/v1/admin/analyst/data-ops/health`. If an operation
-is missing, returns non-JSON or returns an upstream error, the UI must show
-`Data Ops contract unavailable` instead of fabricated coverage. Do not commit mock
-fallback behavior into the app.
+The error of a job is free text. The list sends the browser only the one of the open job.
+
+There is intentionally no fallback to `/v1/admin/analyst/data-ops/health` or
+`/v1/admin/analyst/data-ops/inventory`. What was not read says why and never becomes a zero.
+Do not commit mock fallback behavior into the app.
 
 ## Before Finishing
 

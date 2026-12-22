@@ -4,7 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import CommandPalette, { type LoadPaletteIndex } from '@/components/ui/CommandPalette'
-import { isInternalRoute, mayBeRemembered, parseRecent, RECENT_KEY, searchPalette, withRecent, type PaletteItem } from '@/lib/ui/palette'
+import { identifierFromRoute, isInternalRoute, mayBeRemembered, parseRecent, RECENT_KEY, searchPalette, shortId, withRecent, type PaletteItem } from '@/lib/ui/palette'
 
 // jsdom has no showModal. This keeps the open state only: the top layer, the backdrop and
 // the inert page need a real browser.
@@ -151,6 +151,13 @@ test('private routes are refused by route as well as by type', () => {
   expect(refused.filter(href => mayBeRemembered({ type: 'Page', href }))).toEqual([])
   expect(mayBeRemembered({ type: 'Account', href: '/universe' })).toBe(false)
   expect(['javascript:alert(1)', '/a\n/b', '', null].filter(isInternalRoute)).toEqual([])
+})
+
+test('the short id of a repair job starts where the jobs differ', () => {
+  const job = 'dataops-9c41e07b-61f5-423c-aa8b-56ad0c1ea161'
+  expect([shortId(job), identifierFromRoute(`/data/jobs/${job}`), identifierFromRoute(`/data/jobs?selected=${job}`)]).toEqual(Array(3).fill('9c41e07b…a161'))
+  // A pipeline has the word in its name.
+  expect(['dataops-daily', '0d95ea94-0000-0000-0000-000000003d78', 'MC.PA'].map(shortId)).toEqual(['dataops-daily', '0d95ea94…3d78', 'MC.PA'])
 })
 
 test('a damaged recent list is ignored, and the list stays short and without repeats', () => {
