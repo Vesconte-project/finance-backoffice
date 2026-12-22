@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import OldPagesLayout from '@/app/(admin)/(old)/layout'
@@ -47,6 +48,13 @@ test('the entry has the brand, one title and the form of Clerk, and names no pag
 test('the old pages stay light inside the new shell', () => {
   render(<OldPagesLayout><p>Old page</p></OldPagesLayout>)
   expect(screen.getByText('Old page').closest('.old-pages')?.getAttribute('data-theme')).toBe('light')
+})
+
+// `1fr` is as wide as the table inside, and took the buttons off the screen.
+test('no width makes the frontier page as wide as its table', () => {
+  const sheet = readFileSync('app/(admin)/(old)/old.css', 'utf8')
+  const rules = [...sheet.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter(([, selector]) => selector.includes('.relationship-map-frontier-grid'))
+  expect(rules.flatMap(([, , body]) => body.match(/grid-template-columns: .*;/g) ?? [])).toEqual(['grid-template-columns: minmax(0, 1fr);'])
 })
 
 test('the name comes from the Clerk session, and without it nobody is invented', () => {
