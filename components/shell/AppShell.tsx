@@ -12,7 +12,7 @@ import type { PaletteItem } from '@/lib/ui/palette'
 import { storeSidebarCollapsed } from '@/lib/ui/sidebar'
 import { chooseTheme, currentTheme } from '@/lib/ui/theme'
 import { ACCOUNT_ROUTE, locate, visibleNavigation, type NavigationCounts } from './navigation'
-import ShellProvider, { newestCounts, useShellState } from './ShellContext'
+import ShellProvider, { newestCounts, newestSources, useShellState } from './ShellContext'
 import SidebarNav, { TabBar } from './SidebarNav'
 import StatusBar, { type SourceReading } from './StatusBar'
 import TopBar from './TopBar'
@@ -28,7 +28,7 @@ export type AppShellProps = {
   environment: string | null
   /** The server's clock when it rendered the layout, as an ISO instant. It also dates `counts`. */
   now: string
-  /** By route. A page replaces them with ShellData. */
+  /** By route. LayoutData replaces both once it arrives, and a page replaces its part with ShellData. */
   counts?: NavigationCounts
   sources?: readonly SourceReading[]
   /** The saved choice: `parseSidebarCollapsed(cookie)`. */
@@ -74,9 +74,9 @@ function Shell({
 
   const location = locate(pathname)
   const groups = useMemo(() => visibleNavigation(permissions), [permissions])
-  const counts = newestCounts(layoutCounts, page)
-  const pageSources = new Set(page.sources.map(source => source.id))
-  const sources = [...layoutSources.filter(source => !pageSources.has(source.id)), ...page.sources]
+  const layout = page.layout ?? { counts: layoutCounts, sources: layoutSources, at: serverNow }
+  const counts = newestCounts(layout, page.counts)
+  const sources = newestSources(layout.sources, page.sources)
   const palettePages = useMemo<PaletteItem[]>(() => [
     ...groups.flatMap(group => group.entries.map(entry => ({
       type: 'Page' as const, name: entry.label, href: entry.href, identifier: group.direct ? undefined : group.label,

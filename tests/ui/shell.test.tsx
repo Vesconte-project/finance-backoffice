@@ -9,7 +9,7 @@ import AccessScreen from '@/components/shell/AccessScreen'
 import AppShell, { type AppShellProps } from '@/components/shell/AppShell'
 import { groupProblems, locate, NAVIGATION, readCount, visibleNavigation } from '@/components/shell/navigation'
 import { OPERATIONS } from '@/lib/admin-api/operations'
-import { ShellData, usePageShortcuts } from '@/components/shell/ShellContext'
+import { LayoutData, ShellData, usePageShortcuts } from '@/components/shell/ShellContext'
 
 const route = vi.hoisted(() => ({ pathname: '/', push: vi.fn() }))
 vi.mock('next/navigation', () => ({ usePathname: () => route.pathname, useRouter: () => ({ push: route.push }) }))
@@ -187,14 +187,14 @@ test('the clock shows UTC and Lisbon and moves from the time of the server', () 
   expect(clock()).toBe('Jul 22, 09:04 UTC 10:04 Lisbon')
 })
 
-test('a source that did not answer comes first, and the page replaces what the layout read', () => {
+test('a source that was not read comes first, and the page replaces what the layout read', () => {
   const layout = [
     { id: 'prefect', label: 'Prefect', state: 'read', readAt: '2026-07-22T08:00:00Z' },
     { id: 'host', label: 'Host', state: 'unavailable', readAt: '2026-07-22T08:41:00Z' },
   ] as const
   const page = [{ id: 'prefect', label: 'Prefect', state: 'read', readAt: '2026-07-22T09:01:00Z' }] as const
   const { rerender } = render(shell({ sources: layout, children: <ShellData sources={page} counts={{ '/data/jobs': { problems: 3 } }} />, counts: { '/data/jobs': { problems: 1 } } }))
-  expect(status().textContent).toMatch(/^Host did not answerlast read 08:41Prefect 09:01/)
+  expect(status().textContent).toMatch(/^Host not readlast read 08:41Prefect 09:01/)
   expect(full().getByRole('link', { name: /Repair jobs/ }).textContent).toBe('Repair jobs, 3 failed in 8 days')
   rerender(shell({ sources: layout, counts: { '/data/jobs': { problems: 1 } } }))
   expect(status().textContent).toContain('Prefect 08:00')
@@ -220,9 +220,37 @@ test('of two readings of a count the newest one shows', () => {
   expect(jobs()).toBe('Repair jobs, 2 failed in 8 days')
 })
 
-test('a source in a state outside the list did not answer', () => {
+test('the readings of the layout arrive later, and never cover a newer one of the page', () => {
+  const reading = [{ id: 'pipelines', label: 'Pipelines', state: 'reading', readAt: null }, { id: 'jobs', label: 'Jobs', state: 'reading', readAt: null }] as const
+  const { rerender } = render(shell({ sources: reading }))
+  expect(status().textContent).toMatch(/^Reading Pipelines, Jobs\[/)
+  const jobs = <ShellData counts={{ '/data/jobs': { problems: 3 } }} sources={[{ id: 'jobs', label: 'Jobs', state: 'answered', readAt: null }]} />
+  rerender(shell({ sources: reading, children: jobs }))
+  expect(status().textContent).toMatch(/^Reading Pipelines\[/)
+  const late = { at: NOW, counts: { '/data/jobs': null, '/operations': { problems: 2 } }, sources: [
+    { id: 'prefect', answer: 'pipelines', label: 'Prefect', state: 'read', readAt: '2026-07-22T08:00:00Z' }, { id: 'jobs', label: 'Jobs', state: 'unavailable', readAt: null }] } as const
+  rerender(shell({ sources: reading, children: <>{jobs}<LayoutData readings={late} /></> }))
+  expect(status().textContent).toMatch(/^Prefect 08:00Times in UTC/)
+  expect(full().getByRole('link', { name: /Repair jobs/ }).textContent).toBe('Repair jobs, 3 failed in 8 days')
+  expect(full().getByRole('link', { name: /Pipelines/ }).textContent).toBe('Pipelines, 2 problems')
+  // One answer brings several sources: the one of the page replaces them all.
+  const failed = [{ id: 'pipelines', label: 'Pipelines', state: 'unavailable', readAt: null }] as const
+  rerender(shell({ sources: reading, children: <>{jobs}<ShellData sources={failed} /><LayoutData readings={late} /></> }))
+  expect(status().textContent).toMatch(/^Pipelines not read/)
+  expect(status().textContent).not.toContain('Prefect')
+})
+
+test('the bar says why each source is missing, with its code on hover', () => {
+  render(shell({ sources: [
+    { id: 'a', label: 'Host', state: 'partial', readAt: '2026-07-22T08:41:00Z', code: 'PARTIAL_WINDOW' }, { id: 'b', label: 'Pipelines', state: 'not_served', readAt: null },
+    { id: 'c', label: 'Requests', state: 'no_permission', readAt: null }, { id: 'd', label: 'Jobs', state: 'answered', readAt: null }] }))
+  expect(status().textContent).toMatch(/^Host partly read08:41Pipelines not on this backend yetRequests: no permissionTimes in UTC/)
+  expect(status().querySelector('[title="PARTIAL_WINDOW"]')?.textContent).toMatch(/^Host/)
+})
+
+test('a source in a state outside the list was not read', () => {
   render(shell({ sources: [{ id: 'host', label: 'Host', state: 'ok' as never, readAt: null }] }))
-  expect(status().textContent).toMatch(/^Host did not answer/)
+  expect(status().textContent).toMatch(/^Host not read/)
 })
 
 test('the clock leaves nothing behind', () => {
