@@ -1,0 +1,42 @@
+.permission {
+  color: var(--text-small);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+}
+
+.band {
+  padding: 16px;
+}
+
+/* The status bar says it on wider screens. */
+.phone {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .page {
+    height: auto;
+    overflow: visible;
+  }
+
+  .phone {
+    display: block;
+  }
+
+  .readAt {
+    margin: 0;
+    padding: 6px 16px;
+    border-bottom: 1px solid var(--line);
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+}

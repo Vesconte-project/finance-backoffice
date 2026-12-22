@@ -1,0 +1,14 @@
+.stack {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}

@@ -1,0 +1,38 @@
+import { ReadingLine } from '@/components/operations/Reading'
+import { ShellData } from '@/components/shell/ShellContext'
+import { HomeSection } from '@/components/ui/HomePage'
+import PromptPanel from '@/components/ui/PromptPanel'
+import RowList from '@/components/ui/RowList'
+import Timestamp from '@/components/ui/Timestamp'
+import { readAccessRoles, readCoverage, readSuspended } from '@/lib/home/readings'
+import { everythingIsZero, waitingRows, type WaitingRow } from '@/lib/home/waiting'
+import { JOBS_QUERY, navigationCounts } from '@/lib/ops/counters'
+import { readPendingRequests, readRecentJobs } from '@/lib/ops/shell-readings'
+import { answerSource } from '@/lib/ops/sources'
+import { elapsedSeconds, formatDuration } from '@/lib/ui/format'
+import { sectionOf } from './HomeLoading'
+import styles from './Home.module.css'
+
+function valueOf(value: WaitingRow['value'], now: string) {
+  if (!value) return null
+  if ('count' in value) return `${value.count}${value.more ? '+' : ''}`
+  const left = elapsedSeconds(now, value.until)
+  return <span><Timestamp value={value.until} format="day" now={now} />{left === null ? null : `, ${left < 86_400 ? formatDuration(Math.floor(left / 3600) * 3600) : `${Math.floor(left / 86_400)} d`}`}</span>
+}
+
+export default async function Waiting({ userId, now }: { userId: string; now: string }) {
+  const [jobs, pending, suspended, coverage, roles] = await Promise.all([readRecentJobs(), readPendingRequests(), readSuspended(), readCoverage(), readAccessRoles()])
+  const readings = { jobs, pending, suspended, coverage, roles }, clock = new Date(now)
+  const rows = waitingRows(readings, userId, clock)
+  // The section of the coverage says why that one was not read.
+  const failures = [['Repair jobs', jobs], ['Ticker requests', pending], ['Suspensions', suspended], ['Your access', roles]] as const
+  return (
+    <HomeSection {...sectionOf('waiting')}>
+      <ShellData counts={navigationCounts({ pending, jobs: { reading: jobs, now: clock, limit: JOBS_QUERY.limit } })} sources={[answerSource('requests', 'Requests', pending), answerSource('jobs', 'Jobs', jobs)]} />
+      {everythingIsZero(readings) ? <div data-notices><PromptPanel size="line" tone="warning" title="Every source returned zero" description="Check permissions" /></div>
+        : rows.length ? null : <p className={styles.fact}>Nothing waiting</p>}
+      {rows.length ? <RowList items={rows.map(({ label, href, value }) => ({ label, href, value: valueOf(value, now), mono: value !== null }))} /> : null}
+      {failures.map(([name, reading]) => reading.state === 'ok' ? null : <ReadingLine key={name} name={name} failure={reading} />)}
+    </HomeSection>
+  )
+}

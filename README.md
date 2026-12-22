@@ -8,18 +8,18 @@ application, separate from the public site, and talks only to `finance-backend`.
 
 | Path | Content |
 | --- | --- |
-| `/` | Links to the operational tools |
+| `/` | What needs attention now, last night, coverage, recovery and what waits on an admin |
 | `/data-control` | Tracked-universe coverage, event calendar, disclosures, pipelines and sources |
 | `/data` | Inventory sample, daily coverage and repair dry runs |
 | `/entity-layer` | Entity identity, deduplication and review queue (read-only) |
 | `/relationship-map` | Weekly Atlas health and coverage, ticker onboarding and removal |
 | `/filings`, `/financial-statements`, `/market-metrics`, `/earnings-events`, `/corporate-actions` | Data of one ticker |
 | `/production`, `/production/daily-inference` | Published model pointers and inference jobs |
-| `/operations` | Prefect overview (read-only) |
+| `/operations` | Health of each pipeline, with its evidence and next step (read-only) |
 | `/contracts`, `/diagnostics` | Backend contract and connectivity checks |
 | `/research` | Exceptional access to one private resource, with a mandatory reason |
 
-These pages are in `app/(admin)/(old)`, with their own sheet, always light. The new pages
+`/` and `/operations` are new. The others are in `app/(admin)/(old)`, with their own sheet, always light. The new pages
 replace them one by one: a new page deletes the old one at its address. The shell around
 them (`components/shell`) already lists the new addresses, so a link can open "No page at
 this address".
