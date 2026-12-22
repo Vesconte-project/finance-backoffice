@@ -79,4 +79,9 @@ test('the bar gives the times of the sources, and a calendar source only when it
   assert.deepEqual(read({}), ['Prefect read at', 'Receipts read at', 'Builds read at', 'Sessions read at', 'Host read at'])
   assert.deepEqual(read({ prefect: { ...ok, status: 'partial' }, source_runs: { ...ok, observed_at: null }, host_monitor: { ...ok, status: 'unavailable' }, watermarks: { ...ok, status: 'new-word' } }),
     ['Prefect partial at', 'Receipts unavailable -', 'Builds read at', 'Sessions read at', 'Host unavailable at', 'Data dates unavailable at'])
+  // Not sent yet, read, and failed.
+  assert.deepEqual(read({ research_dataset: undefined }), read({}))
+  assert.deepEqual(read({ research_dataset: ok }), read({}))
+  assert.deepEqual(read({ research_dataset: { status: 'unavailable', observed_at: null, error_code: 'timeout' } }).slice(5), ['Research unavailable -'])
+  assert.deepEqual(read({ research_dataset: { ...ok, status: 'partial' } }).slice(5), ['Research partial at'])
 })

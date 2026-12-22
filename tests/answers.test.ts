@@ -80,6 +80,14 @@ test('a source that is absent, partial or in a new state was not read whole', ()
   }
 })
 
+test('the research source is optional, and says nothing about the pipelines', () => {
+  const sources = pipelines().sources as Row[]
+  assert.equal(parseOpsPipelines(pipelines()).sources.research_dataset, undefined)
+  const answer = parseOpsPipelines(pipelines({ sources: [...sources, { key: 'research_dataset', status: 'unavailable', observed_at: null, error_code: 'timeout' }] }))
+  assert.deepEqual(answer.sources.research_dataset, { status: 'unavailable', observed_at: null, error_code: 'timeout' })
+  assert.equal(answer.allSourcesRead, true)
+})
+
 test('the later fields are undefined when absent, and null when the backend could not tell', () => {
   const before = parseOpsPipelines(pipelines())
   assert.deepEqual([before.window, before.flows, before.research_publication, before.not_covered, before.pipelines[0].history, before.pipelines[0].last_run?.outcome], Array(6).fill(undefined))

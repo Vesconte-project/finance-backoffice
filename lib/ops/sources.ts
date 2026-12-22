@@ -1,15 +1,15 @@
 import type { SourceReading } from '@/components/shell/StatusBar'
-import type { EvidenceSource, OpsPipelines, SourceKey } from '../answers/ops-pipelines'
+import type { EvidenceSource, EvidenceSources, OpsPipelines } from '../answers/ops-pipelines'
 import type { ReadState } from './read'
 
 // What the status bar says of each reading. The times are the ones the backend gives, never
 // the time of the request.
 
-const LABELS: Record<SourceKey, string> = {
-  prefect: 'Prefect', source_runs: 'Receipts', feature_builds: 'Builds', settled_sessions: 'Sessions', host_monitor: 'Host', watermarks: 'Data dates', cadence: 'Schedule list',
+const LABELS: Record<keyof EvidenceSources, string> = {
+  prefect: 'Prefect', source_runs: 'Receipts', feature_builds: 'Builds', settled_sessions: 'Sessions', host_monitor: 'Host', watermarks: 'Data dates', cadence: 'Schedule list', research_dataset: 'Research',
 }
-// These two have no news while they are read.
-const ONLY_WHEN_MISSING: readonly SourceKey[] = ['watermarks', 'cadence']
+// These have no news while they are read.
+const ONLY_WHEN_MISSING: readonly (keyof EvidenceSources)[] = ['watermarks', 'cadence', 'research_dataset']
 
 /** One line for a whole answer: why it is missing, or nothing once it was read. */
 export function answerSource(id: string, label: string, reading: ReadState<unknown>): SourceReading {
@@ -19,9 +19,10 @@ export function answerSource(id: string, label: string, reading: ReadState<unkno
 
 export function pipelineSources(reading: ReadState<OpsPipelines>): SourceReading[] {
   if (reading.state !== 'ok') return [answerSource('pipelines', 'Pipelines', reading)]
-  return (Object.keys(LABELS) as SourceKey[]).flatMap(key => {
+  return (Object.keys(LABELS) as (keyof EvidenceSources)[]).flatMap(key => {
     const source = reading.data.sources[key]
-    if (ONLY_WHEN_MISSING.includes(key) && source.status === 'ok') return []
+    // Only an optional source can be absent: the backend does not send it yet.
+    if (!source || (ONLY_WHEN_MISSING.includes(key) && source.status === 'ok')) return []
     return [{ id: key, answer: 'pipelines', label: LABELS[key], state: stateOf(source), readAt: source.observed_at, code: source.error_code }]
   })
 }

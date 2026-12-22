@@ -8,6 +8,9 @@ export const SOURCE_KEYS = ['cadence', 'host_monitor', 'prefect', 'source_runs',
 export type SourceKey = typeof SOURCE_KEYS[number]
 // Only `ok` was read whole. An absent source counts as unavailable.
 export type EvidenceSource = { status: string; observed_at: string | null; error_code: string | null }
+// The research data set says nothing about a pipeline, so it stays out of `allSourcesRead`.
+// Undefined on a backend that does not send it yet (C2).
+export type EvidenceSources = Record<SourceKey, EvidenceSource> & { research_dataset?: EvidenceSource }
 
 export type PipelineProof = { source: string; kind: string; status: string; value: string | null; observed_at: string | null }
 
@@ -49,7 +52,7 @@ export type OpsPipelines = {
   // Without `hostRead` an empty list proves nothing.
   alarms: HostAlarm[]; hostRead: boolean
   receiptsRead: boolean; allSourcesRead: boolean
-  sources: Record<SourceKey, EvidenceSource>
+  sources: EvidenceSources
   // Null when they were not read.
   settled_sessions: SettledSession[] | null
   pipelines: PipelineRow[]
@@ -83,13 +86,14 @@ export function parseOpsPipelines(payload: unknown): OpsPipelines {
   }
 }
 
-function readSources(value: unknown): Record<SourceKey, EvidenceSource> {
+function readSources(value: unknown): EvidenceSources {
   const served = new Map(list(row)(value).map(source => [source.key, source]))
-  return Object.fromEntries(SOURCE_KEYS.map(key => {
+  const read = (key: string): EvidenceSource | undefined => {
     const source = served.get(key)
-    return [key, source ? { status: code(source.status), observed_at: nullable(instant)(source.observed_at), error_code: nullable(code)(source.error_code) }
-      : { status: 'unavailable', observed_at: null, error_code: null }]
-  })) as Record<SourceKey, EvidenceSource>
+    return source && { status: code(source.status), observed_at: nullable(instant)(source.observed_at), error_code: nullable(code)(source.error_code) }
+  }
+  const sources = Object.fromEntries(SOURCE_KEYS.map(key => [key, read(key) ?? { status: 'unavailable', observed_at: null, error_code: null }])) as Record<SourceKey, EvidenceSource>
+  return { ...sources, research_dataset: read('research_dataset') }
 }
 
 function readPipeline(value: unknown, receiptsRead: boolean): PipelineRow {
