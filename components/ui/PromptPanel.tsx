@@ -32,12 +32,10 @@ type PromptPanelProps = CommonProps & (
     headingLevel?: 1 | 2 | 3
   }
   | {
-    /** 44 px, above content that is still useful. */
+    /** 44 px, above content that is still useful. In the `notices` of a page it has no frame. */
     size: 'line'
     /** Red only for a confirmed failure. */
     mark?: MarkName
-    /** Flush with the sheet, without a frame. */
-    flush?: boolean
   }
 )
 
@@ -80,7 +78,7 @@ export default function PromptPanel(props: PromptPanelProps) {
   if (props.size === 'line') {
     const mark = props.mark ?? MARKS[tone]
     return (
-      <div className={styles.line} role={role} data-prompt={tone} data-bad={BAD_MARKS.includes(mark) || undefined} data-flush={props.flush || undefined}>
+      <div className={styles.line} role={role} data-prompt={tone} data-bad={BAD_MARKS.includes(mark) || undefined}>
         <StatusMark mark={mark} />
         <p className={styles.lineText}><strong className={styles.lineTitle}>{title}</strong>{description ? <> {description}</> : null}</p>
         {action ? <div className={styles.lineAction}>{action}</div> : null}

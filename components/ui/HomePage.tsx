@@ -6,7 +6,7 @@ type HomePageProps = {
   title: string
   /** What the title leaves out, as in "9 ran, freshness not proven". Without the parts that are zero. */
   parts?: readonly string[]
-  /** PromptPanels of size "line", flush. */
+  /** PromptPanels of size "line". */
   notices?: ReactNode
   /** A ProblemList, or a PromptPanel when its source was not read. */
   problems?: ReactNode
@@ -23,7 +23,7 @@ export default function HomePage({ title, parts = [], notices, problems, columns
         <h1 className={styles.title}>{title}</h1>
         {parts.length > 0 ? <p className={styles.parts}>{parts.map(part => <span key={part}>{part}</span>)}</p> : null}
       </header>
-      {notices}
+      {notices ? <div data-notices>{notices}</div> : null}
       {problems}
       <div className={styles.columns}>
         <div className={styles.column}>{first}</div>

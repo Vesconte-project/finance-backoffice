@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { isMissing } from '@/lib/ui/missing'
 import type { MarkName } from '@/lib/ui/status'
 import MissingValue from './MissingValue'
 import StatusMark from './StatusMark'
@@ -16,7 +17,7 @@ export type Problem = {
   failure?: string
   /** What follows the subject. One that starts with a comma joins it. */
   text: string
-  /** A Timestamp. */
+  /** A Timestamp. A blank here, in the owner or in the condition shows as not known. */
   since: ReactNode
   /** "9 h 30 min". */
   elapsed?: string | null
@@ -30,6 +31,8 @@ export type Problem = {
 }
 
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+
+const known = (value: ReactNode) => (isMissing(value) ? <MissingValue reason="not_known" /> : value)
 
 /** What needs attention, the effect on readers first. */
 export default function ProblemList({ items, label = 'Needs attention' }: { items: readonly Problem[]; label?: string }) {
@@ -52,15 +55,15 @@ export default function ProblemList({ items, label = 'Needs attention' }: { item
               </p>
               {/* Where there is no room for the two columns. */}
               <p className={styles.narrow}>
-                {item.owner ?? 'Owner not known'}, {item.clearsWhen === null ? 'what clears it is not known' : `clears when ${lowerFirst(item.clearsWhen)}`}
+                {item.owner?.trim() ? item.owner : 'Owner not known'}, {item.clearsWhen?.trim() ? `clears when ${lowerFirst(item.clearsWhen)}` : 'what clears it is not known'}
               </p>
             </div>
             <div className={styles.since}>
-              <VisuallyHidden>Since </VisuallyHidden>{item.since}
+              <VisuallyHidden>Since </VisuallyHidden>{known(item.since)}
               {item.elapsed ? <span className={styles.elapsed}> {item.elapsed}</span> : null}
             </div>
-            <div className={styles.owner}><VisuallyHidden>Owner </VisuallyHidden>{item.owner ?? <MissingValue reason="not_known" />}</div>
-            <div className={styles.clears}><VisuallyHidden>Clears when </VisuallyHidden>{item.clearsWhen ?? <MissingValue reason="not_known" />}</div>
+            <div className={styles.owner}><VisuallyHidden>Owner </VisuallyHidden>{known(item.owner)}</div>
+            <div className={styles.clears}><VisuallyHidden>Clears when </VisuallyHidden>{known(item.clearsWhen)}</div>
             <div className={styles.action}>{item.action}</div>
           </li>
         ))}

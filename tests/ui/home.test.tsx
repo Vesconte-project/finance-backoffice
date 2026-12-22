@@ -7,6 +7,8 @@ import HomePage, { HomeSection } from '@/components/ui/HomePage'
 import Icon from '@/components/ui/Icon'
 import { QuietFact } from '@/components/ui/MissingValue'
 import ProblemList, { type Problem } from '@/components/ui/ProblemList'
+import PromptPanel from '@/components/ui/PromptPanel'
+import ObjectPage from '@/components/ui/ObjectPage'
 import RowList from '@/components/ui/RowList'
 import SidePanel from '@/components/ui/SidePanel'
 import { toRowViews } from '@/components/ui/table-view'
@@ -29,6 +31,12 @@ test('the home has one title, its parts and a heading for each section', () => {
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('1 problem')
   expect(screen.getAllByRole('heading', { level: 2 }).map(node => node.textContent)).toEqual(['Last night', 'Coverage', 'Waiting on an admin'])
   expect([...container.querySelectorAll('[data-phone]')].map(node => node.getAttribute('data-phone'))).toEqual(['3', '4', '1'])
+})
+
+test('a notice of a page is in the place that takes its frame away', () => {
+  const notices = <PromptPanel size="line" tone="error" title="Host could not be read" />
+  render(<><HomePage title="1 problem" notices={notices} columns={[null, null, null]} /><ObjectPage header={null} notices={notices}>a</ObjectPage></>)
+  expect(screen.getAllByText('Host could not be read').map(node => node.closest('[data-prompt]')?.parentElement?.hasAttribute('data-notices'))).toEqual([true, true])
 })
 
 test('a problem says its effect, its cause and what clears it', () => {
@@ -64,10 +72,11 @@ test('a value that would be drawn as a blank is missing', () => {
   expect(screen.getAllByRole('listitem').map(row => row.textContent)).toEqual(values.map((_, index) => `Row ${index}Not known`))
 })
 
-test('the owner has its own column, which is not blank when nobody knows it', () => {
-  const { container } = render(<ProblemList items={[{ ...problem, owner: null, clearsWhen: null }]} />)
-  expect([...container.querySelectorAll('li > div')].map(node => node.textContent).filter(text => /^(?:Owner|Clears when) /.test(text!)))
-    .toEqual(['Owner Not known', 'Clears when Not known'])
+test.each([null, '', '  '])('a problem with %j for its hour, owner and condition leaves no blank', blank => {
+  const { container } = render(<ProblemList items={[{ ...problem, since: blank, elapsed: null, owner: blank, clearsWhen: blank }]} />)
+  expect([...container.querySelectorAll('li > div')].map(node => node.textContent).filter(text => /^(?:Since|Owner|Clears when) /.test(text!)))
+    .toEqual(['Since Not known', 'Owner Not known', 'Clears when Not known'])
+  expect(container.textContent).toContain('Owner not known, what clears it is not known')
 })
 
 test('an error is shown as it came', () => {

@@ -113,7 +113,8 @@
   border-left-color: var(--down);
 }
 
-.line[data-flush] {
+/* The place decides, not each page. */
+[data-notices] > .line {
   padding-inline: 13px 16px;
   border-width: 0 0 1px 3px;
   border-radius: 0;

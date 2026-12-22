@@ -1,11 +1,12 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { CURSOR_PARAM, OFFSET_PARAM, offsetPage } from '@/lib/ui/pagination'
 import { changedSearch, type ParamChanges } from '@/lib/ui/url'
 import Icon, { type IconName } from './Icon'
+import { ListChangingContext } from './panel-context'
 import VisuallyHidden from './VisuallyHidden'
 import styles from './Pagination.module.css'
 
@@ -39,8 +40,9 @@ function Step({ href, icon, label, words, rel }: { href: string | null; icon: Ic
 export default function Pagination(props: PaginationProps) {
   const pathname = usePathname()
   const search = useSearchParams()
-  // The open detail belongs to the page being left.
-  const to = (changes: ParamChanges) => `${pathname}${changedSearch(search.toString(), { selected: null, ...changes })}`
+  const changing = useContext(ListChangingContext)
+  // The open detail belongs to the page being left. A step taken before a filter arrives would drop the filter.
+  const to = (changes: ParamChanges) => (changing ? null : `${pathname}${changedSearch(search.toString(), { selected: null, ...changes })}`)
   const note = props.note ? <span className={styles.note}>{props.note}</span> : null
 
   if (props.mode === 'cut') {
@@ -75,9 +77,9 @@ export default function Pagination(props: PaginationProps) {
   if (pastEnd) {
     return (
       <nav aria-label="Pages" className={styles.bar}>
-        <span>Past the end of {props.total}</span>
+        <span>{props.total === 0 ? 'No rows' : `Past the end of ${props.total}`}</span>
         {note}
-        <span className={styles.steps}><Step href={at(previous)} icon="chevron-left" label="Last page" words rel="prev" /></span>
+        <span className={styles.steps}><Step href={at(previous)} icon="chevron-left" label={props.total === 0 ? 'First page' : 'Last page'} words rel="prev" /></span>
       </nav>
     )
   }

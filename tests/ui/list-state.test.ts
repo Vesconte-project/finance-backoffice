@@ -89,6 +89,7 @@ describe('pages', () => {
   test('past the end there is a way back', () => {
     expect(offsetPage({ offset: 500, limit: 25, count: 0, total: 412 })).toMatchObject({ range: null, pastEnd: true, previous: 400, next: null })
     expect(offsetPage({ offset: 425, limit: 25, count: 0, total: 425 })).toMatchObject({ pastEnd: true, previous: 400 })
+    expect(offsetPage({ offset: 75, limit: 25, count: 0, total: 0 })).toMatchObject({ range: null, pastEnd: true, previous: 0, next: null })
     expect(offsetPage({ offset: 0, limit: 25, count: 0, total: 0 })).toMatchObject({ pastEnd: false, previous: null })
     expect(offsetPage({ offset: 50, limit: 25, count: 0, total: null })).toMatchObject({ pastEnd: false, previous: 25 })
   })

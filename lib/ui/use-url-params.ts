@@ -12,8 +12,8 @@ export type ListMode = 'browser' | 'server'
 
 type Changes = Record<string, string | null>
 
-/** What the controls show before the address has it. `sent`: the server is reading it. */
-type Ahead = Record<string, { value: string | null; sent: boolean }>
+/** What the controls show before the address has it. `server`: the list is read again for it. `sent`: the server is reading it. */
+type Ahead = Record<string, { value: string | null; server: boolean; sent: boolean }>
 
 export type ChangeOptions = {
   mode: ListMode
@@ -33,6 +33,8 @@ export type UrlParams = {
   flush: () => void
   /** The server is reading the list again. */
   pending: boolean
+  /** A change that the server has to read is waiting or being read. */
+  changing: boolean
 }
 
 type Queue = {
@@ -72,7 +74,7 @@ export function useUrlParams(): UrlParams {
     clearTimeout(waiting.timer)
     waiting.changes = { ...waiting.changes, ...changes }
     waiting.server ||= mode === 'server'
-    setAhead(current => ({ ...current, ...Object.fromEntries(Object.entries(changes).map(([name, value]) => [name, { value, sent: false }])) }))
+    setAhead(current => ({ ...current, ...Object.fromEntries(Object.entries(changes).map(([name, value]) => [name, { value, server: mode === 'server', sent: false }])) }))
     waiting.write = () => {
       const { pathname, search: written, hash } = window.location
       const next = { ...waiting.sent, ...waiting.changes }
@@ -117,5 +119,6 @@ export function useUrlParams(): UrlParams {
     change,
     flush,
     pending,
+    changing: pending || Object.values(ahead).some(({ server }) => server),
   }), [ahead, change, flush, pending, search])
 }

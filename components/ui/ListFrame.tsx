@@ -5,12 +5,13 @@ import { usePageShortcuts } from '@/components/shell/ShellContext'
 import { activeFilters, filterParam, matchesFilters, readFilters, type FilterSpec } from '@/lib/ui/filters'
 import { CURSOR_PARAM, OFFSET_PARAM, readOffset } from '@/lib/ui/pagination'
 import { isPlainShortcut } from '@/lib/ui/keyboard'
+import { isMissing } from '@/lib/ui/missing'
 import { SORT_PARAM, readSort, sortRows, writeSort, type Sort, type TableGroup } from '@/lib/ui/table'
 import { useUrlParams, type ListMode } from '@/lib/ui/use-url-params'
 import Button from './Button'
 import DataTableView, { type SelectReason } from './DataTableView'
 import FilterToolbar from './FilterToolbar'
-import { PanelContext } from './panel-context'
+import { ListChangingContext, PanelContext } from './panel-context'
 import PromptPanel from './PromptPanel'
 import SidePanel from './SidePanel'
 import type { ColumnView, RowView } from './table-view'
@@ -50,8 +51,12 @@ export type ListFrameProps = {
   state?: 'ready' | 'loading'
   filters?: FilterSpec
   toolbarActions?: ReactNode
+  /** PromptPanels of size "line". */
   notices?: ReactNode
+  /** Only for a list that was read and has nothing. Active filters and a page past the end have their own message. */
   empty: ReactNode
+  /** A PromptPanel that says the list could not be read. It takes the place of the rows, of `empty` and of the pages. */
+  failed?: ReactNode
   footer?: ReactNode
   panels?: Record<string, ReactNode>
   views?: Record<string, ReactNode>
@@ -60,7 +65,7 @@ export type ListFrameProps = {
 }
 
 export default function ListFrame({
-  mode = 'browser', caption, columns, rows, groups, density, state, filters: spec = NO_FILTERS, toolbarActions, notices, empty,
+  mode = 'browser', caption, columns, rows, groups, density, state, filters: spec = NO_FILTERS, toolbarActions, notices, empty, failed,
   footer, panels, views, openFirst = null, resetParams,
 }: ListFrameProps) {
   const url = useUrlParams()
@@ -80,11 +85,13 @@ export default function ListFrame({
   const pastEnd = mode === 'server' && (readOffset(written(OFFSET_PARAM)) > 0 || Boolean(written(CURSOR_PARAM)))
   const sortable = columns.filter(column => column.sortable).map(column => column.key)
   const sort = readSort({ get }, sortable)
-  const visible = mode === 'server' ? rows
+  const unread = !isMissing(failed)
+  const visible = unread ? [] : mode === 'server' ? rows
     : sortRows(rows.filter(row => matchesFilters(spec, values, row.facets ?? {})), sort, (row, column) => row.sortValues?.[column])
 
   const view = views && Object.hasOwn(views, get(VIEW_PARAM) ?? '') ? get(VIEW_PARAM) : null
-  const asked = panels ? get(SELECTED_PARAM) || null : null
+  // Without the list nobody knows if the row is in it.
+  const asked = panels && !unread ? get(SELECTED_PARAM) || null : null
   // Opened by the page, not by the person: only where the panel does not cover the table.
   const offered = panels && !asked && !view && !dismissed && width === 'wide' && openFirst !== null && visible.some(row => row.key === openFirst) ? openFirst : null
   const selected = asked ?? offered
@@ -155,6 +162,27 @@ export default function ListFrame({
     target?.scrollIntoView?.({ block: 'nearest' })
   })
 
+  // Over the table, the panel hides controls that Tab would still reach. It hides others after each
+  // change of the list, so they are measured again.
+  useEffect(() => {
+    if (!open || width !== 'middle') return
+    let covered: Element[] = []
+    const free = () => { for (const control of covered) control.removeAttribute('inert') }
+    const cover = () => {
+      free()
+      const over = root.current?.querySelector('aside')?.getBoundingClientRect()
+      covered = !over ? [] : [...root.current?.querySelectorAll('[data-work] :is(a, button, input, select, textarea)') ?? []]
+        .filter(control => control.getBoundingClientRect().left >= over.left)
+      for (const control of covered) control.setAttribute('inert', '')
+    }
+    cover()
+    window.addEventListener('resize', cover)
+    return () => {
+      window.removeEventListener('resize', cover)
+      free()
+    }
+  })
+
   useEffect(() => {
     if (!open) return
     const onKeyDown = (event: KeyboardEvent) => {
@@ -184,7 +212,7 @@ export default function ListFrame({
   }
   const clear = () => readAgain(Object.keys(values))
 
-  const noRows = pastEnd ? (
+  const noRows = unread ? failed : pastEnd ? (
     <PromptPanel
       tone="empty"
       label="No rows"
@@ -213,7 +241,7 @@ export default function ListFrame({
   return (
     <PanelContext value={controls}>
       <div ref={root} className={styles.list} data-panel={open || undefined} data-offered={offered !== null || undefined}>
-        <div className={styles.work} data-toolbar={hasToolbar || undefined} data-footer={footer ? '' : undefined} aria-busy={url.pending || undefined} inert={open && width === 'phone'}>
+        <div className={styles.work} data-work data-toolbar={hasToolbar || undefined} data-footer={footer && !unread ? '' : undefined} aria-busy={url.pending || undefined} inert={open && width === 'phone'}>
           {hasToolbar ? (
             <FilterToolbar
               spec={spec}
@@ -225,7 +253,7 @@ export default function ListFrame({
               )}
             />
           ) : null}
-          {notices}
+          {notices ? <div data-notices>{notices}</div> : null}
           <DataTableView
             caption={caption}
             columns={columns}
@@ -241,8 +269,8 @@ export default function ListFrame({
             sort={sort}
             onSort={(next: Sort | null) => change({ ...resets, [SORT_PARAM]: writeSort(next) }, { mode })}
           />
-          {footer}
-          <VisuallyHidden live>{state === 'loading' ? '' : url.pending ? 'Reading the list' : filtered ? `${visible.length} shown` : ''}</VisuallyHidden>
+          {unread ? null : <ListChangingContext value={url.changing}>{footer}</ListChangingContext>}
+          <VisuallyHidden live>{state === 'loading' ? '' : url.pending ? 'Reading the list' : filtered && !unread ? `${visible.length} shown` : ''}</VisuallyHidden>
         </div>
         {/* A new key starts the panel at its top. */}
         {open ? <div key={view ?? `row ${selected}`} className={styles.side}>{panel}</div> : null}

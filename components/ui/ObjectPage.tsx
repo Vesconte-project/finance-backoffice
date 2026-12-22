@@ -4,7 +4,7 @@ import styles from './ObjectPage.module.css'
 type ObjectPageProps = {
   /** An ObjectHeader. */
   header: ReactNode
-  /** PromptPanels of size "line", flush. */
+  /** PromptPanels of size "line". */
   notices?: ReactNode
   /** PageSections, the most useful first. */
   children: ReactNode
@@ -19,7 +19,7 @@ export default function ObjectPage({ header, notices, children, aside, asideLabe
   return (
     <div className={styles.page}>
       {header}
-      {notices}
+      {notices ? <div data-notices>{notices}</div> : null}
       <div className={styles.columns} data-aside={aside ? '' : undefined}>
         <div className={styles.main}>{children}</div>
         {aside ? <aside className={styles.aside} aria-label={asideLabel}>{aside}</aside> : null}

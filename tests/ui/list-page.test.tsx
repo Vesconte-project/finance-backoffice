@@ -408,8 +408,12 @@ test('the detail says what clears the problem, or that nobody knows', () => {
   expect(panel()!.textContent).toContain('Clears when a full run completes.')
   // Outside a list and without onClose there is nothing to close.
   expect(screen.queryByRole('button', { name: 'Close panel' })).toBeNull()
-  rerender(<SidePanel title="Nightly sources" next={{ text: 'The run failed.', clearsWhen: null }} />)
-  expect(panel()!.textContent).toContain('What clears it is not known.')
+  for (const clearsWhen of [null, '', '  ']) {
+    rerender(<SidePanel title="Nightly sources" next={{ text: 'The run failed.', clearsWhen }} />)
+    expect(panel()!.textContent).toContain('What clears it is not known.')
+  }
+  rerender(<SidePanel title="Nightly sources" next={{ text: 'The run failed.' }} />)
+  expect(panel()!.textContent).not.toMatch(/clears/i)
 })
 
 const select = (name: string) => screen.getByRole<HTMLSelectElement>('combobox', { name })
@@ -559,4 +563,99 @@ test('a cell without a value says so, whatever its column forgot', () => {
     { key: 'key', label: 'Key', render: row => row.key }, { key: 'value', label: 'Value', render: row => row.value },
   ]} />)
   expect(screen.getAllByRole('cell').map(cell => cell.textContent)).toEqual([...Array(6).fill('Not known'), '0'])
+})
+
+test('past the end of a list that has nothing left, the page and its bar agree', () => {
+  window.history.replaceState(null, '', '/operations?q=none&offset=75')
+  render(<List mode="server" rows={[]} footer={<Pagination mode="offset" offset={75} limit={25} count={0} total={0} />} />)
+  expect(screen.getByRole('heading', { name: 'This page is past the end' })).toBeTruthy()
+  const pages = screen.getByRole('navigation', { name: 'Pages' })
+  expect(pages.textContent).toBe('No rowsFirst page')
+  expect(within(pages).getByRole('link', { name: 'First page' }).getAttribute('href')).toBe('/operations?q=none')
+})
+
+const step = (name: string) => screen.queryByRole('link', { name }) ?? screen.getByRole<HTMLButtonElement>('button', { name })
+const pagesOf = (total: number) => <Pagination mode="offset" offset={0} limit={3} count={3} total={total} />
+
+test('the page steps wait while the server reads a filter', () => asInBrowser(async () => {
+  const user = userEvent.setup()
+  render(<Slow><List mode="server" filters={TWO} footer={pagesOf(9)} /></Slow>)
+  expect(step('Next page').getAttribute('href')).toBe('/operations?offset=3')
+  await user.selectOptions(select('State'), 'failed')
+  await waitFor(() => expect(step('Next page').hasAttribute('disabled')).toBe(true))
+  await user.click(step('Next page'))
+  await waitFor(() => expect(window.location.search).toBe('?state=failed'))
+  await waitFor(() => expect(step('Next page').getAttribute('href')).toBe('/operations?state=failed&offset=3'))
+  expect(select('State').value).toBe('failed')
+}))
+
+test('the page steps wait for the text just typed', () => asInBrowser(async () => {
+  const user = userEvent.setup()
+  render(<Slow><List mode="server" footer={pagesOf(9)} /></Slow>)
+  await user.type(screen.getByRole('textbox', { name: 'Filter pipelines' }), 'abc')
+  expect(router.replace).not.toHaveBeenCalled()
+  expect(step('Next page').hasAttribute('disabled')).toBe(true)
+  await user.click(step('Next page'))
+  await waitFor(() => expect(step('Next page').getAttribute('href')).toBe('/operations?q=abc&offset=3'), { timeout: 2000 })
+  expect(window.location.search).toBe('?q=abc')
+}))
+
+test('steps by cursor wait too, and moving through the rows does not stop them', async () => {
+  window.history.replaceState(null, '', '/operations?selected=dataops-daily')
+  const user = userEvent.setup()
+  render(<List mode="server" footer={<Pagination mode="cursor" nextCursor="c1" />} />)
+  rowOf('Nightly sources').focus()
+  await user.keyboard('{ArrowDown}')
+  expect(step('Older').getAttribute('href')).toBe('/operations?cursor=c1')
+  await user.type(screen.getByRole('textbox', { name: 'Filter pipelines' }), 'a')
+  expect(step('Older').hasAttribute('disabled')).toBe(true)
+})
+
+test('a row opened right after typing in a server list still asks the server', async () => {
+  const user = userEvent.setup()
+  render(<List mode="server" />)
+  await user.type(screen.getByRole('textbox', { name: 'Filter pipelines' }), 'fx')
+  vi.mocked(History.prototype.pushState).mockClear()
+  await user.click(rowOf('Exchange rates'))
+  expect(router.push).toHaveBeenCalledExactlyOnceWith('/operations?selected=fx-daily&q=fx', { scroll: false })
+  expect(History.prototype.pushState).not.toHaveBeenCalled()
+})
+
+test('a list that is gone listens to no more clicks', () => {
+  const added = vi.spyOn(document, 'addEventListener')
+  const removed = vi.spyOn(document, 'removeEventListener')
+  function Reader() { useUrlParams(); return null }
+  const { unmount } = render(<Reader />)
+  const clicks = added.mock.calls.filter(([type, listener]) => type === 'click' && listener.toString().includes('a[href]'))
+  expect(clicks).toHaveLength(1)
+  unmount()
+  expect(removed.mock.calls.filter(call => call[0] === 'click' && call[1] === clicks[0][1] && call[2] === clicks[0][2])).toHaveLength(1)
+})
+
+test.each(['?q=x', '?offset=50', '?selected=fx-daily', ''])('a failed read is never an empty list, with the address "%s"', search => {
+  window.history.replaceState(null, '', `/operations${search}`)
+  render(<List mode="server" rows={[]} footer={pagesOf(0)} failed={<PromptPanel tone="error" label="Not read" title="Pipelines could not be read" />} />)
+  expect(screen.getAllByRole('heading').map(node => node.textContent)).toEqual(['Pipelines could not be read'])
+  expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull()
+  expect(screen.getByRole('search', { name: 'Filters' })).toBeTruthy()
+  expect(document.body.textContent).not.toMatch(/0 shown|Not in this list/)
+})
+
+test('between the phone and 1440 px, what the detail covers is out of reach until it closes', async () => {
+  width = 1000
+  // The panel covers from 600 px. Only the segments are behind it.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect(this: Element) {
+    if (this.matches('aside')) return new DOMRect(600, 40, 400, 700)
+    return this.closest('[role="search"]') && !this.matches('input[type="text"], select') ? new DOMRect(700, 50, 80, 28) : new DOMRect(16, 50, 600, 28)
+  })
+  const user = userEvent.setup()
+  render(<List />)
+  const covered = () => [...document.querySelectorAll('[inert]')].map(node => node.closest('[role="search"]') !== null)
+  expect(covered()).toEqual([])
+  await user.click(rowOf('Feature build'))
+  expect(covered().length).toBeGreaterThan(0)
+  expect(covered()).not.toContain(false)
+  expect(screen.getByRole('textbox', { name: 'Filter pipelines' }).closest('[inert]')).toBeNull()
+  await user.keyboard('{Escape}')
+  expect(covered()).toEqual([])
 })

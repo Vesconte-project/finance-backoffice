@@ -52,7 +52,7 @@ export default function SidePanel({ title, identifier, status, meta, next, child
         <div className={styles.next}>
           <p>{next.text}</p>
           {next.clearsWhen === undefined ? null : (
-            <p className={styles.clears}>{next.clearsWhen === null ? 'What clears it is not known.' : `Clears when ${lowerFirst(next.clearsWhen)}.`}</p>
+            <p className={styles.clears}>{next.clearsWhen?.trim() ? `Clears when ${lowerFirst(next.clearsWhen)}.` : 'What clears it is not known.'}</p>
           )}
           {next.action || next.secondary ? <div className={styles.actions}>{next.action}{next.secondary}</div> : null}
         </div>
