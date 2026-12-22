@@ -5,9 +5,10 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
 import type { Column } from '@/components/ui/table-view'
+import { runDuration } from '@/lib/ops/runs'
 import { flowOptions, STATE_OPTIONS, type RunRow, type RunsPage } from '@/lib/operations/runs'
 import type { FilterSpec } from '@/lib/ui/filters'
-import { RunTime } from './cells'
+import { PhoneWords, RunTime } from './cells'
 import ForgetSelected from './ForgetSelected'
 import { PhoneReading } from './Reading'
 import RefreshButton from './RefreshButton'
@@ -21,8 +22,8 @@ export const runColumns = (now: string): Column<RunRow>[] => [
   { key: 'flow', label: 'Flow', strong: true, rowHeader: true, phone: 'title', render: run => run.flowName ?? <MissingValue reason="not_recorded" /> },
   { key: 'started', label: 'Started', width: 170, mono: true, phone: 'start', phoneLabel: '', render: run => run.group === 'late'
     ? <><span className={panel.words}>Due </span><Timestamp value={run.expectedAt} format="time" now={now} missing="not_recorded" /></>
-    : <Timestamp value={run.startedAt} format="time" now={now} missing="not_recorded" /> },
-  { key: 'duration', label: 'Duration', width: 170, mono: true, phone: 'end', phoneLabel: '', render: run => <RunTime run={run} now={now} /> },
+    : <>{run.startedAt ? null : <PhoneWords>Started</PhoneWords>}<Timestamp value={run.startedAt} format="time" now={now} missing="not_recorded" /></> },
+  { key: 'duration', label: 'Duration', width: 170, mono: true, phone: 'end', phoneLabel: '', render: run => <>{runDuration(run) ? null : <PhoneWords>Duration</PhoneWords>}<RunTime run={run} now={now} /></> },
 ]
 
 /** `selected` and `flow`: as the address has them. A run that is not listed is said, and opens nothing. */
@@ -47,6 +48,7 @@ export default function RunList({ page, now, selected, flow }: { page: RunsPage;
       </>}
       failed={!rows.length && latest === null ? <PromptPanel tone="error" label="Error" title="Runs could not be read" description="No list that came back proves anything." action={<RefreshButton variant="primary" />} /> : undefined}
       empty={<PromptPanel tone="empty" label="Runs" title="No runs returned" description="Prefect returned no recent run." />}
+      noMatch={{ title: 'No run matches', description: latest === null ? 'The latest runs were not read.' : 'Only the latest runs were read.' }}
       footer={<p className={styles.notes}>{rows.length} {rows.length === 1 ? 'run' : 'runs'} read{more ? ', more may exist' : ''}. Filters apply to the runs read, not to all history. Completed means the run ended. It does not prove new data.</p>}
     />
   )

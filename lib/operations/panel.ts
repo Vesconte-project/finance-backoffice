@@ -17,7 +17,7 @@ const ENDED_WELL = ['fresh', 'success']
 export type RowsFact = { state: 'count'; count: number } | { state: 'builds' } | { state: 'not_measured' } | { state: 'not_known' }
 
 export function rowsReturned(row: PipelineRow): RowsFact {
-  if (row.key === 'feature-build-daily') return { state: 'builds' }
+  if (row.key === 'feature-build-daily') return { state: row.evidence.some(({ kind }) => kind.startsWith('build:')) ? 'builds' : 'not_known' }
   // The only pipeline whose number is in the receipt of the run.
   const prefix = row.key === 'trading-calendar-daily' ? 'orchestration:' : 'refresh_rows:'
   const receipts = row.evidence.filter(({ source, kind }) => source === 'source_runs' && kind.startsWith(prefix))

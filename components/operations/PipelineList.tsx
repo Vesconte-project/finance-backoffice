@@ -5,10 +5,10 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import type { Column } from '@/components/ui/table-view'
 import type { OpsPipelines, PipelineRow } from '@/lib/answers/ops-pipelines'
 import { classify, order, statusOf } from '@/lib/ops/health'
-import { effectOnReaders, pipelineName } from '@/lib/ops/pipelines'
+import { effectLabel, effectOnReaders, pipelineName } from '@/lib/ops/pipelines'
 import { listGroups, listOrder } from '@/lib/operations/list'
 import type { FilterSpec } from '@/lib/ui/filters'
-import { DataDate, LastRun, NextRun } from './cells'
+import { DataDate, LastRun, NextRun, PhoneWords } from './cells'
 import ForgetSelected from './ForgetSelected'
 import NotInThisList from './NotInThisList'
 import { SourceLines, StuckLines } from './Notices'
@@ -18,11 +18,11 @@ import { PhoneReading } from './Reading'
 export const pipelineColumns = (now: string): Column<PipelineRow>[] => [
   { key: 'health', label: 'Health', width: 166, phone: 'badge', render: row => <StatusBadge {...statusOf(row)} /> },
   { key: 'name', label: 'Pipeline', width: 138, strong: true, rowHeader: true, phone: 'title', render: row => pipelineName(row.key) },
-  { key: 'last', label: 'Last run', width: 172, mono: true, phone: 'start', phoneLabel: '', render: row => <LastRun row={row} now={now} /> },
+  { key: 'last', label: 'Last run', width: 172, mono: true, phone: 'start', phoneLabel: '', render: row => <>{row.last_run?.started_at ? null : <PhoneWords>Last run</PhoneWords>}<LastRun row={row} now={now} /></> },
   { key: 'date', label: 'Data date', width: 126, mono: true, phone: 'hidden', render: row => <DataDate row={row} now={now} /> },
   { key: 'next', label: 'Next run', width: 136, mono: true, phone: 'hidden', render: row => <NextRun row={row} now={now} /> },
   { key: 'owner', label: 'Owner', width: 110, muted: true, hideBelow: 840, phone: 'hidden', render: row => row.owner === 'unknown' ? <MissingValue reason="not_known" /> : row.owner },
-  { key: 'effect', label: 'If it fails', hideBelow: 1000, phone: 'start', phoneLabel: '', render: row => effectOnReaders(row.key) },
+  { key: 'effect', label: 'If it fails', hideBelow: 1000, phone: 'start', phoneLabel: '', render: row => <>{effectLabel(row) === 'If it fails' ? <PhoneWords>If it fails:</PhoneWords> : null}{effectOnReaders(row.key)}</> },
 ]
 
 function filtersOf(rows: readonly PipelineRow[]): FilterSpec {
@@ -48,7 +48,7 @@ export default function PipelineList({ answer, now, selected }: { answer: OpsPip
         <StuckLines answer={answer} now={now} />
         <SourceLines answer={answer} />
       </>}
-      empty={<PromptPanel tone="empty" label="Pipelines" title="No pipelines" />}
+      empty={<PromptPanel tone="empty" label="Pipelines" title="No pipelines" />} noMatch={{ title: 'No pipeline matches' }}
       footer={<NotInThisList answer={answer} now={now} />}
     />
   )

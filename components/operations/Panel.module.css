@@ -37,6 +37,18 @@
   font-family: var(--font-sans);
 }
 
+.onPhone {
+  display: none;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+}
+
+@media (max-width: 767px) {
+  .onPhone {
+    display: inline;
+  }
+}
+
 .small {
   margin: 2px 0 0;
   color: var(--text-muted);

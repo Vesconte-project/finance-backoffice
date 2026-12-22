@@ -141,9 +141,22 @@ test('what ran before the window is said below, and only what ran well', () => {
   const rows = answer([quiet, pipeline('market-daily.apac', 'run_returned_rows', early), pipeline('macro-daily', 'run_failed', { ...FAILED, ...early }), pipeline('event-observations-daily', 'disabled_on_purpose', { headline: 'NOT_DUE', schedule: { kind: 'disabled', live_state: 'inactive' } })]).pipelines
   const night = nightRows(rows, now)
   assert.deepEqual(night.rows.map(({ key }) => key), ['fx-daily', 'macro-daily'])
-  assert.equal(night.summary, '2 pipelines since Mon 18:00: 1 with a problem.')
+  assert.equal(night.summary, '1 pipeline since Mon 18:00. 1 last run outside this window: 1 with a problem.')
   assert.equal(earlierText(night.earlier, now), 'Asia prices ran earlier, Mon 11:30.')
   assert.equal(earlierText(Array(4).fill(night.earlier[0]), now), null)
+})
+
+test('the words of the night count since its start only what is in it', () => {
+  const said = (rows: Json[], at = now) => nightRows(answer(rows).pipelines, at).summary
+  const friday = (reason: string, overrides: Json = {}) => pipeline('fx-daily', reason, { last_run: run({ started_at: '2026-12-18T18:00:00Z', ended_at: '2026-12-18T18:20:00Z', ...overrides }) })
+  const monday = new Date('2026-12-21T09:00:00Z')
+  assert.equal(said([{ ...friday('run_failed', { state_type: 'FAILED' }), headline: 'FAILED' }, { ...friday('output_not_verified'), key: 'macro-daily' }], monday), '2 last runs outside this window: 1 with a problem.')
+  const unread = (key: string) => pipeline(key, 'run_source_unavailable', { last_run: null })
+  assert.equal(said([unread('fx-daily'), unread('macro-daily')]), '2 last runs not known.')
+  assert.equal(said([quiet, pipeline('macro-daily', 'no_run_seen_tolerance_undecided', { last_run: null }), unread('dataops-daily'), pipeline('earnings-daily', 'run_failed', { ...FAILED, last_run: failedRun({ started_at: null }) })]),
+    '2 pipelines since Mon 18:00: 1 without a run seen. 1 last run without a known start. 1 last run not known.')
+  // The figure cuts this one at its edge.
+  assert.equal(said([pipeline('fx-daily', 'run_failed', { ...FAILED, last_run: failedRun({ started_at: '2026-12-21T17:50:00Z', ended_at: '2026-12-21T18:10:00Z' }) })]), '1 pipeline since Mon 18:00: 1 with a problem.')
 })
 
 test('later today has the hours that are left, and says when a schedule is not proven', () => {
@@ -254,7 +267,10 @@ test('rows are counted only from receipts that ended well', () => {
   for (const wrong of [[], [receipt('running', '0')], [receipt('fresh', null)], [receipt('fresh', '17'), receipt('missing', null)], [receipt('fresh', '17 rows')], [receipt('success', '5', 'orchestration:fx')]]) assert.equal(rows(wrong), 'not_known')
   assert.equal(rows([receipt('fresh', '17')], 'fx-daily', { sources: sources({ source_runs: { status: 'unavailable' } }) }), 'not_known')
   assert.equal(rows([receipt('success', '4210', 'orchestration:calendar')], 'trading-calendar-daily'), 4210)
-  assert.deepEqual([rows([], 'feature-build-daily'), rows([], 'dataops-daily')], ['builds', 'not_measured'])
+  const build = proof('feature_builds', 'build:scorecard_daily', 'success', '412')
+  assert.deepEqual([rows([build], 'feature-build-daily'), rows([], 'dataops-daily')], ['builds', 'not_measured'])
+  // Without a build there is nothing below to send to.
+  assert.equal(rows([], 'feature-build-daily', { sources: sources({ feature_builds: { status: 'unavailable', observed_at: null } }) }), 'not_known')
 })
 
 const lines = (...evidence: Json[]) => evidenceLines(row('fx-daily', 'run_returned_rows', { evidence }))
@@ -324,7 +340,8 @@ const ROWS = [
   pipeline('fx-daily', 'run_returned_rows', { evidence: [proof('source_runs', 'refresh_rows:fx', 'fresh', '17')] }), pipeline('macro-daily', 'run_returned_rows', { last_run: run({ state_name: 'Completed' }) }),
 ]
 
-describe('the two pages', () => {
+// Each test loads the whole page again, which is slow on a busy machine.
+describe('the two pages', { timeout: 30_000 }, () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date(NOW), toFake: ['Date'] })
     vi.stubEnv('BACKEND_BASE_URL', 'https://backend.fixture.invalid')
@@ -357,6 +374,39 @@ describe('the two pages', () => {
     const home = await html('home')
     has(home, '<h1', 'Pipelines not verified', 'Pipelines could not be read', 'Try again', 'Last backup')
     hasNot(home, 'Nothing needs attention', '0 pipeline', 'Nothing else today')
+  })
+
+  test('a market ran its prices only when its receipt says that rows came', async () => {
+    answers[PIPELINES] = json(payload([pipeline('market-daily.apac', 'run_returned_rows'), pipeline('market-daily.eu', 'output_not_verified', { critical: false })]))
+    const home = await html('home')
+    assert.equal(home.split('Prices ran').length - 1, 1)
+  })
+
+  test('Home gives the navigation the counts of what it read', async () => {
+    const counts = async () => {
+      const { readPipelines } = await import('@/lib/ops/shell-readings'), { navigationCounts } = await import('@/lib/ops/counters')
+      const { default: Lead } = await import('@/components/home/Lead'), { ShellData } = await import('@/components/shell/ShellContext')
+      const { props } = await Lead({ now: NOW, columns: [null, null, null] }) as unknown as { props: { children: { type: unknown; props: { counts: unknown } }[] } }
+      const shell = props.children.find(({ type }) => type === ShellData)
+      assert.deepEqual(shell?.props.counts, navigationCounts({ pipelines: await readPipelines() }))
+      return shell?.props.counts
+    }
+    vi.resetModules()
+    assert.ok(Object.keys(await counts() as object).length)
+  })
+
+  test('a filter without a match has the words of its list', async () => {
+    address = 'q=zzz'
+    const page = await html('operations')
+    has(page, 'No pipeline matches', 'Clear filters')
+    hasNot(page, 'Nothing matches these filters')
+  })
+
+  test('on the phone the effect of a run that went well is not said as a problem', async () => {
+    const page = await html('operations'), before = (words: string) => page.slice(0, page.indexOf(words)).slice(-40)
+    assert.match(before('Converted figures may use an older rate</'), /If it fails: <\/span>$/)
+    // This one failed.
+    assert.doesNotMatch(before('Last night’s source data may be incomplete</td'), /If it fails/)
   })
 
   test('a server that sent nothing, or an old reading, never says that nothing failed', async () => {

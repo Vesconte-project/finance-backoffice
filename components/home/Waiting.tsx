@@ -8,6 +8,7 @@ import { readAccessRoles, readCoverage, readSuspended } from '@/lib/home/reading
 import { everythingIsZero, waitingRows, type WaitingRow } from '@/lib/home/waiting'
 import { JOBS_QUERY, navigationCounts } from '@/lib/ops/counters'
 import { readPendingRequests, readRecentJobs } from '@/lib/ops/shell-readings'
+import { daysBetween } from '@/lib/operations/written'
 import { answerSource } from '@/lib/ops/sources'
 import { elapsedSeconds, formatDuration } from '@/lib/ui/format'
 import { sectionOf } from './HomeLoading'
@@ -17,7 +18,7 @@ function valueOf(value: WaitingRow['value'], now: string) {
   if (!value) return null
   if ('count' in value) return `${value.count}${value.more ? '+' : ''}`
   const left = elapsedSeconds(now, value.until)
-  return <span><Timestamp value={value.until} format="day" now={now} />{left === null ? null : `, ${left < 86_400 ? formatDuration(Math.floor(left / 3600) * 3600) : `${Math.floor(left / 86_400)} d`}`}</span>
+  return <span><Timestamp value={value.until} format="day" now={now} />{left === null ? null : `, ${left < 86_400 ? formatDuration(Math.floor(left / 3600) * 3600) : `${daysBetween(now, value.until)} d`}`}</span>
 }
 
 export default async function Waiting({ userId, now }: { userId: string; now: string }) {

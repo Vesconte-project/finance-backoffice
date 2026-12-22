@@ -3,8 +3,7 @@ import RowList from '@/components/ui/RowList'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
 import type { HostBackups, HostResult } from '@/lib/operations/operational-state'
-import { writtenAt } from '@/lib/operations/written'
-import { elapsedSeconds } from '@/lib/ui/format'
+import { daysBetween, writtenAt } from '@/lib/operations/written'
 import styles from './Facts.module.css'
 
 export function Backup({ result: { result, utc }, now }: { result: HostResult; now: string }) {
@@ -17,8 +16,8 @@ export function Restore({ backups: { restore: { result, utc }, restoreMatchesBac
   if (result === 'failed') return <StatusBadge status="failed" label={`Restore failed${utc ? ` ${writtenAt(now).day(utc)}` : ''}`} />
   if (result !== 'ok') return <MissingValue reason="not_known" />
   if (matches === false) return <StatusBadge status="unknown" label="Not from a recorded backup" />
-  const seconds = elapsedSeconds(utc, now), days = seconds === null ? null : Math.floor(seconds / 86_400)
-  const day = <span><Timestamp value={utc} format="day" now={now} missing="not_recorded" />{days === null ? null : `, ${days === 0 ? 'today' : `${days} d ago`}`}</span>
+  const days = utc === null ? -1 : daysBetween(utc, now)
+  const day = <span><Timestamp value={utc} format="day" now={now} missing="not_recorded" />{days < 0 ? null : `, ${days === 0 ? 'today' : `${days} d ago`}`}</span>
   return matches === null ? <span className={styles.stack}>{day}<MissingValue reason="not_known" label="Backup not known" /></span> : day
 }
 

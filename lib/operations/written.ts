@@ -9,3 +9,9 @@ export function writtenAt(now: Clock): Written {
   }
   return { time: as('time'), day: as('day'), duration: formatDuration }
 }
+
+/** The days between two dates of the calendar, in UTC as every date here is written: yesterday is 1 even less than 24 hours ago. */
+export function daysBetween(from: string, to: string): number {
+  const day = (value: string) => Math.floor(Date.parse(value) / 86_400_000)
+  return day(to) - day(from)
+}

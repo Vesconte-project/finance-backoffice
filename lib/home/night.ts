@@ -2,6 +2,7 @@ import type { NightRow, NightRun } from '@/components/ui/NightTimeline'
 import type { PipelineRow } from '../answers/ops-pipelines'
 import { classify, isRunning, readReason, statusOf } from '../ops/health'
 import { pipelineName } from '../ops/pipelines'
+import { placeRun, timeScale, type TimeScale } from '../ui/scale'
 import { writtenAt } from '../operations/written'
 
 // "Last night": from 18:00 UTC to now. Until it has three hours, the window of today keeps
@@ -29,19 +30,34 @@ export function nightRun(row: PipelineRow): NightRun {
 
 export type Night = { rows: NightRow[]; earlier: { key: string; name: string; at: string }[]; summary: string }
 
+// What the figure shows, in words. Only what falls in the window is counted since it began.
+function summaryOf(items: readonly { row: PipelineRow; run: NightRun }[], scale: TimeScale, from: string): string {
+  const isInside = ({ run }: typeof items[number]) => placeRun(run, scale) !== null || scale.at(run.start) !== null
+  const timed = items.filter(({ run }) => run.start), untimed = items.filter(({ run }) => !run.start)
+  const say = (some: typeof items, one: string, many: string, rest: string) => {
+    if (!some.length) return []
+    const states = ([['failed', 'with a problem'], ['unseen', 'without a run seen'], ['running', 'running']] as const)
+      .map(([state, words]) => [some.filter(({ run }) => run.state === state).length, words] as const).filter(([count]) => count > 0).map(([count, words]) => `${count} ${words}`)
+    return [`${some.length} ${some.length === 1 ? one : many} ${rest}${states.length ? `: ${states.join(', ')}` : ''}.`]
+  }
+  return [
+    ...say(timed.filter(isInside), 'pipeline', 'pipelines', `since ${from}`),
+    ...say(timed.filter(item => !isInside(item)), 'last run', 'last runs', 'outside this window'),
+    ...say(untimed.filter(({ row }) => row.last_run), 'last run', 'last runs', 'without a known start'),
+    ...say(untimed.filter(({ row }) => !row.last_run), 'last run', 'last runs', 'not known'),
+  ].join(' ')
+}
+
 export function nightRows(pipelines: readonly PipelineRow[], now: Date): Night {
-  const { from } = nightWindow(now)
+  const { from, to } = nightWindow(now), scale = timeScale(from, to)!
   const all = pipelines.filter(row => classify(row).group !== 'off').map(row => ({ row, run: nightRun(row) }))
   // Only what ran well leaves the figure: any other end keeps its row and its word.
   const isEarlier = ({ run }: typeof all[number]) => run.state === 'ran' && Date.parse(run.end ?? run.start!) < Date.parse(from)
   const shown = all.filter(item => !isEarlier(item))
-  const count = (...states: NightRun['state'][]) => shown.filter(({ run }) => states.includes(run.state)).length
-  const said = [[count('failed'), 'with a problem'], [count('unseen'), 'without a run seen'], [count('running'), 'running']] as const
-  const parts = said.filter(([number]) => number > 0).map(([number, words]) => `${number} ${words}`)
   return {
     rows: shown.map(({ row, run }) => ({ key: row.key, label: pipelineName(row.key), href: `/operations?selected=${encodeURIComponent(row.key)}`, runs: [run] })),
     earlier: all.filter(isEarlier).map(({ row, run }) => ({ key: row.key, name: pipelineName(row.key), at: run.start! })).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
-    summary: `${shown.length} ${shown.length === 1 ? 'pipeline' : 'pipelines'} since ${writtenAt(now).time(from)}${parts.length ? `: ${parts.join(', ')}` : ''}.`,
+    summary: summaryOf(shown, scale, writtenAt(now).time(from)!),
   }
 }
 

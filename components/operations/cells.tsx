@@ -11,6 +11,9 @@ import styles from './Panel.module.css'
 
 // The values of a pipeline or a run that its list and its panel share.
 
+/** What the header of a column says on a wide screen, where a value alone would mislead. */
+export const PhoneWords = ({ children }: { children: string }) => <span className={styles.onPhone}>{children} </span>
+
 /** When it started and how long it took. The run before it is not served. */
 export function LastRun({ row, now }: { row: PipelineRow; now: string }) {
   const run = row.last_run
