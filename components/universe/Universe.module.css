@@ -1,0 +1,72 @@
+/* A fact beside a name, such as the state in the registry. */
+.aside {
+  margin-left: 8px;
+  color: var(--text-muted);
+}
+
+.quiet {
+  color: var(--text-muted);
+}
+
+.mono {
+  font-size: 12px;
+  font-family: var(--font-mono);
+}
+
+/* Why a button beside it is off. */
+.why {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+}
+
+/* Beside the mark of the same domain. It wraps where the detail is narrow. */
+.uncounted {
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  white-space: normal;
+}
+
+.review {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.followed {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.onPhone {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .onPhone {
+    display: inline;
+    margin-left: 8px;
+  }
+
+  .aside {
+    display: block;
+    margin-left: 0;
+  }
+}
+
+.entry {
+  display: block;
+}
