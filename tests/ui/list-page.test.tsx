@@ -351,6 +351,16 @@ test('nothing matches: the list says so and clears the filters', async () => {
   expect(window.location.search).toBe('?selected=fx-daily')
 })
 
+test('a list can say in its own words what its filters did not find', () => {
+  window.history.replaceState(null, '', '/operations?q=zzz')
+  const { rerender } = render(<List />)
+  expect(screen.getByRole('heading', { name: 'Nothing matches these filters' })).toBeTruthy()
+  rerender(<List noMatch={{ title: 'No run matches', description: 'Only the latest runs were read.' }} />)
+  expect(screen.getByRole('heading', { name: 'No run matches' })).toBeTruthy()
+  expect(screen.getByText('Only the latest runs were read.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Clear filters' })).toBeTruthy()
+})
+
 test('nothing read is not the same as nothing found', () => {
   render(<List rows={[]} />)
   expect(screen.getByRole('heading', { name: 'No pipelines' })).toBeTruthy()
