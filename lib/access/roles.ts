@@ -16,7 +16,7 @@ const IGNORED = {
 const BRIEF = new Map([
   ['The user is suspended', 'User suspended'], ['The user is deleted', 'User deleted'], ['Adds nothing to an administrator', 'Adds nothing to an admin'],
   [IGNORED.policy_version_mismatch, 'Other policy version'], [IGNORED.digest_mismatch, 'Signature does not match'], [IGNORED.unknown_permission, 'Unknown permission'], [IGNORED.malformed, 'Permissions not readable'],
-  ['Does not open the backoffice on its own', 'No backoffice on its own'], ['Not known if it opens the backoffice', 'Role not read'],
+  ['Does not open the backoffice on its own', 'Not enough for the backoffice'], ['Not known if it opens the backoffice', 'In effect, role not read'],
 ])
 export const brief = (words: string): string => BRIEF.get(words) ?? words
 export const ignoredText = ({ ignored_reason: reason }: AccessRole): string => reason ? IGNORED[reason] : 'Cause not known'

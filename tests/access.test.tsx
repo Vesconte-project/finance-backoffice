@@ -336,6 +336,14 @@ test('a cut or empty answer about access is never taken as whole', async () => {
     expect(screen.getByRole('link', { name: 'Clear filters' }).getAttribute('href')).toBe('/access/admins')
     cleanup()
   }
+  // When nothing was cut they are lists like any other.
+  for (const [state, name] of [['expired', 'Expired'], ['scheduled', 'Scheduled'], ['revoked', 'Revoked']]) {
+    answer = () => Response.json(access([role('founder-admin')], [grant(1), grant(2, { user_id: OTHER, state, effective: false })]))
+    await admins({ state })
+    expect(within(screen.getByRole('grid', { name: 'Administrative access' })).getAllByRole('row').slice(1).map(row => within(row).getAllByRole('gridcell')[1].textContent)).toEqual([name])
+    cleanup()
+  }
+  answer = () => Response.json(access([role('founder-admin')], [grant(1)], { grants_truncated: true }))
   await admins({ state: 'active' })
   expect(screen.getAllByRole('rowheader').length).toBeGreaterThan(0)
   cleanup()
@@ -471,6 +479,8 @@ test('a limit of requests waits, and only a click sends again', async () => {
   expect(again().disabled).toBe(true)
   act(() => { vi.advanceTimersByTime(20_000) })
   expect(again().disabled).toBe(false)
+  expect(text()).toContain('You can try again')
+  expect(text()).not.toContain('Wait 20 seconds')
   expect(calls).toHaveLength(1)
   await act(async () => { fireEvent.click(again()) })
   expect(calls).toHaveLength(2)
