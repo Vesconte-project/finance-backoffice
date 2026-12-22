@@ -3,7 +3,7 @@ import { join, relative } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, test } from 'vitest'
 
-type Rule = 'literal-colour' | 'inline-colour' | 'unknown-token' | 'font-family' | 'font-weight' | 'icon-set' | 'stylesheet' | 'native-dialog' | 'old-brand'
+type Rule = 'literal-colour' | 'inline-colour' | 'unknown-token' | 'font-family' | 'font-weight' | 'icon-set' | 'stylesheet' | 'remote-sheet' | 'native-dialog' | 'old-brand'
 
 /**
  * What the old pages still break. This list only shrinks: a new breach fails, and so does
@@ -49,7 +49,7 @@ const COLOUR_PROPERTY = /^(?:--.*|.*colou?r|background.*|border.*|outline.*|fill
 const OLD_BRAND = /spy[\s_-]?signal/i
 const DIALOGS = new Set(['confirm', 'alert', 'prompt'])
 const NOT_A_COLOUR = /radius|width|style$|collapse|spacing|size|position|repeat/i
-const ICON_PACKAGE = /^(?![./]|@\/).*(?:lucide|icons?(?:$|[/-])|fontawesome|phosphor)/i
+const ICON_PACKAGE = /^(?![./]|@\/).*(?:lucide|icons?(?:$|[/-])|feather|fontawesome|phosphor)/i
 const WEIGHT = /^(?:400|500|normal|inherit)$/
 
 const isColour = (name: string) => COLOUR_PROPERTY.test(name) && !NOT_A_COLOUR.test(name)
@@ -62,6 +62,7 @@ const unknownToken = (text: string, known: ReadonlySet<string>) => [...text.matc
 function cssBreaches(source: string, shared: ReadonlySet<string>): Set<Rule> {
   const found = new Set<Rule>()
   if (unknownToken(source.replace(/\/\*[\s\S]*?\*\//g, ' '), new Set([...shared, ...variablesIn(source)]))) found.add('unknown-token')
+  if (/@import\s+(?:url\(\s*)?["']?(?:[a-z]+:)?\/\//i.test(source.replace(/\/\*[\s\S]*?\*\//g, ' '))) found.add('remote-sheet')
   const css = source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/url\((?:"[^"]*"|'[^']*'|[^)]*)\)/g, ' ')
   // A declaration ends in ; or }. A selector such as `a:hover {` ends in { and is not one.
   for (const [, name, value] of css.matchAll(/(?<=^|[{};\s])(--[\w-]+|[a-z-]+)\s*:\s*([^{};]+)(?=[;}])/gi)) {
@@ -77,6 +78,10 @@ function cssBreaches(source: string, shared: ReadonlySet<string>): Set<Rule> {
   return found
 }
 
+/**
+ * Known limits: `window` kept in another name, `setAttribute` with a colour, and a colour read
+ * from a property of a constant. Those are left to review.
+ */
 function scriptBreaches(source: string, file: string, shared: ReadonlySet<string>): Set<Rule> {
   const found = new Set<Rule>()
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, /x$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
@@ -118,7 +123,9 @@ function scriptBreaches(source: string, file: string, shared: ReadonlySet<string
         for (const value of values.get(node.text) ?? []) visit(value, context)
       }
     }
-    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && file !== ICONS && ICON_PACKAGE.test(node.moduleSpecifier.text)) found.add('icon-set')
+    const source = ts.isImportDeclaration(node) || ts.isExportDeclaration(node) ? node.moduleSpecifier
+      : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword ? node.arguments[0] : undefined
+    if (source && ts.isStringLiteralLike(source) && file !== ICONS && ICON_PACKAGE.test(source.text)) found.add('icon-set')
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
       const target = bare(node.left)
       const property = keyOf(target)
@@ -233,6 +240,11 @@ describe('the guard catches', () => {
     ['a second icon set', 'a.tsx', "import { FaCheck } from 'react-icons/fa'", 'icon-set'],
     ['a scoped icon set', 'a.tsx', "import { CheckIcon } from '@heroicons/react/24/outline'", 'icon-set'],
     ['an icon that does not go through Icon', 'components/ui/A.tsx', "import { Check } from 'lucide-react'", 'icon-set'],
+    ['an icon set under a plain name', 'a.tsx', "import { Check } from 'react-feather'", 'icon-set'],
+    ['an icon exported again', 'components/ui/A.ts', "export { Check } from 'lucide-react'", 'icon-set'],
+    ['an icon set loaded later', 'a.ts', "const icons = import('lucide-react')", 'icon-set'],
+    ['a sheet from another site', 'a.module.css', '@import url("https://fonts.example.com/a.css");', 'remote-sheet'],
+    ['a sheet from another site, without url()', 'a.module.css', "@import '//fonts.example.com/a.css';", 'remote-sheet'],
     ['another stylesheet language', 'a.module.scss', '.a { color: var(--text) }', 'stylesheet'],
     ['a colour token that does not exist', 'a.module.css', '.a { color: var(--up); }', 'unknown-token'],
     ['a token of the old sheet', 'a.module.css', '.a { color: var(--muted); }', 'unknown-token'],

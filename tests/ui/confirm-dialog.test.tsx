@@ -185,3 +185,16 @@ test('a whole region needs its word, exactly', async () => {
   await user.type(field, 'EUROPE{Enter}')
   expect(onConfirm).toHaveBeenCalledTimes(1)
 })
+
+test('a failure that was answered stays a failure after the time limit', async () => {
+  const request = pending()
+  render(<Page onConfirm={request.onConfirm} timeoutSeconds={60} />)
+  await open()
+  vi.useFakeTimers()
+  fireEvent.click(button('Start dry run'))
+  await request.answer({ outcome: 'failed', message: 'The backend did not accept it.' })
+  expect(screen.getByText('It was not sent')).toBeTruthy()
+  act(() => { vi.advanceTimersByTime(120_000) })
+  expect(screen.getByText('It was not sent')).toBeTruthy()
+  expect(screen.queryByText("We don't know if it was sent")).toBeNull()
+})
