@@ -1,9 +1,14 @@
 'use client'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useOperation } from '@/lib/admin-api/client'
-import { healthLabel, parseWeeklyHealth } from '@/lib/atlas-weekly-admin'
+import { parseWeeklyHealth, type WeeklyHealth } from '@/lib/atlas-weekly-admin'
 import { RelationshipMapCoveragePanel } from '@/components/relationship-map/RelationshipMapCoveragePanel'
 import { RelationshipMapFrontierPanel } from '@/components/relationship-map/RelationshipMapFrontierPanel'
+
+const healthLabel: Record<WeeklyHealth['status'], string> = {
+  current: 'Up to date', stale: 'Behind expected week', missing: 'No closed week published',
+  calendar_unavailable: 'Expected close unavailable', unknown: 'Not verified',
+}
 
 type WorkspaceTab = 'source-health' | 'coverage' | 'frontier'
 export function RelationshipMapHealthWorkspace({ adminActor }: { adminActor: string }) {
