@@ -1,0 +1,81 @@
+.track {
+  position: relative;
+  display: inline-flex;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.option,
+.bubble {
+  border-radius: var(--radius-chip);
+}
+
+.option {
+  position: relative;
+  width: auto;
+  padding: 0 9px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: 400 12px/18px var(--font-sans);
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.option:hover {
+  color: var(--text);
+}
+
+.option[aria-checked='true'] {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.option[aria-checked='true'],
+.bubble {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.bubble {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  visibility: hidden;
+}
+
+/* Once placed, the bubble carries the selection and slides between options. */
+.track[data-placed] .bubble {
+  visibility: visible;
+  transition:
+    transform var(--motion-segment) var(--ease),
+    width var(--motion-segment) var(--ease);
+}
+
+.track[data-placed] .option[aria-checked='true'] {
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (max-width: 767px) {
+  .track {
+    height: 40px;
+  }
+
+  .option {
+    flex: 1;
+    font-size: 13px;
+  }
+}
+
+@media (forced-colors: active) {
+  .option[aria-checked='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

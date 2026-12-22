@@ -1,0 +1,44 @@
+.list {
+  --fact-label: 112px;
+  --fact-row: 26px;
+
+  margin: 0;
+}
+
+.list[data-label-width='96'] {
+  --fact-label: 96px;
+  --fact-row: 28px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--fact-label) minmax(0, 1fr);
+}
+
+.label,
+.value {
+  display: flex;
+  align-items: center;
+  min-height: var(--fact-row);
+  margin: 0;
+}
+
+.label {
+  color: var(--text-muted);
+}
+
+.value {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}

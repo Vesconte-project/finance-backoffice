@@ -1,0 +1,28 @@
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.link[data-kind='action'] {
+  color: var(--link);
+}
+
+.link[data-kind='action']:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link[data-kind='object'] {
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--text);
+}
+
+.link[data-kind='object']:hover {
+  border-color: var(--text);
+}
+
+.link:focus-visible {
+  border-radius: var(--radius-missing);
+  outline-offset: 2px;
+}

@@ -1,0 +1,186 @@
+.group {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.label {
+  margin: 0;
+  color: var(--text-muted);
+  font: 400 12px/18px var(--font-sans);
+}
+
+.box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 6px 0 8px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.box:hover {
+  border-color: var(--text-muted);
+}
+
+.box[data-size='confirm'] {
+  height: 32px;
+}
+
+.box[data-invalid] {
+  border-color: var(--down);
+}
+
+.box:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.input,
+.native {
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 400 13px/18px var(--font-sans);
+}
+
+/* The box draws the focus for the field inside it. */
+.input:focus-visible,
+.native:focus-visible {
+  outline: 0;
+}
+
+.input {
+  flex: 1;
+  width: 128px;
+  padding: 0;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.box:has(:disabled) {
+  border-color: var(--line);
+  background: var(--surface-soft);
+}
+
+.input:disabled,
+.native:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.shortcut {
+  display: inline-flex;
+}
+
+.note {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font: 400 12px/16px var(--font-sans);
+}
+
+/* Red text is too faint on a dark dialog, so the mark is red and the words are not. */
+.note[data-error] {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text);
+}
+
+.select {
+  gap: 0;
+  padding: 0;
+}
+
+.inner {
+  margin: 0;
+  padding-left: 9px;
+  color: var(--text-muted);
+  font: 400 13px/18px var(--font-sans);
+  white-space: nowrap;
+}
+
+.native {
+  flex: 1;
+  width: auto;
+  max-width: 150px;
+  padding: 0 24px 0 5px;
+  border-radius: var(--radius-control);
+  appearance: none;
+  cursor: pointer;
+}
+
+.native option {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.chevron {
+  position: absolute;
+  right: 6px;
+  pointer-events: none;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--text-small);
+  font: 400 13px/18px var(--font-sans);
+  cursor: pointer;
+}
+
+.checkInput {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.checkInput:focus-visible {
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .box {
+    height: 40px;
+  }
+
+  .box[data-size='confirm'] {
+    height: 44px;
+  }
+
+  /* Below 16px, iOS zooms the page when a field takes the focus. */
+  .input,
+  .native {
+    font-size: 16px;
+  }
+
+  .native {
+    max-width: none;
+  }
+
+  .shortcut {
+    display: none;
+  }
+
+  .check {
+    min-height: 40px;
+  }
+}

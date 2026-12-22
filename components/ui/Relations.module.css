@@ -1,0 +1,59 @@
+.trunk {
+  position: relative;
+  margin: 0;
+  padding: 0 0 0 20px;
+  list-style: none;
+}
+
+.branch {
+  position: relative;
+  padding: 3px 0 5px;
+}
+
+.branch::before,
+.branch::after {
+  position: absolute;
+  left: -16px;
+  content: '';
+}
+
+.branch::before {
+  top: 12px;
+  width: 11px;
+  border-top: 1px solid var(--line-strong);
+}
+
+.branch::after {
+  top: -4px;
+  bottom: -4px;
+  border-left: 1px solid var(--line-strong);
+}
+
+.branch:last-child::after {
+  bottom: auto;
+  height: 16px;
+}
+
+.relation {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.object {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 20px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.note {
+  color: var(--text-muted);
+}
