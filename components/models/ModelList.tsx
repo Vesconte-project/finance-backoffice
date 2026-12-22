@@ -7,11 +7,11 @@ import type { Column } from '@/components/ui/table-view'
 import type { ModelPointer } from '@/lib/models/pointers'
 import styles from './models.module.css'
 
-const said = (value: string | null) => value ?? <MissingValue reason="not_recorded" />
+const said = (value: string | null, className = styles.whole) => value ? <span className={className} title={value}>{value}</span> : <MissingValue reason="not_recorded" />
 
 const columns = (now: string): Column<ModelPointer & { index: number }>[] => [
   { key: 'strategy', label: 'Strategy', rowHeader: true, strong: true, phone: 'title', render: row => said(row.strategy) },
-  { key: 'universe', label: 'Universe', width: 180, phone: 'badge', render: row => said(row.universe) },
+  { key: 'universe', label: 'Universe', width: 180, phone: 'badge', render: row => said(row.universe, styles.beside) },
   { key: 'model', label: 'Model', width: 240, mono: true, phone: 'start', phoneLabel: '', render: row => said(row.model) },
   { key: 'since', label: 'Active since, UTC', width: 160, mono: true, phone: 'end', phoneLabel: 'Since', render: row => <Timestamp value={row.since} format="datetime" now={now} missing="not_recorded" /> },
 ]
