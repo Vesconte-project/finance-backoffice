@@ -11,7 +11,8 @@ const same = (given: string | string[] | undefined, wanted: ParamChanges[string]
 /** Where to go instead, when `given` has something that is not in `wanted`. Null: the address is right. */
 export function cleanAddress(path: string, given: Params, wanted: ParamChanges): string | null {
   const names = new Set([...Object.keys(given), ...Object.keys(wanted)])
-  return [...names].every(name => same(given[name], wanted[name] ?? null)) ? null : `${path}${changedSearch('', wanted)}`
+  // The names are free: `constructor` is not one of the wanted.
+  return [...names].every(name => same(given[name], Object.hasOwn(wanted, name) ? wanted[name] : null)) ? null : `${path}${changedSearch('', wanted)}`
 }
 
 /** The value as a rule of the operations writes it. Null: the rule refuses it. */
