@@ -14,7 +14,7 @@ type Params = Record<string, Param>
 
 export type Operation = {
   access: 'read' | 'write'
-  // Whether /api/admin answers it. An answer goes to the browser as the backend wrote it, free
+  // Whether /api/admin answers it. A read goes to the browser as the backend wrote it, free
   // text included, so a read that a page makes with `readState` stays on the server.
   browser: boolean
   method: 'GET' | 'POST'
@@ -30,9 +30,12 @@ export type Operation = {
   maxBodyBytes: number
   // The answer goes through as it comes, with its audit headers.
   stream: boolean
+  // The fields of the answer of a write that go to the browser. The backend repeats free text
+  // there, such as the reason of an earlier rejection. Empty for a read and for a stream.
+  answer: readonly string[]
 }
 
-const DEFAULTS = { params: {}, query: {}, fixed: {}, body: {}, maxBodyBytes: 0, stream: false }
+const DEFAULTS = { params: {}, query: {}, fixed: {}, body: {}, maxBodyBytes: 0, stream: false, answer: [] }
 type Empty = Record<never, never>
 
 function read<const P extends Params = Empty, const Q extends Params = Empty, const B extends boolean = false>(path: Operation['path'],
@@ -41,8 +44,11 @@ function read<const P extends Params = Empty, const Q extends Params = Empty, co
     Omit<Operation, 'access' | 'browser' | 'params' | 'query' | 'body'> & { access: 'read'; browser: B; params: P; query: Q; body: Empty }
 }
 
+// A write without the fields of its answer, or `stream`, does not compile.
+type Answered = { answer: readonly [string, ...string[]]; stream?: never } | { stream: true; answer?: never }
+
 function write<const P extends Params = Empty, const B extends Shape = Empty>(path: Operation['path'],
-  options: { params?: P; body?: B; maxBodyBytes?: number; permissions?: string[]; stream?: boolean } = {}) {
+  options: { params?: P; body?: B; maxBodyBytes?: number; permissions?: string[] } & Answered) {
   return { ...DEFAULTS, access: 'write' as const, browser: true, method: 'POST' as const, path, permissions: [`POST ${path}`], maxBodyBytes: 8192, ...options } as unknown as
     Omit<Operation, 'access' | 'params' | 'query' | 'body'> & { access: 'write'; params: P; query: Empty; body: B }
 }
@@ -68,6 +74,8 @@ const listing = { region: required(string(region)), exchange: string(exchange) }
 // that exists, whatever it is.
 const newListing = { ...listing, region: required(string(oneOf(...REGIONS.map(([code]) => code)))) }
 const cursor = text(2048)
+// Of TickerRequestResponse and TickerRemoveResponse, without `validation_reason`.
+const entryAnswer = ['result', 'status', 'registry_key', 'ticker', 'region', 'exchange', 'normalized_symbol', 'validation_flow_run_id', 'backfill_flow_run_id'] as const
 const eventStatus = oneOf('reported', 'estimated', 'scheduled', 'unknown')
 const statements = { statementType: oneOf('income_statement', 'balance_sheet', 'cash_flow'), periodType: oneOf('annual', 'quarterly'), lineItemId: text(), latestOnly: flag, limit: limit(1000) }
 
@@ -104,7 +112,7 @@ export const OPERATIONS = {
   'data-ops.jobs.detail': read('/v1/admin/analyst/data-ops/rebuild-jobs/{job_id}', { params: jobId }),
   // The backend defaults are a real run over the whole domain. The backoffice only asks
   // for a preview, over a stated scope and dates.
-  'data-ops.jobs.create': write('/v1/admin/analyst/data-ops/rebuild-jobs', { body: {
+  'data-ops.jobs.create': write('/v1/admin/analyst/data-ops/rebuild-jobs', { answer: ['job_id', 'status'], body: {
     domain: required(choice(...REPAIRABLE_DOMAINS)),
     mode: required(choice(...REPAIR_MODES)),
     dry_run: required(onlyTrue),
@@ -140,9 +148,9 @@ export const OPERATIONS = {
   'tickers.corporate-actions': ticker('corporate-actions', { actionType: oneOf('dividend', 'split'), asOf: date, latestOnly: flag, limit: limit(500) }),
   'tickers.earnings-events': ticker('earnings-events', { eventStatus, fiscalPeriod: text(), latestOnly: flag, limit: limit(1000) }),
   'tickers.earnings-events.latest': ticker('earnings-events/latest', { eventStatus, fiscalPeriod: text(), limit: limit(1000) }),
-  'tickers.request': write('/v1/admin/tickers/request', { body: { ticker: required(string(registryTicker)), ...newListing } }),
-  'tickers.backfill-bulk': write('/v1/admin/tickers/backfill-bulk', { body: { tickers: required(list(registryTicker, 60)), ...newListing } }),
-  'tickers.remove': write('/v1/admin/tickers/remove', { body: { ticker: required(string(registryTicker)), ...listing,
+  'tickers.request': write('/v1/admin/tickers/request', { answer: [...entryAnswer, 'onboarding_flow_run_id'], body: { ticker: required(string(registryTicker)), ...newListing } }),
+  'tickers.backfill-bulk': write('/v1/admin/tickers/backfill-bulk', { answer: ['result', 'requested_count', 'flow_run_id', 'region'], body: { tickers: required(list(registryTicker, 60)), ...newListing } }),
+  'tickers.remove': write('/v1/admin/tickers/remove', { answer: [...entryAnswer, 'removal_flow_run_id'], body: { ticker: required(string(registryTicker)), ...listing,
     // Fixed: the reason stays in the registry and in the public list of tickers.
     reason: required(choice('removed_by_request')) } }),
 

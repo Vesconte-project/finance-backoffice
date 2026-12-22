@@ -1,7 +1,7 @@
 import { errorResponse, jsonResponse, readJsonBody, refuseOtherSites, requireSameOrigin, streamResponse } from '@/lib/admin-api/http'
 import { findOperation } from '@/lib/admin-api/operations'
 import { runOperation } from '@/lib/admin-api/server'
-import { AdminApiError, readUpstreamJson } from '@/lib/admin-api/upstream'
+import { AdminApiError, pickAnswer, readUpstreamJson } from '@/lib/admin-api/upstream'
 import { requireAdminUser } from '@/lib/admin-auth'
 
 // The one door between the browser and finance-backend:
@@ -21,7 +21,9 @@ async function handle(request: Request): Promise<Response> {
     if (operation.method !== request.method) return errorResponse(new AdminApiError(405), { Allow: operation.method })
     const body = operation.access === 'write' ? await readJsonBody(request, operation.maxBodyBytes) : undefined
     const upstream = await runOperation(admin, operation, { params, query: searchParams, body }, request.signal)
-    return operation.stream ? streamResponse(upstream) : jsonResponse(await readUpstreamJson(upstream), upstream.status)
+    if (operation.stream) return streamResponse(upstream)
+    const answer = await readUpstreamJson(upstream)
+    return jsonResponse(operation.access === 'write' ? pickAnswer(answer, operation.answer) : answer, upstream.status)
   } catch (error) { return errorResponse(error) }
 }
 

@@ -397,6 +397,46 @@ test('backend refusals keep their status, reason and wait; server errors keep no
   }
 })
 
+// The answer of each write as the backend writes it (app/models.py at 4dbdef4), with free
+// text where it may come, and what the browser gets of it.
+const ENTRY = { registry_key: 'ABC|us|default', ticker: 'ABC', region: 'us', exchange: null, normalized_symbol: 'ABC', validation_flow_run_id: 'run-1', backfill_flow_run_id: null }
+const WRITTEN: Partial<Record<OperationId, { sent: Record<string, unknown>; kept: Record<string, unknown> }>> = {
+  'tickers.request': { sent: { validation_reason: PRIVATE }, kept: { ...ENTRY, result: 'scheduled', status: 'pending_validation', onboarding_flow_run_id: 'run-2' } },
+  'tickers.remove': { sent: { validation_reason: PRIVATE }, kept: { ...ENTRY, result: 'scheduled', status: 'pending_removal', removal_flow_run_id: 'run-3' } },
+  'tickers.backfill-bulk': { sent: {}, kept: { result: 'scheduled', requested_count: 1, flow_run_id: null, region: 'us' } },
+  'data-ops.jobs.create': { sent: { ticker: 'MARKET', analysis_type: 'data_ops_rebuild', error_message: PRIVATE, worker_job_id: 'w', params: { note: PRIVATE }, result: { summary: PRIVATE } }, kept: { job_id: 'dataops-1', status: 'queued' } },
+}
+
+test.each(ALL.filter(({ operation }) => operation.access === 'write' && !operation.stream))('$id sends the browser only the declared fields of its answer', async item => {
+  const written = WRITTEN[item.id]
+  assert.ok(written, 'a new write needs its answer here')
+  upstream = () => Response.json({ ...written.sent, ...written.kept, a_later_field: PRIVATE })
+  const response = await call(item)
+  assert.deepEqual([response.status, await response.json()], [200, written.kept])
+  // A declared field with something inside does not go on, and one that is missing stays missing.
+  const [first, ...others] = Object.keys(written.kept)
+  upstream = () => Response.json({ [first]: { text: PRIVATE }, [others[0]]: [PRIVATE] })
+  assert.deepEqual(await (await call(item)).json(), {})
+  for (const answer of [[PRIVATE], PRIVATE, null]) {
+    upstream = () => Response.json(answer)
+    const malformed = await call(item), body = await malformed.text()
+    assert.deepEqual([malformed.status, JSON.parse(body).error], [502, 'MALFORMED_RESPONSE'])
+    assert.doesNotMatch(body, new RegExp(PRIVATE))
+  }
+})
+
+test.each(ALL.filter(({ operation }) => operation.access === 'write'))('a refusal of $id gives only a reason written as one text', async item => {
+  // The removal answers 409 with an object, and the validation 422 with a list that repeats the input.
+  for (const [status, detail] of [[409, { error: 'ticker_removal_not_allowed', message: PRIVATE }], [422, [{ msg: PRIVATE, input: PRIVATE }]], [403, PRIVATE], [429, PRIVATE], [500, PRIVATE], [503, PRIVATE]] as const) {
+    upstream = () => Response.json({ detail, message: PRIVATE, validation_reason: PRIVATE }, { status })
+    const response = await call(item)
+    assert.equal(response.status, status)
+    assert.doesNotMatch(await response.text(), new RegExp(PRIVATE), String(status))
+  }
+  upstream = () => Response.json({ detail: 'Written for the operator.', result: PRIVATE }, { status: 409 })
+  assert.deepEqual(await (await call(item)).json(), { error: 'ADMINISTRATIVE_REQUEST_REFUSED', message: 'Written for the operator.', statusCode: 409 })
+})
+
 test('a private resource passes through with its audit headers and no others', async () => {
   upstream = () => new Response('bytes', { headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment', 'X-Audit-Id': 'audit-1', 'Set-Cookie': 'a=b', 'X-Internal': PRIVATE } })
   const response = await post('resource-access', JSON.stringify(INPUT['resource-access']!.body))

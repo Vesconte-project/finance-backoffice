@@ -1,3 +1,4 @@
+import { asRecord } from '../payload'
 import type { Operation } from './operations'
 
 // The only place of the server that calls finance-backend. It takes a line of the
@@ -124,4 +125,12 @@ export async function readUpstreamJson(response: Response): Promise<unknown> {
     if (!/\bjson\b/i.test(response.headers.get('content-type') ?? '')) throw Error()
     return JSON.parse(await response.text()) as unknown
   } catch { throw new AdminApiError(502, { code: 'MALFORMED_RESPONSE' }) }
+}
+
+// The declared fields of the answer of a write, and only plain values: an object could carry
+// text inside. A field that did not come stays out, so the page sees that it is not known.
+export function pickAnswer(payload: unknown, fields: readonly string[]): Record<string, unknown> {
+  const answer = asRecord(payload)
+  if (!answer) throw new AdminApiError(502, { code: 'MALFORMED_RESPONSE' })
+  return Object.fromEntries(fields.filter(name => Object.hasOwn(answer, name) && (answer[name] === null || typeof answer[name] !== 'object')).map(name => [name, answer[name]]))
 }

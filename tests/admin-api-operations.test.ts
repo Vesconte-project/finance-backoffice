@@ -13,6 +13,8 @@ test('every line of the table is complete and stays inside the closed surface', 
     assert.equal(operation.method, operation.access === 'read' ? 'GET' : 'POST')
     if (operation.access === 'write') assert.ok(operation.browser)
     assert.equal(operation.maxBodyBytes > 0, operation.access === 'write')
+    // A write says which fields of its answer go to the browser.
+    assert.equal(operation.answer.length > 0, operation.access === 'write' && !operation.stream, id)
     assert.deepEqual(Object.keys(operation.params), [...operation.path.matchAll(/\{(\w+)\}/g)].map(match => match[1]))
     // The browser client sends path parameters in object order.
     assert.ok(Object.keys(operation.params).length <= 1)
