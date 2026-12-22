@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext } from 'react'
+import type { ParamChanges } from '@/lib/ui/url'
 
 export type PanelControls = {
   close: () => void
@@ -15,5 +16,14 @@ export function usePanel(): PanelControls | null {
   return useContext(PanelContext)
 }
 
-/** A server list has a change on its way, so its address is not the one the next page starts from. */
-export const ListChangingContext = createContext(false)
+export type ListSteps = {
+  /** The list has a change on its way, so its address is not the one the next page starts from. */
+  changing: boolean
+  /** Reads another page together with the other changes of the list, so that none cancels it. */
+  go: (changes: ParamChanges) => void
+  /** Parameters that a filter clears with the cursor. Returns the function that forgets them. */
+  pin: (names: readonly string[]) => () => void
+}
+
+/** The list around a Pagination. Null outside a ListPage. */
+export const ListStepsContext = createContext<ListSteps | null>(null)

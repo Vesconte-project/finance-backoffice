@@ -7,11 +7,12 @@ import { CURSOR_PARAM, OFFSET_PARAM, readOffset } from '@/lib/ui/pagination'
 import { isPlainShortcut } from '@/lib/ui/keyboard'
 import { isMissing } from '@/lib/ui/missing'
 import { SORT_PARAM, readSort, sortRows, writeSort, type Sort, type TableGroup } from '@/lib/ui/table'
+import type { ParamChanges } from '@/lib/ui/url'
 import { useUrlParams, type ListMode } from '@/lib/ui/use-url-params'
 import Button from './Button'
 import DataTableView, { type SelectReason } from './DataTableView'
 import FilterToolbar from './FilterToolbar'
-import { ListChangingContext, PanelContext } from './panel-context'
+import { ListStepsContext, PanelContext, type ListSteps } from './panel-context'
 import PromptPanel from './PromptPanel'
 import SidePanel from './SidePanel'
 import type { ColumnView, RowView } from './table-view'
@@ -61,12 +62,11 @@ export type ListFrameProps = {
   panels?: Record<string, ReactNode>
   views?: Record<string, ReactNode>
   openFirst?: string | null
-  resetParams?: readonly string[]
 }
 
 export default function ListFrame({
   mode = 'browser', caption, columns, rows, groups, density, state, filters: spec = NO_FILTERS, toolbarActions, notices, empty, failed,
-  footer, panels, views, openFirst = null, resetParams,
+  footer, panels, views, openFirst = null,
 }: ListFrameProps) {
   const url = useUrlParams()
   const { get, written, change, flush } = url
@@ -97,10 +97,22 @@ export default function ListFrame({
   const selected = asked ?? offered
   const open = view !== null || selected !== null
 
-  const resets = useMemo(
-    () => Object.fromEntries([OFFSET_PARAM, CURSOR_PARAM, ...(mode === 'server' ? [SELECTED_PARAM] : []), ...(resetParams ?? [])].map(name => [name, null])),
-    [mode, resetParams],
-  )
+  const pinned = useRef<readonly string[]>([])
+  /** A filter or an order starts again at the first page. */
+  const fromFirstPage = (changes: ParamChanges): ParamChanges => ({
+    ...Object.fromEntries([OFFSET_PARAM, CURSOR_PARAM, ...pinned.current, ...(mode === 'server' ? [SELECTED_PARAM] : [])].map(name => [name, null])),
+    ...changes,
+  })
+
+  const { changing } = url
+  const steps = useMemo<ListSteps>(() => ({
+    changing,
+    go: changes => change(changes, { mode: 'server', history: 'push', top: true }),
+    pin: names => {
+      pinned.current = names
+      return () => { pinned.current = [] }
+    },
+  }), [change, changing])
 
   const close = useCallback(() => {
     if (view) {
@@ -208,7 +220,7 @@ export default function ListFrame({
   // The button that was pressed leaves with the message.
   const readAgain = (params: readonly string[]) => {
     focusNext.current = { to: 'list' }
-    change({ ...resets, ...Object.fromEntries(params.map(param => [param, null])) }, { mode })
+    change(fromFirstPage(Object.fromEntries(params.map(param => [param, null]))), { mode })
   }
   const clear = () => readAgain(Object.keys(values))
 
@@ -248,7 +260,7 @@ export default function ListFrame({
               values={shownValues}
               actions={toolbarActions}
               onChange={(param, value, typing) => change(
-                { ...resets, [param]: filterParam(spec, param, value) },
+                fromFirstPage({ [param]: filterParam(spec, param, value) }),
                 { mode, wait: typing ? TYPING_WAIT : 0 },
               )}
             />
@@ -267,9 +279,10 @@ export default function ListFrame({
             onSelect={panels ? select : undefined}
             onLeave={flush}
             sort={sort}
-            onSort={(next: Sort | null) => change({ ...resets, [SORT_PARAM]: writeSort(next) }, { mode })}
+            onSort={(next: Sort | null) => change(fromFirstPage({ [SORT_PARAM]: writeSort(next) }), { mode })}
           />
-          {unread ? null : <ListChangingContext value={url.changing}>{footer}</ListChangingContext>}
+          {/* Hidden, it still says which parameters leave with the cursor. */}
+          <ListStepsContext value={steps}>{unread && footer ? <div hidden>{footer}</div> : footer}</ListStepsContext>
           <VisuallyHidden live>{state === 'loading' ? '' : url.pending ? 'Reading the list' : filtered && !unread ? `${visible.length} shown` : ''}</VisuallyHidden>
         </div>
         {/* A new key starts the panel at its top. */}
