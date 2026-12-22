@@ -136,7 +136,7 @@ export default function ListFrame({
 
   function select(key: string, reason: SelectReason) {
     if (reason === 'open' && width === 'phone') focusNext.current = { to: 'panel' }
-    change({ [SELECTED_PARAM]: key, [VIEW_PARAM]: null }, reason === 'move'
+    change({ [SELECTED_PARAM]: key, ...(views ? { [VIEW_PARAM]: null } : {}) }, reason === 'move'
       ? { mode: 'browser', wait: ARROW_WAIT }
       // Back closes what a tap opened, instead of leaving the list.
       : { mode: 'browser', history: open ? 'replace' : 'push' })

@@ -326,6 +326,20 @@ test('filters act at once, reach the address, and keep the totals honest', async
   expect(router.replace).not.toHaveBeenCalled()
 })
 
+test('a list without panels of its own keeps a filter called view when a row opens and closes', async () => {
+  const user = userEvent.setup()
+  const segments = { ...FILTERS.segments!, param: 'view' }
+  window.history.replaceState(null, '', '/operations?view=attention')
+  render(<List views={undefined} filters={{ ...FILTERS, segments }} facets={row => ({ text: row.name, values: { view: ['all', row.group] } })} />)
+  await user.click(rowOf('Feature build'))
+  await waitFor(() => expect(params().get('selected')).toBe('feature-build-daily'))
+  expect(params().get('view')).toBe('attention')
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(params().get('selected')).toBe(null))
+  expect(params().get('view')).toBe('attention')
+  expect(shownRows()).toEqual(['dataops-daily', 'feature-build-daily'])
+})
+
 test('nothing matches: the list says so and clears the filters', async () => {
   window.history.replaceState(null, '', '/operations?owner=feature-store&show=all&q=rates&selected=fx-daily')
   const user = userEvent.setup()
