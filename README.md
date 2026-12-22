@@ -11,6 +11,7 @@ application, separate from the public site, and talks only to `finance-backend`.
 | `/` | Links to the operational tools |
 | `/universe` | Tracked tickers and the newest record known of each domain |
 | `/universe/requests` | The registry of requested tickers, with the rejection of a pending one |
+| `/tickers/[symbol]` | One ticker: price and sessions, coverage, identity, timeline, and its five lists of data |
 | `/data-control` | Tracked-universe coverage, event calendar, disclosures, pipelines and sources |
 | `/data` | Inventory sample, daily coverage and repair dry runs |
 | `/entity-layer` | Entity identity, deduplication and review queue (read-only) |
@@ -21,8 +22,8 @@ application, separate from the public site, and talks only to `finance-backend`.
 | `/contracts`, `/diagnostics` | Backend contract and connectivity checks |
 | `/research` | Exceptional access to one private resource, with a mandatory reason |
 
-Except those of `/universe`, these pages are in `app/(admin)/(old)`, with their own sheet,
-always light. The new pages replace them one by one: a new page deletes the old one at its
+Except those of `/universe` and `/tickers`, these pages are in `app/(admin)/(old)`, with
+their own sheet, always light. The new pages replace them one by one: a new page deletes the old one at its
 address. The shell around them (`components/shell`) already lists the new addresses, so a
 link can open "No page at this address".
 
@@ -47,11 +48,11 @@ link can open "No page at this address".
   401 in JSON without a session, never a redirect.
 - `useCan()` in the browser and `can()` on the server say whether an operation may be
   offered. They only shape the interface: the backend decides every call.
-- Administrative operations are under `/v1/admin/*`. The pages of one ticker read
+- Administrative operations are under `/v1/admin/*`. The old pages of one ticker read
   `/v1/tickers/{ticker}/*`, which counts against the market data limits of the
   administrator's own account.
-  `/v1/admin/tickers/{ticker}/*` has the same reads without those limits, and the backend
-  records each one.
+  `/v1/admin/tickers/{ticker}/*` has the same reads without those limits, for
+  `/tickers/[symbol]`, and the backend records each one.
 - A server page reads through `readState` in `lib/ops/read.ts`, which gives one closed state
   for each reading. `lib/answers/*` checks the answers that several pages use: free text of
   the backend stops there, and what was not read is never an empty list or a zero.

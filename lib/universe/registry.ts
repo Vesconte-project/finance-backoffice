@@ -1,5 +1,4 @@
 import { parseTickerRequests, type TickerRequest } from '../answers/tickers-requests'
-import { row, flag, text, absent, UnavailableAnswer } from '../answers/shape'
 import { registryEntry } from '../ops/follow'
 import { exchangeName, regionName, registryName } from '../ops/names'
 import { readState, type ReadState } from '../ops/read'
@@ -28,14 +27,6 @@ export function registryTexts({ entries, whole }: RegistryReading): string[] | n
     const state = registryName(entry.status) ?? 'Not known'
     return entries.length === 1 ? state : [state, regionName(entry.region)?.text ?? 'region not recorded', exchangeName({ mic: entry.exchange_mic, exchange: entry.exchange })?.text ?? 'exchange not recorded'].join(', ')
   })
-}
-
-// GET /v1/admin/entities/resolve. Null: the ticker has no entity.
-export function parseEntityId(payload: unknown): string | null {
-  const answer = row(payload)
-  if (!flag(answer.available)) throw new UnavailableAnswer('The entities could not be read.')
-  if (!flag(answer.resolved)) return null
-  return absent(text)(row(answer.entity).entityId)
 }
 
 export type FollowReading = { runs: ReadState<Runs>; entry: TickerRequest | null | undefined; entryReadAt: string; registry: ReadState<unknown>['state'] }

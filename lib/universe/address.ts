@@ -13,3 +13,6 @@ export function cleanAddress(path: string, given: Params, wanted: ParamChanges):
   const names = new Set([...Object.keys(given), ...Object.keys(wanted)])
   return [...names].every(name => same(given[name], wanted[name] ?? null)) ? null : `${path}${changedSearch('', wanted)}`
 }
+
+/** The value as a rule of the operations writes it. Null: the rule refuses it. */
+export const kept = (rule: { parse: (value: string) => string }, value: string): string | null => { try { return rule.parse(value) } catch { return null } }

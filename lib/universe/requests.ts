@@ -4,7 +4,7 @@ import type { TickerRequest } from '../answers/tickers-requests'
 import { exchangeName, regionName, REGIONS } from '../ops/names'
 import { CHECKED, readFilters, type FilterSpec, type FilterValues } from '../ui/filters'
 import { CURSOR_PARAM, readCursor } from '../ui/pagination'
-import { cleanAddress, first, type Params } from './address'
+import { cleanAddress, first, kept, type Params } from './address'
 import { EVERY_STATUS } from './registry'
 
 // The registry of requested tickers: what the address asks for, and which entries can be
@@ -51,8 +51,6 @@ export const listingText = ({ region, exchange, exchange_mic }: Pick<TickerReque
   `${regionName(region)?.text ?? 'region not recorded'}, ${exchangeName({ mic: exchange_mic, exchange })?.text ?? 'default exchange'}`
 
 export type Rejection = { registryKey: string; ticker: string; listing: string; body: OperationInput<'tickers.remove'>['body'] }
-
-const kept = (rule: { parse: (value: string) => string }, value: string) => { try { return rule.parse(value) } catch { return null } }
 
 // Null: this entry is not offered at all. An active entry may still be loading, and nothing
 // served tells it from one that ended, so only a pending one can be rejected.
