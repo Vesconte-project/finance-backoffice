@@ -1,4 +1,4 @@
-import { PREFECT_FALLBACK_UI_URL, type PrefectOverview } from '@/lib/prefect-overview'
+import { PREFECT_FALLBACK_UI_URL, recentFailuresSummary, type PrefectOverview } from '@/lib/prefect-overview'
 import {
   deploymentLastRunLabel,
   deploymentLastStateLabel,
@@ -15,6 +15,7 @@ type OperationsWorkspaceProps = {
 
 export default function OperationsWorkspace({ adminActor, overview, loadError }: OperationsWorkspaceProps) {
   const uiUrl = overview?.uiUrl || PREFECT_FALLBACK_UI_URL
+  const failures = overview ? recentFailuresSummary(overview) : null
 
   return (
     <div className="page-stack">
@@ -41,20 +42,20 @@ export default function OperationsWorkspace({ adminActor, overview, loadError }:
         <div className="warning operations-warning">
           <strong>Backend warnings</strong>
           <ul className="plain-list">
-            {overview.errors.map((error) => (
-              <li key={error}>{error}</li>
+            {overview.errors.map((error, index) => (
+              <li key={`${error}-${index}`}>{error}</li>
             ))}
           </ul>
         </div>
       ) : null}
 
-      {overview ? (
+      {overview && failures ? (
         <>
           <div className="operations-summary-grid">
             <Metric label="Work pools" value={overview.workPools.length} />
             <Metric label="Deployments" value={overview.deploymentCount} />
             <Metric label="Scheduled" value={overview.scheduledCount} />
-            <Metric label="Recent failures" value={overview.recentFailures.length} tone={overview.recentFailures.length ? 'red' : 'green'} />
+            <Metric label="Recent failures" value={failures.value} tone={failures.tone} />
           </div>
 
           <section className="card">
@@ -142,18 +143,37 @@ export default function OperationsWorkspace({ adminActor, overview, loadError }:
           </section>
 
           <section className="card">
-            <SectionHeader title="Recent Failures" count={overview.recentFailures.length} />
+            <SectionHeader title="Recent Failures" count={failures.value} />
             {overview.recentFailures.length ? (
-              <div className="feed-list">
-                {overview.recentFailures.map((failure, index) => (
-                  <div className="feed-row operations-failure-row" key={`${failure.message}-${index}`}>
-                    <span className="feed-dot red" />
-                    <span>{failure.message || 'Failure without message'}</span>
-                    <ExternalLink href={failure.url} label="Open" />
-                  </div>
-                ))}
+              <div className="table-wrap">
+                <table className="registry-table operations-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Deployment</th>
+                      <th>State</th>
+                      <th>Started</th>
+                      <th>Ended</th>
+                      <th>Message</th>
+                      <th>Link</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {overview.recentFailures.map((failure, index) => (
+                      <tr key={`${failure.url}-${index}`}>
+                        <td>{failure.name || 'unnamed run'}</td>
+                        <td>{failure.deploymentName || 'unknown'}</td>
+                        <td><span className={statusBadgeClass(failure.stateName)}>{failure.stateName || 'unknown'}</span></td>
+                        <td>{formatPrefectDateTime(failure.startTime, 'unknown')}</td>
+                        <td>{formatPrefectDateTime(failure.endTime, 'unknown')}</td>
+                        <td>{failure.message || 'Failure without message'}</td>
+                        <td><ExternalLink href={failure.url} label="Open" /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            ) : <EmptyState label="No recent failures returned." />}
+            ) : <EmptyState label={failures.emptyLabel} />}
           </section>
 
           <section className="card">
@@ -193,7 +213,7 @@ export default function OperationsWorkspace({ adminActor, overview, loadError }:
   )
 }
 
-function Metric({ label, value, tone }: { label: string; value: number; tone?: 'green' | 'red' }) {
+function Metric({ label, value, tone }: { label: string; value: number | string; tone?: 'green' | 'red' }) {
   return (
     <div className="card compact-card">
       <label>{label}</label>
@@ -202,7 +222,7 @@ function Metric({ label, value, tone }: { label: string; value: number; tone?: '
   )
 }
 
-function SectionHeader({ title, count }: { title: string; count: number }) {
+function SectionHeader({ title, count }: { title: string; count: number | string }) {
   return (
     <div className="split-row">
       <h2>{title}</h2>

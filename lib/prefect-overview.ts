@@ -39,6 +39,11 @@ export type PrefectRecentRun = {
 }
 
 export type PrefectRecentFailure = {
+  name: string
+  deploymentName: string
+  stateName: string
+  startTime: string
+  endTime: string
   message: string
   url: string
 }
@@ -53,6 +58,9 @@ export type PrefectOverview = {
   scheduledRuns: PrefectScheduledRun[]
   recentRuns: PrefectRecentRun[]
   recentFailures: PrefectRecentFailure[]
+  // False when an empty failure list proves nothing: the backend reported a read
+  // error, or a list is missing from the response.
+  recentFailuresComplete: boolean
 }
 
 export async function loadPrefectOverview(requester: typeof requestBackendJson = requestBackendJson): Promise<PrefectOverview> {
@@ -76,11 +84,13 @@ export function normalizePrefectOverview(payload: unknown): PrefectOverview {
   const deployments = readList(record.deployments).map(normalizeDeployment).filter((deployment) => deployment.name || deployment.displayName)
   const scheduledRuns = readList(record.scheduledRuns ?? record.upcomingScheduledRuns).map(normalizeScheduledRun).filter((run) => run.name || run.deploymentName)
   const recentRuns = readList(record.recentRuns).map(normalizeRecentRun).filter((run) => run.name || run.deploymentName)
-  const recentFailures = readList(record.recentFailures).map(normalizeRecentFailure).filter((failure) => failure.message || failure.url)
+  const recentFailures = readList(record.recentFailures).map(normalizeRecentFailure)
+
+  const errors = readErrors(record.errors)
 
   return {
     uiUrl: readString(record, ['uiUrl', 'ui_url']) || PREFECT_FALLBACK_UI_URL,
-    errors: readErrors(record.errors),
+    errors,
     workPools: readList(record.workPools ?? record.work_pools).map(normalizeWorkPool).filter((pool) => pool.name),
     deploymentCount: readNumber(record, ['deploymentCount', 'deployment_count']) ?? deployments.length,
     scheduledCount: readNumber(record, ['scheduledCount', 'scheduled_count']) ?? scheduledRuns.length,
@@ -88,7 +98,16 @@ export function normalizePrefectOverview(payload: unknown): PrefectOverview {
     scheduledRuns,
     recentRuns,
     recentFailures,
+    recentFailuresComplete: Array.isArray(record.recentFailures) && Array.isArray(record.errors) && errors.length === 0,
   }
+}
+
+// The failure count as the page may state it. Zero is good news only when the
+// failures were really read.
+export function recentFailuresSummary({ recentFailures, recentFailuresComplete }: Pick<PrefectOverview, 'recentFailures' | 'recentFailuresComplete'>): { value: string; tone?: 'green' | 'red'; emptyLabel: string } {
+  if (recentFailures.length) return { value: String(recentFailures.length), tone: 'red', emptyLabel: '' }
+  if (!recentFailuresComplete) return { value: 'Unknown', emptyLabel: 'Recent failures could not be confirmed.' }
+  return { value: '0', tone: 'green', emptyLabel: 'No recent failures returned.' }
 }
 
 function normalizeWorkPool(value: unknown): PrefectWorkPool {
@@ -143,11 +162,16 @@ function normalizeRecentRun(value: unknown): PrefectRecentRun {
 
 function normalizeRecentFailure(value: unknown): PrefectRecentFailure {
   if (typeof value === 'string') {
-    return { message: value, url: '' }
+    return { name: '', deploymentName: '', stateName: '', startTime: '', endTime: '', message: value, url: '' }
   }
   const record = asRecord(value) ?? {}
   return {
-    message: readString(record, ['message', 'error', 'stateMessage', 'state_message', 'name']),
+    name: readString(record, ['name', 'flowRunName', 'flow_run_name']),
+    deploymentName: readString(record, ['deploymentName', 'deployment_name']),
+    stateName: readString(record, ['stateName', 'state_name']),
+    startTime: readString(record, ['startTime', 'start_time']),
+    endTime: readString(record, ['endTime', 'end_time']),
+    message: readString(record, ['message', 'error', 'stateMessage', 'state_message']),
     url: readString(record, ['url']),
   }
 }
@@ -158,13 +182,11 @@ function readList(value: unknown): unknown[] {
 
 function readErrors(value: unknown): string[] {
   if (!Array.isArray(value)) return []
-  return value
-    .map((item) => {
-      if (typeof item === 'string') return item
-      const record = asRecord(item)
-      return record ? readString(record, ['message', 'error', 'detail']) : ''
-    })
-    .filter(Boolean)
+  return value.map((item) => {
+    if (typeof item === 'string' && item.trim()) return item.trim()
+    const record = asRecord(item)
+    return (record && readString(record, ['message', 'error', 'detail'])) || 'The backend reported an error without a message.'
+  })
 }
 
 function readString(record: Record<string, unknown>, keys: string[]): string {

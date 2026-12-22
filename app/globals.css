@@ -242,47 +242,6 @@ body {
   color: #b91c1c;
 }
 
-.feed-list {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.feed-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 8px 0;
-  border-bottom: 1px solid #eef2f7;
-  color: #0f172a;
-  font-size: 13px;
-  text-decoration: none;
-}
-
-.feed-row:last-child {
-  border-bottom: 0;
-}
-
-.feed-dot {
-  width: 7px;
-  height: 7px;
-  flex-shrink: 0;
-  border-radius: 999px;
-}
-
-.feed-dot.green {
-  background: #10b981;
-}
-
-.feed-dot.amber {
-  background: #f59e0b;
-}
-
-.feed-dot.red {
-  background: #ef4444;
-}
-
 .row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -980,10 +939,6 @@ details summary {
 
 .operations-table {
   min-width: 860px;
-}
-
-.operations-failure-row {
-  justify-content: space-between;
 }
 
 .chart-tabs {

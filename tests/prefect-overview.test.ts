@@ -6,6 +6,7 @@ import {
   loadPrefectOverview,
   normalizePrefectOverview,
   PREFECT_OVERVIEW_PATH,
+  recentFailuresSummary,
 } from '../lib/prefect-overview'
 import {
   deploymentLastRunLabel,
@@ -85,6 +86,28 @@ test('prefect overview preserves non-blocking backend errors', () => {
   assert.deepEqual(overview.errors, ['work pool status partially unavailable'])
   assert.equal(overview.workPools[0].name, 'finance-ops-self-host')
   assert.equal(overview.recentFailures[0].url, 'https://prefect.vesconte.com/flow-runs/failure-id')
+})
+
+test('a recent failure keeps its run, deployment, state, times and message', () => {
+  const failure = { name: 'brave-otter', deploymentName: 'market-daily/market-daily', stateName: 'Crashed',
+    startTime: '2026-12-01T01:00:00Z', endTime: '2026-12-01T01:05:00Z', message: 'out of memory', url: 'https://prefect.vesconte.com/runs/flow-run/1' }
+  const overview = normalizePrefectOverview({ errors: [], recentFailures: [{ ...failure, id: '1', state: 'Crashed', stateType: 'CRASHED' },
+    { name: 'silent-fox', message: null }, {}] })
+  assert.deepEqual(overview.recentFailures[0], failure)
+  assert.equal(overview.recentFailures[1].name, 'silent-fox')
+  assert.equal(overview.recentFailures[1].message, '')
+  assert.equal(overview.recentFailures.length, 3, 'a failure without details still counts')
+})
+
+test('zero recent failures is green only when the failures were read', () => {
+  const read = (payload: unknown) => recentFailuresSummary(normalizePrefectOverview(payload))
+  assert.deepEqual(read({ errors: [], recentFailures: [] }), { value: '0', tone: 'green', emptyLabel: 'No recent failures returned.' })
+  for (const payload of [{ errors: ['Prefect recent failures unavailable: timeout'], recentFailures: [] }, { errors: [{}], recentFailures: [] },
+    { errors: [] }, { recentFailures: [] }, {}, null]) {
+    assert.equal(read(payload).value, 'Unknown')
+    assert.equal(read(payload).tone, undefined)
+  }
+  assert.equal(read({ errors: ['x'], recentFailures: [{ name: 'run' }] }).tone, 'red')
 })
 
 test('prefect overview client rejects unavailable endpoint', async () => {
