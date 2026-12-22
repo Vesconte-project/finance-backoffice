@@ -14,11 +14,11 @@ export default function PriceDays({ days, now }: { days: readonly PriceDay[]; no
       return <><Timestamp value={day.date} format="day" now={now} />{note ? <span className={styles.dayNote} data-muted={note.muted || undefined}>{note.text}</span> : null}</>
     } },
     { key: 'rows', label: 'Rows', width: 100, align: 'end', mono: true, phone: 'badge', render: day => day.rows },
-    { key: 'bar', label: 'Compared with the largest day', phone: 'start', render: ({ rows }) => rows && largest ? <i className={styles.bar} style={{ width: percent(rows / largest) }} aria-hidden="true" /> : <span aria-hidden="true">{' '}</span> },
+    { key: 'bar', label: 'Compared with the largest day', phone: 'start', render: ({ rows }) => rows && largest ? <i className={styles.bar} style={{ width: percent(rows / largest) }} aria-hidden="true" /> : <span className={styles.noBar} aria-hidden="true">{' '}</span> },
   ]
   return (
     <>
-      <DataTable embedded density={28} caption="Price rows stored for each day, the newest first" columns={columns} rows={days} rowKey={({ date }) => date} empty={null} />
+      <div className={styles.days}><DataTable embedded density={28} caption="Price rows stored for each day, the newest first" columns={columns} rows={days} rowKey={({ date }) => date} empty={null} /></div>
       <p className={styles.note}>Prices on all exchanges together, last 14 days. A low day may be a holiday or a provisional session.</p>
     </>
   )

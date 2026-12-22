@@ -18,10 +18,10 @@ export default function SettledTable({ settled, now }: { settled: SettledPrices;
       const { text, code } = exchangeLabel(mic)
       return code ? <span className={styles.mono}>{text}</span> : text
     } },
-    { key: 'session', label: 'Last settled session', width: 136, phone: 'badge', render: ({ session }) => session ? <Timestamp value={session} format="day" now={now} /> : <StatusBadge status="unknown" /> },
-    { key: 'active', label: 'Active', width: 84, align: 'end', mono: true, phone: 'start', phoneLabel: 'Active', render: ({ active }) => active },
+    { key: 'session', label: 'Last settled session', width: 124, phone: 'badge', render: ({ session }) => session ? <Timestamp value={session} format="day" now={now} /> : <StatusBadge status="unknown" /> },
+    { key: 'active', label: 'Active', width: 76, align: 'end', mono: true, phone: 'start', phoneLabel: 'Active', render: ({ active }) => active },
     { key: 'with', label: 'With price', width: 112, align: 'end', mono: true, phone: 'end', phoneLabel: 'With price', render: ({ withPrice }) => withPrice },
-    { key: 'without', label: 'Without price', width: 92, align: 'end', mono: true, phone: 'start', phoneLabel: 'Without price', render: ({ withoutPrice }) => withoutPrice },
+    { key: 'without', label: 'Without price', width: 82, align: 'end', mono: true, phone: 'start', phoneLabel: 'Without price', render: ({ withoutPrice }) => withoutPrice },
   ]
   return (
     <>

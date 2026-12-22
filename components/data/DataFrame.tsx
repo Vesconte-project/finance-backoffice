@@ -8,7 +8,7 @@ import { isPlainShortcut } from '@/lib/ui/keyboard'
 import { useUrlParams } from '@/lib/ui/use-url-params'
 import styles from './Data.module.css'
 
-const SELECTED = 'selected'
+export const SELECTED_PARAM = 'selected'
 const PHONE = '(max-width: 767px)'
 const ARROW_WAIT = 150
 
@@ -33,16 +33,16 @@ export default function DataFrame({ panels, children }: { /** By row key. */ pan
   const root = useRef<HTMLDivElement>(null)
   const focusNext = useRef<{ panel: true } | { row: string } | null>(null)
   const phone = useSyncExternalStore(watchPhone, isPhone, () => false)
-  const asked = get(SELECTED)
+  const asked = get(SELECTED_PARAM)
   const selected = asked !== null && Object.hasOwn(panels, asked) ? asked : null
 
   const select = useCallback((key: string, reason: SelectReason) => {
     if (reason === 'open' && phone) focusNext.current = { panel: true }
-    change({ [SELECTED]: key }, reason === 'move' ? { mode: 'browser', wait: ARROW_WAIT } : { mode: 'browser', history: selected ? 'replace' : 'push' })
+    change({ [SELECTED_PARAM]: key }, reason === 'move' ? { mode: 'browser', wait: ARROW_WAIT } : { mode: 'browser', history: selected ? 'replace' : 'push' })
   }, [change, phone, selected])
   const close = useCallback(() => {
     if (selected) focusNext.current = { row: selected }
-    change({ [SELECTED]: null }, { mode: 'browser' })
+    change({ [SELECTED_PARAM]: null }, { mode: 'browser' })
   }, [change, selected])
 
   const selection = useMemo(() => ({ selected, select }), [selected, select])

@@ -9,7 +9,7 @@ import type { ColumnView, RowView } from '@/components/ui/table-view'
 import { readFilters, type FilterOption, type FilterSpec } from '@/lib/ui/filters'
 import { OFFSET_PARAM, readOffset } from '@/lib/ui/pagination'
 import { useUrlParams } from '@/lib/ui/use-url-params'
-import { useSelection } from './DataFrame'
+import { SELECTED_PARAM, useSelection } from './DataFrame'
 import styles from './Data.module.css'
 
 export const PAGE_ROWS = 25
@@ -18,13 +18,13 @@ export const PAGE_ROWS = 25
 export type TableFilter = { param: string; label: string; options: readonly FilterOption[] }
 const specOf = (filter: TableFilter): FilterSpec => ({ selects: [filter] })
 
-/** The filter of one table, for the header of its section. */
+/** The filter of one table, for the header of its section. It closes the open row, which may leave the table. */
 export function TableFilterField({ filter }: { filter: TableFilter }) {
   const { get, change } = useUrlParams()
   return (
     <SelectField
       label={filter.label} options={filter.options} value={readFilters(specOf(filter), { get })[filter.param]}
-      onChange={({ target }) => change({ [filter.param]: target.value === filter.options[0].value ? null : target.value, [OFFSET_PARAM]: null }, { mode: 'browser' })}
+      onChange={({ target }) => change({ [filter.param]: target.value === filter.options[0].value ? null : target.value, [OFFSET_PARAM]: null, [SELECTED_PARAM]: null }, { mode: 'browser' })}
     />
   )
 }

@@ -32,9 +32,9 @@ export default function Sessions({ coverage, now }: { coverage: TechnicalCoverag
     { key: 'counts', label: 'Expected', width: 104, align: 'end', mono: true, phone: 'start', render: item => (
       <><span className={styles.onPhone}>{countsLine(item)}</span><span className={styles.offPhone}>{item.expected ?? <NotKnown />}</span></>
     ) },
-    { key: 'usable', label: 'Usable price', width: 116, align: 'end', mono: true, phone: 'hidden', render: ({ usablePrice }) => usablePrice },
+    { key: 'usable', label: 'Usable price', width: 112, align: 'end', mono: true, phone: 'hidden', render: ({ usablePrice }) => usablePrice },
     { key: 'written', label: 'Written', width: 100, align: 'end', mono: true, phone: 'hidden', hideBelow: 640, render: ({ written }) => written },
-    { key: 'state', label: 'State', width: 116, phone: 'badge', render: ({ view }) => <State view={view} /> },
+    { key: 'state', label: 'State', width: 104, phone: 'badge', render: ({ view }) => <State view={view} /> },
   ]
   const { build, unrecognizedGroups } = coverage
   return (

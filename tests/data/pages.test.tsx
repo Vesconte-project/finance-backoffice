@@ -149,6 +149,17 @@ test('the queues keep apart what is zero, what is not known and what is too shor
   expect(queues).toContain('Its prices may have stopped.')
 })
 
+test('years and days that nobody can judge say so', async () => {
+  const failing = async (history: Sample) => { cleanup(); answers[`${DATA}/quality`] = sample.quality({ derived_history: { last_build_at: null, ...history } }); await show(DomainsPage(NO_SEARCH)); return /Years failing twice(.*)Groups not judged/.exec(says('Queues'))![1] }
+  expect(await failing({ covers_two_laps: null, years: [] })).toBe('Not known')
+  expect(await failing({ covers_two_laps: true, years: [year(2009, null)] })).toBe('Not known')
+  expect(await failing({ covers_two_laps: true, years: [year(2009, 0)] })).toBe('None')
+  cleanup()
+  answers[`${DATA}/quality`] = sample.quality({ prices_by_day: [{ date: '2026-12-18', day_state: 'closed', rows: 650, weekday_without_rows: null }, { date: '2026-12-17', day_state: 'a_new_state', rows: 640, weekday_without_rows: false }] })
+  await show(DomainsPage(NO_SEARCH))
+  for (const row of section('Rows per day').getAllByRole('row').slice(1)) expect(row.textContent).toMatch(/^Dec 1[78]Not verified/)
+})
+
 test.each([
   [['unavailable', 'read_failed'], /could not be read/], [['unavailable', 'not_recorded'], /No build has recorded this yet/], [['partial', 'empty'], /No rows were returned.*Check permissions/],
   [['partial', 'truncated'], /Only part of this was read/], [['partial', 'something'], /Part of this could not be read/], [['partial', 'newer_build_unfinished'], /These numbers are from the build of Dec 21\. A newer one has not finished or failed/],
@@ -247,6 +258,10 @@ test('the exchange filters its table alone, and values that were not read do not
   expect(section(COVERAGE).getAllByRole('row')).toHaveLength(3)
   expect(window.location.search).toContain('exchange=mic%3AXNYS')
   expect(section('Active tickers with a price').getAllByRole('row')).toHaveLength(3)
+  await userEvent.click(section(COVERAGE).getAllByRole('row')[1])
+  expect(screen.getByRole('complementary', { name: 'Detail' })).toBeTruthy()
+  await userEvent.selectOptions(section(COVERAGE).getByLabelText('Exchange'), 'XASX')
+  expect(screen.queryByRole('complementary', { name: 'Detail' })).toBeNull()
 })
 
 test('the duplicates are read after a click, and none is not a proof', async () => {
@@ -332,7 +347,15 @@ test('a search reads every company, and one matched listing does not resolve it'
 
 test('the review queue is read only and invents no value', async () => {
   await showEntities({ view: 'review' })
-  expect(screen.getByText('PRX.AS').closest('tr')!.textContent).toMatch(/Prosus N\.V\.LEI Not recordedconflicting_leiConfidence Not recordedConflict/)
+  expect(screen.getByText('PRX.AS').closest('tr')!.textContent).toMatch(/Prosus N\.V\.LEI Not recordedconflicting_leiConfidence Not knownConflict/)
+  await userEvent.click(screen.getByText('PRX.AS'))
+  expect(screen.getByRole('complementary', { name: 'Detail' }).textContent).toMatch(/CandidateProsus N\.V\.LEINot recordedReasonconflicting_leiConfidenceNot knownStateConflict$/)
+  cleanup()
+  window.history.replaceState(null, '', '/data/entities?view=review')
+  // The backend does not find these three in the queue as it is stored.
+  answers[`${ANALYST}/entity-layer/review`] = sample.reviews([{ symbol: 'PRX.AS', candidateLei: '724500', candidateLegalName: null, reason: 'conflicting_lei', confidence: null, reviewState: null, evidence: null }])
+  await showEntities({ view: 'review' })
+  expect(screen.getByText('PRX.AS').closest('tr')!.textContent).toBe('PRX.ASNot knownLEI 724500conflicting_leiConfidence Not knownNot known')
   expect(screen.getByText('Decisions are not made here.')).toBeTruthy()
   cleanup()
   answers[`${ANALYST}/entity-layer/review`] = { ...sample.reviews([]), queueAvailable: false }
@@ -352,6 +375,8 @@ test('a source that was not read has no counts', async () => {
   expect(screen.getByText('GLEIF entity').closest('tr')!.textContent).toBe('GLEIF entityNot verified' + ['Expected', 'Found', 'Not found', 'Errors', 'Gaps'].map(name => `${name} Not known`).join(''))
   expect(screen.getByText('Listing ISIN').closest('tr')!.textContent).toBe('Listing ISINReadExpected Not knownFound 0Not found 0Errors 0Gaps 0')
   expect(screen.getByText('Batch not known')).toBeTruthy()
+  await userEvent.click(screen.getByText('GLEIF entity'))
+  expect(screen.getByRole('complementary', { name: 'Detail' }).textContent).toMatch(/StateNot verifiedExpectedNot known.*GapsNot known$/)
 })
 
 test('the map says its week and never that it is up to date', async () => {

@@ -16,12 +16,12 @@ export default function DomainTable({ rows, coverage, now }: { rows: readonly Do
   const read = coverage.state === 'ok' ? coverage.data : null
   const columns: Column<DomainRow>[] = [
     { key: 'domain', label: 'Domain', phone: 'title', render: ({ name }) => name },
-    { key: 'newest', label: 'Newest record', width: 124, phone: 'badge', render: ({ newest }) => {
+    { key: 'newest', label: 'Newest record', width: 112, phone: 'badge', render: ({ newest }) => {
       if (newest.kind === 'none') return <QuietFact fact="None" />
       if (newest.kind === 'not_verified') return <StatusBadge status="unknown" />
       return newest.kind === 'date' ? <Timestamp value={newest.date} format="day" now={now} /> : <MissingValue reason="not_recorded" />
     } },
-    { key: 'coverage', label: 'Coverage', width: 116, mono: true, phone: 'start', phoneLabel: 'Coverage', render: ({ domain }) => {
+    { key: 'coverage', label: 'Coverage', width: 100, mono: true, phone: 'start', phoneLabel: 'Coverage', render: ({ domain }) => {
       const counted = read && domain ? domainCount(read, domain) : null
       return counted ? `${counted.covered} of ${counted.total}` : null
     } },
