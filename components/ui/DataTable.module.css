@@ -49,8 +49,15 @@
 }
 
 /* A number does not touch the words of the next column. */
-.table :is(th, td)[data-align='end']:not(:last-child) {
-  padding-right: 32px;
+@media (min-width: 768px) {
+  .table :is(th, td)[data-align='end']:not(:last-child) {
+    padding-right: 32px;
+  }
+}
+
+/* Its label is whole: an ellipsis after it would say that a value was cut. */
+.table :is(th, td):has([data-missing]) {
+  text-overflow: clip;
 }
 
 .table thead th {
@@ -306,10 +313,6 @@
 
   .table[data-layout='table'] col {
     width: auto !important;
-  }
-
-  .table[data-layout='table'] :is(th, td)[data-align='end'] {
-    padding-right: 8px;
   }
 
   .table[data-layout='table'] :is(th, td):not(:has(~ :not([data-phone='hidden']))) {

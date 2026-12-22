@@ -34,6 +34,8 @@ export type DataTableViewProps = {
   onSelect?: (key: string, reason: SelectReason) => void
   sort?: Sort | null
   onSort?: (sort: Sort | null) => void
+  /** Before a row opens its page. */
+  onLeave?: () => void
 }
 
 const SKELETON_ROWS = 8
@@ -49,7 +51,7 @@ function phoneLayout(columns: readonly ColumnView[]): 'card' | 'rail' | 'strip' 
 
 export default function DataTableView({
   caption, columns, rows, allRows = rows, groups, density = 32, embedded = false, state = 'ready', empty,
-  selectedKey = null, onSelect, sort = null, onSort,
+  selectedKey = null, onSelect, sort = null, onSort, onLeave,
 }: DataTableViewProps) {
   const router = useRouter()
   const id = useId()
@@ -67,7 +69,10 @@ export default function DataTableView({
 
   function openRow(row: RowView) {
     if (onSelect && row.key !== selectedKey) onSelect(row.key, 'open')
-    else if (row.href) router.push(row.href)
+    else if (row.href) {
+      onLeave?.()
+      router.push(row.href)
+    }
   }
 
   function handleClick(event: MouseEvent<HTMLTableRowElement>, row: RowView) {

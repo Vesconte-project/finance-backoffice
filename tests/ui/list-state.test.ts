@@ -79,7 +79,7 @@ test('one row takes the Tab: the last used, the selected, the first', () => {
 
 describe('pages', () => {
   test('by offset', () => {
-    expect(offsetPage({ offset: 0, limit: 25, count: 25, total: 412 })).toEqual({ range: '1–25', page: 1, pages: 17, previous: null, next: 25, mayHaveMore: false })
+    expect(offsetPage({ offset: 0, limit: 25, count: 25, total: 412 })).toEqual({ range: '1–25', page: 1, pages: 17, previous: null, next: 25, mayHaveMore: false, pastEnd: false })
     expect(offsetPage({ offset: 400, limit: 25, count: 12, total: 412 })).toMatchObject({ range: '401–412', page: 17, previous: 375, next: null })
   })
   test('without a total, or with one that contradicts the page, a full page may have more', () => {
@@ -87,7 +87,10 @@ describe('pages', () => {
     expect(offsetPage({ offset: 25, limit: 25, count: 4, total: null })).toMatchObject({ next: null, mayHaveMore: false })
   })
   test('past the end there is a way back', () => {
-    expect(offsetPage({ offset: 500, limit: 25, count: 0, total: 412 })).toMatchObject({ range: null, previous: 475, next: null })
+    expect(offsetPage({ offset: 500, limit: 25, count: 0, total: 412 })).toMatchObject({ range: null, pastEnd: true, previous: 400, next: null })
+    expect(offsetPage({ offset: 425, limit: 25, count: 0, total: 425 })).toMatchObject({ pastEnd: true, previous: 400 })
+    expect(offsetPage({ offset: 0, limit: 25, count: 0, total: 0 })).toMatchObject({ pastEnd: false, previous: null })
+    expect(offsetPage({ offset: 50, limit: 25, count: 0, total: null })).toMatchObject({ pastEnd: false, previous: 25 })
   })
   test('the URL is read without trusting it', () => {
     expect([readOffset('50'), readOffset('-1'), readOffset('1e3'), readOffset(undefined), readOffset(['25', '50'])]).toEqual([50, 0, 0, 0, 25])

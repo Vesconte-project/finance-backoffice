@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/ui/cn'
+import { isMissing } from '@/lib/ui/missing'
 import CopyButton from './CopyButton'
 import MissingValue, { type MissingReason } from './MissingValue'
 import styles from './FactList.module.css'
 
 export type Fact = {
   label: string
-  /** Null, undefined, an empty string and NaN show as missing. Zero is a value. */
+  /** Whatever would be a blank shows as missing. Zero is a value. */
   value: ReactNode
   /** Why the value may be missing. */
   missing?: MissingReason
@@ -17,9 +18,6 @@ export type Fact = {
 }
 
 type FactListProps = { items: readonly Fact[]; /** 96 is the column of a dialog. */ labelWidth?: 96 | 112 }
-
-const isMissing = (value: ReactNode) =>
-  value === null || value === undefined || typeof value === 'boolean' || Number.isNaN(value) || (typeof value === 'string' && value.trim() === '')
 
 export default function FactList({ items, labelWidth = 112 }: FactListProps) {
   return (

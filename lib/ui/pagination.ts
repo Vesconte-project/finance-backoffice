@@ -11,19 +11,23 @@ export type OffsetPage = {
   next: number | null
   /** The total is not known and the page came full. */
   mayHaveMore: boolean
+  /** An old link, or a list that got shorter. `previous` is then the last page. */
+  pastEnd: boolean
 }
 
 /** Where a page sits in a list read by offset. A total that contradicts the page counts as not known. */
 export function offsetPage({ offset, limit, count, total }: { offset: number; limit: number; count: number; total: number | null }): OffsetPage {
   const known = total !== null && Number.isFinite(total) && total >= (count > 0 ? offset + count : 0) ? total : null
   const mayHaveMore = known === null && count >= limit
+  const pastEnd = known !== null && known > 0 && offset >= known
   return {
     range: count > 0 ? `${offset + 1}–${offset + count}` : null,
     page: Math.floor(offset / limit) + 1,
     pages: known === null ? null : Math.max(1, Math.ceil(known / limit)),
-    previous: offset > 0 ? Math.max(0, offset - limit) : null,
+    previous: pastEnd ? Math.floor((known - 1) / limit) * limit : offset > 0 ? Math.max(0, offset - limit) : null,
     next: (known === null ? mayHaveMore : offset + limit < known) ? offset + limit : null,
     mayHaveMore,
+    pastEnd,
   }
 }
 

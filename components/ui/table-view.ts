@@ -1,6 +1,8 @@
 import { Fragment, createElement, type ReactNode } from 'react'
 import type { RowFacets } from '@/lib/ui/filters'
+import { isMissing } from '@/lib/ui/missing'
 import type { SortValue, TableGroup } from '@/lib/ui/table'
+import MissingValue from './MissingValue'
 
 /**
  * Where a column goes below 768 px, when each row becomes two or three lines.
@@ -35,6 +37,7 @@ export type ColumnView = {
 }
 
 export type Column<Row> = ColumnView & {
+  /** What would be a blank shows as not known. For another reason, return a MissingValue. */
   render: (row: Row) => ReactNode
   /** Null for a value we do not have. Needed to sort in the browser. */
   sortValue?: (row: Row) => SortValue
@@ -69,6 +72,10 @@ export function toColumnViews<Row>(columns: readonly Column<Row>[]): ColumnView[
   })
 }
 
+function drawCell(value: ReactNode): ReactNode {
+  return isMissing(value) ? createElement(MissingValue, { reason: 'not_known' }) : value
+}
+
 export function toRowViews<Row>({ columns, rows, rowKey, rowHref, groupOf }: TableData<Row>, facetsOf?: (row: Row) => RowFacets): RowView[] {
   const sorted = columns.filter(column => column.sortable && column.sortValue)
   return rows.map(row => ({
@@ -76,7 +83,7 @@ export function toRowViews<Row>({ columns, rows, rowKey, rowHref, groupOf }: Tab
     group: groupOf?.(row),
     href: rowHref?.(row),
     // The keys are for React, which checks every list of elements a server component sends.
-    cells: columns.map(column => createElement(Fragment, { key: column.key }, column.render(row))),
+    cells: columns.map(column => createElement(Fragment, { key: column.key }, drawCell(column.render(row)))),
     facets: facetsOf?.(row),
     sortValues: sorted.length > 0 ? Object.fromEntries(sorted.map(column => [column.key, column.sortValue?.(row) ?? null])) : undefined,
   }))

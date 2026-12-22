@@ -70,8 +70,17 @@ export default function Pagination(props: PaginationProps) {
     )
   }
 
-  const { range, page, pages, previous, next, mayHaveMore } = offsetPage(props)
+  const { range, page, pages, previous, next, mayHaveMore, pastEnd } = offsetPage(props)
   const at = (offset: number | null) => (offset === null ? null : to({ [OFFSET_PARAM]: offset === 0 ? null : String(offset) }))
+  if (pastEnd) {
+    return (
+      <nav aria-label="Pages" className={styles.bar}>
+        <span>Past the end of {props.total}</span>
+        {note}
+        <span className={styles.steps}><Step href={at(previous)} icon="chevron-left" label="Last page" words rel="prev" /></span>
+      </nav>
+    )
+  }
   return (
     <nav aria-label="Pages" className={styles.bar}>
       <span>

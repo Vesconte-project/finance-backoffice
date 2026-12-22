@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { useSyncExternalStore } from 'react'
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { use, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { act, cleanup, configure, getConfig, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import DataTable from '@/components/ui/DataTable'
@@ -10,6 +10,7 @@ import PanelButton from '@/components/ui/PanelButton'
 import PromptPanel from '@/components/ui/PromptPanel'
 import SidePanel from '@/components/ui/SidePanel'
 import type { FilterSpec } from '@/lib/ui/filters'
+import { useUrlParams } from '@/lib/ui/use-url-params'
 
 const { router, listeners } = vi.hoisted(() => ({
   router: { push: vi.fn(), replace: vi.fn() },
@@ -58,6 +59,35 @@ afterEach(() => {
   router.push.mockReset()
   router.replace.mockReset()
 })
+
+type Method = 'pushState' | 'replaceState'
+
+/** A server that takes `ms` to answer: the address changes only with the new page, as in Next.js. */
+function Slow({ ms = 400, commits = true, children }: { ms?: number; commits?: boolean; children: ReactNode }) {
+  const [answer, setAnswer] = useState<Promise<{ href: string; method: Method }> | null>(null)
+  const page = answer && use(answer)
+  useLayoutEffect(() => {
+    const go = (method: Method) => (href: string) => setAnswer(new Promise(resolve => setTimeout(() => resolve({ href, method }), ms)))
+    router.push.mockImplementation(go('pushState'))
+    router.replace.mockImplementation(go('replaceState'))
+  }, [ms])
+  useLayoutEffect(() => { if (page && commits) window.history[page.method](null, '', page.href) }, [page, commits])
+  return children
+}
+
+/** React's test mode does not take up a transition again when it was still waiting. Here it runs as in the browser. */
+async function asInBrowser(run: () => Promise<void>) {
+  const { eventWrapper, asyncWrapper } = getConfig()
+  const flag = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  configure({ eventWrapper: action => action(), asyncWrapper: action => action() })
+  flag.IS_REACT_ACT_ENVIRONMENT = false
+  try { await run() } finally {
+    configure({ eventWrapper, asyncWrapper })
+    flag.IS_REACT_ACT_ENVIRONMENT = true
+  }
+}
+
+const wait = (ms: number) => act(() => new Promise(resolve => setTimeout(resolve, ms)))
 
 type Pipeline = { key: string; name: string; owner: string; group: string; rows: number | null }
 
@@ -380,4 +410,153 @@ test('the detail says what clears the problem, or that nobody knows', () => {
   expect(screen.queryByRole('button', { name: 'Close panel' })).toBeNull()
   rerender(<SidePanel title="Nightly sources" next={{ text: 'The run failed.', clearsWhen: null }} />)
   expect(panel()!.textContent).toContain('What clears it is not known.')
+})
+
+const select = (name: string) => screen.getByRole<HTMLSelectElement>('combobox', { name })
+const TWO: FilterSpec = { selects: [
+  { param: 'state', label: 'State', options: [{ value: '', label: 'Any' }, { value: 'failed', label: 'Failed' }] },
+  { param: 'flow', label: 'Flow', options: [{ value: '', label: 'Any' }, { value: 'fx', label: 'fx' }] },
+] }
+
+test('a filter changed while the server reads the one before keeps both', () => asInBrowser(async () => {
+  const user = userEvent.setup()
+  render(<Slow><List mode="server" filters={TWO} /></Slow>)
+  await user.selectOptions(select('State'), 'failed')
+  await user.selectOptions(select('Flow'), 'fx')
+  await waitFor(() => expect(window.location.search).toBe('?state=failed&flow=fx'))
+  expect([select('State').value, select('Flow').value]).toEqual(['failed', 'fx'])
+}))
+
+test('a row opened while the server reads a filter keeps the filter', () => asInBrowser(async () => {
+  const user = userEvent.setup()
+  render(<Slow><List mode="server" filters={TWO} /></Slow>)
+  await user.selectOptions(select('State'), 'failed')
+  vi.mocked(History.prototype.pushState).mockClear()
+  await user.click(rowOf('Feature build'))
+  // Writing the address by hand here would cancel the read.
+  expect(History.prototype.pushState).not.toHaveBeenCalled()
+  await waitFor(() => expect(panel()).not.toBeNull())
+  await waitFor(() => expect(Object.fromEntries(params())).toEqual({ state: 'failed', selected: 'feature-build-daily' }))
+}))
+
+test('a filter the server did not take is not shown as applied', () => asInBrowser(async () => {
+  const user = userEvent.setup()
+  render(<Slow commits={false}><List mode="server" filters={TWO} /></Slow>)
+  await user.selectOptions(select('State'), 'failed')
+  await waitFor(() => expect(select('State').value).toBe('failed'))
+  await waitFor(() => expect(select('State').value).toBe(''))
+  // And the next change does not bring it back.
+  await user.selectOptions(select('Flow'), 'fx')
+  expect(router.replace).toHaveBeenLastCalledWith('/operations?flow=fx', { scroll: false })
+}))
+
+test('an arrow and Enter right after open the page of the new row', async () => {
+  window.history.replaceState(null, '', '/operations?selected=dataops-daily')
+  const user = userEvent.setup()
+  render(<List />)
+  rowOf('Nightly sources').focus()
+  await user.keyboard('{ArrowDown}{Enter}')
+  expect(router.push).toHaveBeenCalledExactlyOnceWith('/pipelines/feature-build-daily')
+  // Back finds the row that was open.
+  expect(params().get('selected')).toBe('feature-build-daily')
+  vi.mocked(History.prototype.replaceState).mockClear()
+  await wait(200)
+  expect(History.prototype.replaceState).not.toHaveBeenCalled()
+})
+
+test('a link clicked right after typing is not cancelled by the filter', async () => {
+  const user = userEvent.setup()
+  render(<><List /><a href="#away">Away</a></>)
+  await user.type(screen.getByRole('textbox', { name: 'Filter pipelines' }), 'fx')
+  await user.click(screen.getByRole('link', { name: 'Away' }))
+  expect(params().get('q')).toBe('fx')
+  vi.mocked(History.prototype.replaceState).mockClear()
+  await wait(350)
+  expect(History.prototype.replaceState).not.toHaveBeenCalled()
+})
+
+test('typing and another filter within the wait reach the address together', async () => {
+  const user = userEvent.setup()
+  render(<List />)
+  await user.type(screen.getByRole('textbox', { name: 'Filter pipelines' }), 'daily')
+  await user.selectOptions(select('Owner'), 'data-ops')
+  expect(window.location.search).toBe('?q=daily&owner=data-ops')
+})
+
+test('a change still waiting is not written after the list is gone', async () => {
+  function Typed() {
+    const { change } = useUrlParams()
+    return <button type="button" onClick={() => change({ q: 'fx' }, { mode: 'browser', wait: 200 })}>Type</button>
+  }
+  const { unmount } = render(<Typed />)
+  act(() => screen.getByRole('button', { name: 'Type' }).click())
+  unmount()
+  await wait(300)
+  expect(window.location.search).toBe('')
+})
+
+test('moving the open detail to another row adds one step to Back, not two', async () => {
+  const user = userEvent.setup()
+  render(<List />)
+  vi.mocked(History.prototype.pushState).mockClear()
+  await user.click(rowOf('Nightly sources'))
+  await user.click(rowOf('Feature build'))
+  expect(params().get('selected')).toBe('feature-build-daily')
+  expect(History.prototype.pushState).toHaveBeenCalledTimes(1)
+})
+
+test('the offered row is one of the rows on screen', async () => {
+  const user = userEvent.setup()
+  render(<List openFirst="dataops-daily" />)
+  await user.selectOptions(select('Owner'), 'feature-store')
+  expect([shownRows(), panel()]).toEqual([['feature-build-daily'], null])
+  await user.click(rowOf('Feature build'))
+  await user.selectOptions(select('Owner'), 'data-ops')
+  // The address still wins.
+  expect(within(panel()!).getByRole('heading', { name: 'Feature build' })).toBeTruthy()
+})
+
+test('a page past the end says so and leads back', async () => {
+  window.history.replaceState(null, '', '/operations?owner=data-ops&offset=500')
+  const user = userEvent.setup()
+  render(<List mode="server" rows={[]} footer={<Pagination mode="offset" offset={500} limit={25} count={0} total={412} />} />)
+  expect(screen.queryByText('No pipelines')).toBeNull()
+  expect(screen.queryByText('Nothing matches these filters')).toBeNull()
+  expect(screen.getByRole('heading', { name: 'This page is past the end' })).toBeTruthy()
+  const pages = screen.getByRole('navigation', { name: 'Pages' })
+  expect(pages.textContent).toContain('Past the end of 412')
+  expect(pages.textContent).not.toContain('Page 21')
+  expect(within(pages).getByRole('link', { name: 'Last page' }).getAttribute('href')).toBe('/operations?owner=data-ops&offset=400')
+  await user.click(screen.getByRole('button', { name: 'First page' }))
+  expect(router.replace).toHaveBeenLastCalledWith('/operations?owner=data-ops', { scroll: false })
+})
+
+test('while the filters are being cleared an empty answer keeps its reason', () => asInBrowser(async () => {
+  window.history.replaceState(null, '', '/operations?owner=data-ops')
+  const user = userEvent.setup()
+  render(<Slow><List mode="server" rows={[]} /></Slow>)
+  await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+  expect(screen.queryByText('No pipelines')).toBeNull()
+  expect(await screen.findByText('No pipelines')).toBeTruthy()
+}))
+
+test('clearing the filters leaves the focus in the list', async () => {
+  window.history.replaceState(null, '', '/operations?q=zzz')
+  const user = userEvent.setup()
+  render(<List />)
+  await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+  expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Filter pipelines' }))
+  cleanup()
+  window.history.replaceState(null, '', '/operations?owner=feature-store')
+  render(<List filters={{ selects: FILTERS.selects }} rows={[ROWS[0]]} />)
+  await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+  expect(document.activeElement).toBe(rowOf('Nightly sources'))
+})
+
+test('a cell without a value says so, whatever its column forgot', () => {
+  const values = [null, undefined, '', '  ', false, Number.NaN, 0]
+  render(<DataTable caption="Values" rows={values.map((value, index) => ({ value, key: String(index) }))} rowKey={row => row.key} columns={[
+    { key: 'key', label: 'Key', render: row => row.key }, { key: 'value', label: 'Value', render: row => row.value },
+  ]} />)
+  expect(screen.getAllByRole('cell').map(cell => cell.textContent)).toEqual([...Array(6).fill('Not known'), '0'])
 })

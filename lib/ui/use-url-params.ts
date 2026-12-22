@@ -12,6 +12,9 @@ export type ListMode = 'browser' | 'server'
 
 type Changes = Record<string, string | null>
 
+/** What the controls show before the address has it. `sent`: the server is reading it. */
+type Ahead = Record<string, { value: string | null; sent: boolean }>
+
 export type ChangeOptions = {
   mode: ListMode
   /** `push` adds a step to Back. */
@@ -21,53 +24,98 @@ export type ChangeOptions = {
 }
 
 export type UrlParams = {
+  /** With the changes on their way: what the controls show. */
   get: (name: string) => string | null
+  /** The address alone: what the rows on screen were read with. */
+  written: (name: string) => string | null
   change: (changes: Changes, options: ChangeOptions) => void
+  /** Writes what is waiting now. Call it before leaving the page. */
+  flush: () => void
   /** The server is reading the list again. */
   pending: boolean
 }
 
+type Queue = {
+  changes: Changes
+  server: boolean
+  /** Asked of the router and not in the address yet. The next address has to repeat them. */
+  sent: Changes
+  write?: () => void
+  timer?: ReturnType<typeof setTimeout>
+}
+
 /**
  * The query string as state. A change shows at once and reaches the address right after,
- * together with the others made meanwhile. The address wins once it has them.
+ * together with the others made meanwhile. The address wins once it has them, or once the
+ * server has answered without them.
  */
 export function useUrlParams(): UrlParams {
   const router = useRouter()
   const search = useSearchParams()
   const [pending, startTransition] = useTransition()
-  const [ahead, setAhead] = useState<Changes>({})
-  const queue = useRef<{ changes: Changes; server: boolean; timer?: ReturnType<typeof setTimeout> }>({ changes: {}, server: false })
+  const [wasPending, setWasPending] = useState(false)
+  const [ahead, setAhead] = useState<Ahead>({})
+  const queue = useRef<Queue>({ changes: {}, server: false, sent: {} })
 
-  const left = Object.entries(ahead).filter(([name, value]) => search.get(name) !== value)
+  if (pending !== wasPending) setWasPending(pending)
+  const ended = wasPending && !pending
+  const left = Object.entries(ahead).filter(([name, { value, sent }]) => search.get(name) !== value && !(ended && sent))
   if (left.length !== Object.keys(ahead).length) setAhead(Object.fromEntries(left))
+
+  const flush = useCallback(() => {
+    clearTimeout(queue.current.timer)
+    queue.current.write?.()
+  }, [])
 
   const change = useCallback((changes: Changes, { mode, history = 'replace', wait = 0 }: ChangeOptions) => {
     const waiting = queue.current
     clearTimeout(waiting.timer)
     waiting.changes = { ...waiting.changes, ...changes }
     waiting.server ||= mode === 'server'
-    setAhead(current => ({ ...current, ...changes }))
-    const write = () => {
+    setAhead(current => ({ ...current, ...Object.fromEntries(Object.entries(changes).map(([name, value]) => [name, { value, sent: false }])) }))
+    waiting.write = () => {
       const { pathname, search: written, hash } = window.location
-      const href = `${pathname}${changedSearch(written, waiting.changes)}${hash}`
-      const { server } = waiting
+      const next = { ...waiting.sent, ...waiting.changes }
+      const href = `${pathname}${changedSearch(written, next)}${hash}`
+      // The History API would cancel a navigation on its way, so the router takes this one too.
+      const server = waiting.server || Object.keys(waiting.sent).length > 0
       waiting.changes = {}
       waiting.server = false
-      if (server) startTransition(() => router[history](href, { scroll: false }))
-      else window.history[history === 'push' ? 'pushState' : 'replaceState'](null, '', href)
+      waiting.write = undefined
+      if (!server) {
+        window.history[history === 'push' ? 'pushState' : 'replaceState'](null, '', href)
+        return
+      }
+      waiting.sent = next
+      setAhead(current => Object.fromEntries(Object.entries(current).map(([name, item]) => [name, name in next ? { ...item, sent: true } : item])))
+      startTransition(() => router[history](href, { scroll: false }))
     }
-    if (wait > 0) waiting.timer = setTimeout(write, wait)
-    else write()
-  }, [router])
+    if (wait > 0) waiting.timer = setTimeout(flush, wait)
+    else flush()
+  }, [flush, router])
+
+  useEffect(() => {
+    if (!pending) queue.current.sent = {}
+  }, [pending])
 
   useEffect(() => {
     const waiting = queue.current
-    return () => clearTimeout(waiting.timer)
-  }, [])
+    // A write after the click would cancel the navigation of the link.
+    const beforeLink = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest('a[href]')) flush()
+    }
+    document.addEventListener('click', beforeLink, true)
+    return () => {
+      document.removeEventListener('click', beforeLink, true)
+      clearTimeout(waiting.timer)
+    }
+  }, [flush])
 
   return useMemo(() => ({
-    get: name => (name in ahead ? ahead[name] : search.get(name)),
+    get: name => (name in ahead ? ahead[name].value : search.get(name)),
+    written: name => search.get(name),
     change,
+    flush,
     pending,
-  }), [ahead, change, pending, search])
+  }), [ahead, change, flush, pending, search])
 }

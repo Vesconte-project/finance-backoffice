@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { usePageShortcuts } from '@/components/shell/ShellContext'
 import { activeFilters, filterParam, matchesFilters, readFilters, type FilterSpec } from '@/lib/ui/filters'
-import { CURSOR_PARAM, OFFSET_PARAM } from '@/lib/ui/pagination'
+import { CURSOR_PARAM, OFFSET_PARAM, readOffset } from '@/lib/ui/pagination'
 import { isPlainShortcut } from '@/lib/ui/keyboard'
 import { SORT_PARAM, readSort, sortRows, writeSort, type Sort, type TableGroup } from '@/lib/ui/table'
 import { useUrlParams, type ListMode } from '@/lib/ui/use-url-params'
@@ -64,16 +64,20 @@ export default function ListFrame({
   footer, panels, views, openFirst = null, resetParams,
 }: ListFrameProps) {
   const url = useUrlParams()
-  const { get, change } = url
+  const { get, written, change, flush } = url
   const root = useRef<HTMLDivElement>(null)
   const width = useSyncExternalStore<Width>(watchWidth, readWidth, () => 'wide')
   const [dismissed, setDismissed] = useState(false)
   // What to focus once the panel has opened or closed.
-  const focusNext = useRef<{ to: 'panel' } | { to: 'row'; key: string | null; opener: Element | null } | null>(null)
+  const focusNext = useRef<{ to: 'panel' } | { to: 'row'; key: string | null; opener: Element | null } | { to: 'list' } | null>(null)
   const opener = useRef<Element | null>(null)
 
   const values = readFilters(spec, { get })
   const filtered = activeFilters(spec, values).length > 0
+  // Rows from the server belong to the address, not to a change still on its way.
+  const readWith = mode === 'server' ? { get: written } : { get }
+  const readFiltered = activeFilters(spec, readFilters(spec, readWith)).length > 0
+  const pastEnd = mode === 'server' && (readOffset(written(OFFSET_PARAM)) > 0 || Boolean(written(CURSOR_PARAM)))
   const sortable = columns.filter(column => column.sortable).map(column => column.key)
   const sort = readSort({ get }, sortable)
   const visible = mode === 'server' ? rows
@@ -82,7 +86,7 @@ export default function ListFrame({
   const view = views && Object.hasOwn(views, get(VIEW_PARAM) ?? '') ? get(VIEW_PARAM) : null
   const asked = panels ? get(SELECTED_PARAM) || null : null
   // Opened by the page, not by the person: only where the panel does not cover the table.
-  const offered = panels && !asked && !view && !dismissed && width === 'wide' && openFirst !== null && rows.some(row => row.key === openFirst) ? openFirst : null
+  const offered = panels && !asked && !view && !dismissed && width === 'wide' && openFirst !== null && visible.some(row => row.key === openFirst) ? openFirst : null
   const selected = asked ?? offered
   const open = view !== null || selected !== null
 
@@ -122,6 +126,20 @@ export default function ListFrame({
   useEffect(() => {
     const next = focusNext.current
     if (next === null) return
+    if (next.to === 'list') {
+      const active = document.activeElement
+      if (active !== document.body) {
+        // The message stays until the server answers. Someone who went elsewhere is not brought back.
+        if (!active?.closest('[data-prompt]')) focusNext.current = null
+        return
+      }
+      const target = root.current?.querySelector<HTMLElement>('[role="search"] input[type="text"]')
+        ?? root.current?.querySelector<HTMLElement>('[data-row-key][tabindex="0"]')
+      if (!target) return
+      target.focus({ preventScroll: true })
+      focusNext.current = null
+      return
+    }
     focusNext.current = null
     if (next.to === 'panel') {
       root.current?.querySelector<HTMLElement>('[data-panel-title]')?.focus()
@@ -159,9 +177,21 @@ export default function ListFrame({
   const hasToolbar = Boolean(spec.search || spec.selects?.length || spec.checks?.length || spec.segments || toolbarActions)
   const shownValues = spec.search ? { ...values, [spec.search.param]: get(spec.search.param) ?? '' } : values
 
-  const clear = () => change({ ...resets, ...Object.fromEntries(Object.keys(values).map(param => [param, null])) }, { mode })
+  // The button that was pressed leaves with the message.
+  const readAgain = (params: readonly string[]) => {
+    focusNext.current = { to: 'list' }
+    change({ ...resets, ...Object.fromEntries(params.map(param => [param, null])) }, { mode })
+  }
+  const clear = () => readAgain(Object.keys(values))
 
-  const noRows = filtered ? (
+  const noRows = pastEnd ? (
+    <PromptPanel
+      tone="empty"
+      label="No rows"
+      title="This page is past the end"
+      action={<Button onClick={() => readAgain([])}>First page</Button>}
+    />
+  ) : readFiltered ? (
     <PromptPanel
       tone="empty"
       label="No match"
@@ -207,6 +237,7 @@ export default function ListFrame({
             empty={noRows}
             selectedKey={selected}
             onSelect={panels ? select : undefined}
+            onLeave={flush}
             sort={sort}
             onSort={(next: Sort | null) => change({ ...resets, [SORT_PARAM]: writeSort(next) }, { mode })}
           />
