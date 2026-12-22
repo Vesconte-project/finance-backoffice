@@ -368,6 +368,18 @@ test('the review queue is read only and invents no value', async () => {
   expect(screen.getByText('No reviews in the queue')).toBeTruthy()
 })
 
+test.each([['review', 'Review queue', 'PRX.AS'], ['sources', 'Sources', 'GLEIF entity']])('a row chosen in %s keeps the view', async (view, label, row) => {
+  answers[`${ANALYST}/entity-layer/source-health`] = { batchId: null, sources: [{ source: 'gleifEntity', available: true, expectedCount: 5, counts: {} }] }
+  window.history.replaceState(null, '', `/data/entities?view=${view}`)
+  await showEntities({ view })
+  const chosen = () => screen.getByRole('radio', { checked: true }).textContent
+  await userEvent.click(screen.getByText(row))
+  const params = new URLSearchParams(window.location.search)
+  expect([params.get('view'), params.has('selected'), chosen()]).toEqual([view, true, label])
+  await userEvent.keyboard('{Escape}')
+  expect([window.location.search, chosen()]).toEqual([`?view=${view}`, label])
+})
+
 test('a source that was not read has no counts', async () => {
   const counts = { cachedSuccess: 0, cachedNotFound: 0, cachedError: 0, cacheGaps: 0 }
   answers[`${ANALYST}/entity-layer/source-health`] = { batchId: null, sources: [{ source: 'gleifEntity', available: false, reason: sample.SENTINEL, expectedCount: 5, counts, sampleGaps: ['X'] }, { source: 'listingIsin', available: true, expectedCount: null, counts }] }

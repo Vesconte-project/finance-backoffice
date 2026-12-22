@@ -20,10 +20,11 @@ import { requireAdminUser } from '@/lib/admin-auth'
 import { identifier } from '@/lib/admin-api/input'
 import type { DataOpsJob } from '@/lib/data-ops-jobs'
 import { copyJob } from '@/lib/data/dry-run'
-import { canDryRun, jobSentence, jobTitle, jobView, needsDates, parseJobPage, shortJobId, tookSeconds } from '@/lib/data/jobs'
+import { canDryRun, jobSentence, jobTitle, jobView, needsDates, parseJobPage, tookSeconds } from '@/lib/data/jobs'
 import { dayText } from '@/lib/data/names'
 import { readState } from '@/lib/ops/read'
 import { answerSource } from '@/lib/ops/sources'
+import { shortId } from '@/lib/ui/palette'
 
 function readId(value: string): string | null {
   try { return identifier.parse(decodeURIComponent(value)) } catch { return null }
@@ -36,8 +37,9 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const id = readId((await params).id)
   if (id === null) return <NotFound />
   const reading = await readState('data-ops.jobs.detail', { params: { job_id: id } }, parseJobPage, admin)
+  // It was answered: the status bar has nothing to say of it.
+  if (reading.state === 'not_found') return <NotFound />
   const now = new Date().toISOString(), source = <ShellData sources={[answerSource('job', 'Job', reading)]} />
-  if (reading.state === 'not_found') return <>{source}<NotFound /></>
   if (reading.state !== 'ok') return <>{source}<WaitAndRead readings={[reading]} /><div className={styles.alone}><Unread page name="This job" reading={reading} /></div></>
 
   const { job, wroteNothing } = reading.data, view = jobView(job)
@@ -45,7 +47,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   return (
     <ObjectPage
       header={<ObjectHeader
-        name={jobTitle(job, now)} identifier={shortJobId(job.jobId)} context={<CopyButton text={job.jobId} subject="Job id" />} statuses={[view]} facts={view.status === 'normal' ? view.label : undefined}
+        name={jobTitle(job, now)} identifier={shortId(job.jobId)} context={<CopyButton text={job.jobId} subject="Job id" />} statuses={[view]} facts={view.status === 'normal' ? view.label : undefined}
         actions={<>{canDryRun(job) ? <DryRunLink values={copyJob(job)} job={job.jobId} variant="secondary">Dry run</DryRunLink> : null}<ReadAgain /></>}
       />}
       asideLabel="Times"

@@ -108,7 +108,7 @@ function JobPanel({ job, now }: { job: ListedJob; now: string }) {
     >
       {needsDates(job) ? <p className={styles.listNote}>A new dry run needs its dates.</p> : null}
       {status === 'failed' || errorMessage || errorWithheld ? (
-        <PanelSection title="Error">{errorMessage ? <ErrorText>{errorMessage}</ErrorText> : errorWithheld ? 'Open the job to read the error.' : <MissingValue reason="not_recorded" />}</PanelSection>
+        <PanelSection title="Error">{errorMessage ? <ErrorText>{errorMessage}</ErrorText> : errorWithheld ? 'The error is on the job page.' : <MissingValue reason="not_recorded" />}</PanelSection>
       ) : null}
       <PanelSection title="Settings"><JobSettings job={job} now={now} whole /></PanelSection>
     </SidePanel>

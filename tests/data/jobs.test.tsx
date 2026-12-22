@@ -7,6 +7,7 @@ import JobsPage from '@/app/(admin)/data/jobs/(list)/page'
 import JobPage from '@/app/(admin)/data/jobs/[id]/page'
 import { AdminPermissionsProvider } from '@/components/admin/AdminPermissions'
 import { DRY_RUN_PERMISSION } from '@/components/data/DryRunLink'
+import { locate } from '@/components/shell/navigation'
 import { OPERATIONS, permittedOperations } from '@/lib/admin-api/operations'
 import { parseDataOpsJob } from '@/lib/data-ops-jobs'
 import { copyJob, DOMAIN_OPTIONS, dryRunBody, dryRunErrors, dryRunHref, readDryRun } from '@/lib/data/dry-run'
@@ -198,7 +199,7 @@ test.each([['', ['A']], ['?selected=b', ['B']], ['?selected=c', ['C']], ['?selec
   await showJobs(search)
   const text = panelsText()
   expect(text.match(/ERROR-[A-C]/g) ?? []).toEqual(sent.map(id => `ERROR-${id}`))
-  expect(text.match(/Open the job to read the error\./g)).toHaveLength(3 - sent.length)
+  expect(text.match(/The error is on the job page\./g)).toHaveLength(3 - sent.length)
 })
 
 test('a missing date is not recorded, and a dry run asks for it', async () => {
@@ -378,6 +379,8 @@ test('the page of a job asks for the dates it does not have, and its id is told 
   const { container } = await showJob(id)
   expect(container.textContent).toContain('A new dry run needs its dates.')
   expect(container.textContent).toContain('9c41e07b…a161')
+  // The path of the shell says the same.
+  expect(locate(`/data/jobs/${id}`).object).toBe('9c41e07b…a161')
   cleanup()
   detail = () => Response.json(DRY)
   expect((await showJob()).container.textContent).not.toContain('needs its dates')

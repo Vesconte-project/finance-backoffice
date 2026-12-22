@@ -52,10 +52,12 @@ export default function PagedTable({ caption, columns, rows, filter, selectable,
 
   return (
     <>
-      <DataTableView
-        embedded caption={caption} columns={columns} rows={page} empty={empty}
-        selectedKey={selection?.selected} onSelect={selectable ? selection?.select : undefined}
-      />
+      <div className={selectable ? styles.selectable : undefined}>
+        <DataTableView
+          embedded caption={caption} columns={columns} rows={page} empty={empty}
+          selectedKey={selection?.selected} onSelect={selectable ? selection?.select : undefined}
+        />
+      </div>
       {shown.length > PAGE_ROWS ? (
         <div className={styles.pages}>
           <ListStepsContext value={steps}><Pagination mode="offset" offset={offset} limit={PAGE_ROWS} count={page.length} total={shown.length} /></ListStepsContext>

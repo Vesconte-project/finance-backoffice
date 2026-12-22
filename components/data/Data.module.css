@@ -241,6 +241,17 @@
   min-width: 112px;
 }
 
+/* Room for the mark of the open row, in the margin of the section. */
+@media (min-width: 768px) {
+  .selectable {
+    margin-left: -8px;
+  }
+
+  .selectable table :is(th, td):first-child {
+    padding-left: 8px;
+  }
+}
+
 /* Five controls: the choices give way before the search, and where they still do not fit there are two lines. */
 @media (min-width: 768px) {
   .entities {

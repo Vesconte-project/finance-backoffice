@@ -2,7 +2,6 @@ import { isRepairableDomain, jobRows, parseDataOpsJob, type DataOpsJob } from '.
 import { jobDomainName, regionName, type Name } from '../ops/names'
 import { asRecord } from '../payload'
 import { elapsedSeconds, type Clock } from '../ui/format'
-import { shortId } from '../ui/palette'
 import type { StatusView } from '../ui/status'
 import { dayText } from './names'
 
@@ -59,9 +58,6 @@ export const canDryRun = (job: DataOpsJob): boolean => isRepairableDomain(job.do
 
 /** The form asks for the dates that the job does not have. */
 export const needsDates = (job: DataOpsJob): boolean => canDryRun(job) && !(job.scope?.startDate && job.scope.endDate)
-
-/** Every job starts with the same word, which tells none apart. */
-export const shortJobId = (id: string): string => shortId(id.replace(/^dataops-/, ''))
 
 /** `errorWithheld`: the job has an error and the list does not carry it. */
 export type ListedJob = DataOpsJob & { errorWithheld: boolean }
