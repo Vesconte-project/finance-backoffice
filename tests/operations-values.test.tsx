@@ -4,7 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { test } from 'vitest'
 import { LastRun } from '@/components/operations/cells'
 import { Restore } from '@/components/operations/Recovery'
+import { runColumns } from '@/components/operations/RunList'
 import type { PipelineRow } from '@/lib/answers/ops-pipelines'
+import type { RunRow } from '@/lib/operations/runs'
 import { daysBetween } from '@/lib/operations/written'
 
 const NOW = '2026-12-22T09:02:00Z'
@@ -25,4 +27,10 @@ test('a run that ended is measured to its end, and one still going to now', () =
   assert.match(last('COMPLETED', 'run_returned_rows', '2026-12-22T08:21:00Z'), /21 min$/)
   assert.match(last('RUNNING', 'run_in_progress', null), /1 h 2 min so far$/)
   assert.doesNotMatch(last('PAUSED', 'run_in_progress', null), /min/)
+})
+
+test('on the phone a duration that is not known says what it is', () => {
+  const duration = (endedAt: string | null) => text(runColumns(NOW).find(({ key }) => key === 'duration')!.render({ state: { filter: 'completed', ended: true }, startedAt: '2026-12-22T07:30:00Z', endedAt } as RunRow))
+  assert.equal(duration(null), 'Duration Not known')
+  assert.equal(duration('2026-12-22T07:33:00Z'), '3 min')
 })

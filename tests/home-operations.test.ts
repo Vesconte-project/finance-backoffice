@@ -155,6 +155,8 @@ test('the words of the night count since its start only what is in it', () => {
   assert.equal(said([unread('fx-daily'), unread('macro-daily')]), '2 last runs not known.')
   assert.equal(said([quiet, pipeline('macro-daily', 'no_run_seen_tolerance_undecided', { last_run: null }), unread('dataops-daily'), pipeline('earnings-daily', 'run_failed', { ...FAILED, last_run: failedRun({ started_at: null }) })]),
     '2 pipelines since Mon 18:00: 1 without a run seen. 1 last run without a known start. 1 last run not known.')
+  // It has a word and no bar, and it began in the window.
+  assert.equal(said([pipeline('fx-daily', 'run_in_progress', { last_run: run({ state_type: 'PAUSED', state_name: 'Paused', ended_at: null }) })]), '1 pipeline since Mon 18:00.')
   // The figure cuts this one at its edge.
   assert.equal(said([pipeline('fx-daily', 'run_failed', { ...FAILED, last_run: failedRun({ started_at: '2026-12-21T17:50:00Z', ended_at: '2026-12-21T18:10:00Z' }) })]), '1 pipeline since Mon 18:00: 1 with a problem.')
 })
@@ -374,6 +376,13 @@ describe('the two pages', { timeout: 30_000 }, () => {
     const home = await html('home')
     has(home, '<h1', 'Pipelines not verified', 'Pipelines could not be read', 'Try again', 'Last backup')
     hasNot(home, 'Nothing needs attention', '0 pipeline', 'Nothing else today')
+  })
+
+  test('the days that an access has left are the ones between the two dates', async () => {
+    // 25 days and 23 hours.
+    const grant = { id: '5b1e0c3a-2f4d-4c6b-8e7a-1a2b3c4d5e6f', user_id: USER, user_status: 'active', role_key: 'admin', state: 'active', effective: true, valid_from: '2026-07-21T08:00:00Z', valid_until: '2027-01-17T08:00:00Z', revoked_at: null }
+    answers['/v1/admin/access/roles'] = json({ evaluated_at: NOW, policy_version: 'v1', roles: [], grants: [grant], roles_truncated: false, grants_truncated: false })
+    has((await html('home')).replace(/<[^>]+>/g, ''), 'Jan 17, 2027, 26 d')
   })
 
   test('a market ran its prices only when its receipt says that rows came', async () => {
