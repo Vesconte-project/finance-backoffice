@@ -1,14 +1,25 @@
 import assert from 'node:assert/strict'
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactElement, ReactNode } from 'react'
 import { afterEach, test, vi } from 'vitest'
 
 type Screen = ComponentType<{ adminActor: string }>
+type Props = Record<string, (...values: unknown[]) => void> & { children?: ReactNode }
+
+type Step = (find: (match: (props: Props) => boolean) => Props) => void
+
+function findProps(node: ReactNode, match: (props: Props) => boolean): Props | undefined {
+  if (Array.isArray(node)) return node.map(child => findProps(child, match)).find(Boolean)
+  const props = (node as ReactElement<Props> | null)?.props
+  return props && (match(props) ? props : findProps(props.children, match))
+}
 
 // Renders a client screen as a browser would leave it after its first readings,
 // without a DOM. The server renderer runs no effect and keeps no state between two
 // renders, so both are kept here: state by order of call, as React does.
-async function renderAfterLoading(load: () => Promise<Screen>, answer: (url: string) => Response) {
+// Each step then acts on the screen as it is, through the props of one of its elements.
+async function renderAfterLoading(load: () => Promise<Screen>, answer: (url: string) => Response, steps: Step[] = []) {
   const calls: string[] = []
+  let tree: ReactNode = null
   const slots: unknown[] = []
   let cursor = 0
   let effects: (() => unknown)[] = []
@@ -29,11 +40,17 @@ async function renderAfterLoading(load: () => Promise<Screen>, answer: (url: str
   try {
     const Screen = await load()
     const { renderToStaticMarkup } = await import('react-dom/server')
-    const render = () => { cursor = 0; effects = []; return renderToStaticMarkup(<Screen adminActor="fixture" />) }
+    const Probe = () => { tree = (Screen as (props: { adminActor: string }) => ReactNode)({ adminActor: 'fixture' }); return tree }
+    const render = () => { cursor = 0; effects = []; return renderToStaticMarkup(<Probe />) }
     // The second round lets a reading that depends on the first one run.
     for (let round = 0; round < 2; round++) {
       render()
       for (const effect of effects) effect()
+      await new Promise(resolve => setTimeout(resolve, 5))
+    }
+    for (const step of steps) {
+      render()
+      step(match => { const props = findProps(tree, match); assert.ok(props, String(match)); return props })
       await new Promise(resolve => setTimeout(resolve, 5))
     }
     return { html: render(), calls }
@@ -119,4 +136,27 @@ test('a month without an expected calendar has an unknown number of missing days
       summary: { expected_days: 0, covered_days: 0, missing_days: 0, coverage_pct: null, denominator_label: 'days', status: 'unknown', reason: 'fixture' } })
   })
   assert.match(html, /<label>Missing<\/label><strong>Unknown</)
+})
+
+test('data control drops the rows of the last answer when the next page or filter fails', async () => {
+  const open = (label: string): Step => find => find(props => props.children === label).onClick()
+  const apply: Step = find => find(props => 'onLoad' in props).onLoad()
+  const event = { domain: 'filings', eventId: '1', symbol: 'OLDROW' }
+  const cases: [operation: string, before: Step[], again: Step, row: unknown][] = [
+    ['coverage', [], find => find(props => 'onPage' in props).onPage(250), { symbol: 'OLDROW' }],
+    ['coverage', [], apply, { symbol: 'OLDROW' }],
+    ['calendar', [open('Calendar')], apply, event],
+    ['disclosures', [open('Disclosures')], apply, event],
+  ]
+  for (const [operation, before, again, row] of cases) {
+    let failing = false
+    const answer = () => failing ? Response.json({ detail: 'Too many requests.' }, { status: 429 })
+      : Response.json({ available: true, total: 600, summary: { trackedTickers: 600 }, rows: [row] })
+    const first = await renderAfterLoading(SCREENS[1][2], answer, before)
+    assert.match(first.html, /badge completed">available.*OLDROW/)
+    const { html, calls } = await renderAfterLoading(SCREENS[1][2], answer, [...before, find => { failing = true; again(find) }])
+    assert.equal(calls.at(-1)?.split('?')[0], `/api/admin/data-control.${operation}`)
+    assert.match(html, /Data control request failed/)
+    assert.doesNotMatch(html, /OLDROW|of 600|>600<|badge completed/)
+  }
 })

@@ -40,12 +40,14 @@ export function DataControlWorkspace({ adminActor }: Props) {
   const calendar = useMemo(() => normalizeSemanticInventory(calendarPayload), [calendarPayload])
   const disclosures = useMemo(() => normalizeSemanticInventory(disclosuresPayload), [disclosuresPayload])
 
+  // A failed reading clears its view: rows of an earlier page or filter would pass for the ones just asked for.
   async function loadCoverage(nextSearch = search, nextOffset = offset) {
     setLoading(true)
     setError(null)
     try {
       setCoveragePayload(await readOperation('data-control.coverage', { query: { limit: COVERAGE_PAGE_SIZE, offset: nextOffset, search: nextSearch.trim().toUpperCase() } }))
     } catch (requestError) {
+      setCoveragePayload(null)
       setError(message(requestError))
     } finally {
       setLoading(false)
@@ -58,6 +60,7 @@ export function DataControlWorkspace({ adminActor }: Props) {
     try {
       setSourcesPayload(await readOperation('data-control.sources', { query: { limit: 500 } }))
     } catch (requestError) {
+      setSourcesPayload(null)
       setError(message(requestError))
     } finally {
       setLoading(false)
@@ -70,6 +73,7 @@ export function DataControlWorkspace({ adminActor }: Props) {
     try {
       setDomainsPayload(await readOperation('data-control.domains', {}))
     } catch (requestError) {
+      setDomainsPayload(null)
       setError(message(requestError))
     } finally {
       setLoading(false)
@@ -84,6 +88,8 @@ export function DataControlWorkspace({ adminActor }: Props) {
       if (view === 'calendar') setCalendarPayload(await readOperation('data-control.calendar', { query: { ...query, startDate: calendarStartDate, endDate: calendarEndDate } }))
       else setDisclosuresPayload(await readOperation('data-control.disclosures', { query }))
     } catch (requestError) {
+      if (view === 'calendar') setCalendarPayload(null)
+      else setDisclosuresPayload(null)
       setError(message(requestError))
     } finally {
       setLoading(false)

@@ -19,6 +19,14 @@ test('a number the backend did not send is unknown, never zero', () => {
   assert.equal(countLabel(null), 'Unknown')
 })
 
+test('the zero that fills a table the backend could not read is unknown', () => {
+  const rows = [{ domain: 'filings', available: false, state: 'read_model_unavailable', reason: 'filings_unavailable', rowCount: 0 }, { domain: 'earnings', available: true, state: 'no_observations', rowCount: 0 }]
+  assert.deepEqual(normalizeDomains({ available: true, rows }).rows.map(row => row.rowCount), [null, 0])
+  const domains = { filings: { state: 'unavailable', recordCount: 0 }, marketMetrics: { state: 'missing', recordCount: 0 }, corporateActions: { state: 'not_observed', recordCount: 0 } }
+  const row = normalizeCoverage({ available: true, rows: [{ symbol: 'SPY', domains }] }).rows[0]
+  assert.deepEqual(Object.values(row.domains).map(domain => domain.recordCount), [null, 0, 0])
+})
+
 test('a reported zero stays zero', () => {
   const coverage = normalizeCoverage({ available: true, total: 0, rows: [], summary: { trackedTickers: 3, coreHealthy: 0, coreMissing: 0, coreUnavailable: 3 } })
   assert.deepEqual(coverage.summary, { trackedTickers: 3, coreHealthy: 0, coreMissing: 0, coreUnavailable: 3 })
