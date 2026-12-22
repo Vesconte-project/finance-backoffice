@@ -87,7 +87,7 @@ function Expected({ release, now }: { release: Release; now: string }) {
 const releaseColumns = (now: string): Column<Release>[] => [
   { key: 'state', label: 'State', width: 174, phone: 'badge', render: ({ status }) => <State state={releaseState(status)} /> },
   { key: 'component', label: 'Component', strong: true, rowHeader: true, phone: 'title', render: ({ component }) => component },
-  { key: 'commit', label: 'Commit', width: 108, phone: 'start', phoneLabel: 'Commit', render: ({ commit }) => <Commit sha={commit} subject="Commit" /> },
+  { key: 'commit', label: 'Commit', width: 108, phone: 'start', phoneLabel: 'Commit', render: ({ component, commit, generation }) => <Commit sha={commit} subject={`Commit of ${component}, generation ${generation}`} /> },
   { key: 'generation', label: 'Generation', width: 100, hideBelow: 720, mono: true, phone: 'start', phoneLabel: 'Generation', render: ({ generation }) => generation },
   { key: 'at', label: 'Reported', width: 96, mono: true, phone: 'start', phoneLabel: 'Reported', render: ({ at }) => <Timestamp value={at} format="time" now={now} /> },
   { key: 'expected', label: 'Expected to clear', width: 170, mono: true, render: release => <Expected release={release} now={now} /> },
@@ -96,8 +96,8 @@ const releaseColumns = (now: string): Column<Release>[] => [
 const componentColumns: Column<Component>[] = [
   { key: 'state', label: 'State', width: 206, phone: 'start', phoneLabel: '', render: component => <State state={matchState(component)} /> },
   { key: 'component', label: 'Component', strong: true, rowHeader: true, phone: 'title', render: ({ component }) => component },
-  { key: 'active', label: 'Active', width: 104, phone: 'start', phoneLabel: 'Active', render: ({ active }) => <Commit sha={active} subject="Active commit" /> },
-  { key: 'receipt', label: 'Receipt', width: 104, phone: 'start', phoneLabel: 'Receipt', render: ({ receipt }) => <Commit sha={receipt} subject="Receipt commit" /> },
+  { key: 'active', label: 'Active', width: 104, phone: 'start', phoneLabel: 'Active', render: ({ component, active }) => <Commit sha={active} subject={`Active commit of ${component}`} /> },
+  { key: 'receipt', label: 'Receipt', width: 104, phone: 'start', phoneLabel: 'Receipt', render: ({ component, receipt }) => <Commit sha={receipt} subject={`Receipt commit of ${component}`} /> },
   { key: 'result', label: 'Receipt says', width: 154, render: ({ receiptStatus }) => receiptStatus ? <State state={releaseState(receiptStatus)} /> : <MissingValue reason="not_recorded" /> },
 ]
 

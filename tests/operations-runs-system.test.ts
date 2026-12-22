@@ -106,7 +106,8 @@ test('the flow of a link stays a choice without a run, and an invented one does 
 test('the state of the server needs its own emitter, and the others are only counted', () => {
   assert.deepEqual(parseSystemState({ emitters: [] }), { system: null, others: 0 })
   assert.deepEqual(parseSystemState({ emitters: [{ emitter: 'another' }] }), { system: null, others: 1 })
-  assert.equal(parseSystemState(hostPayload({}, {}, [{ emitter: 'another' }])).others, 1)
+  const second = parseSystemState(hostPayload({}, {}, [{ emitter: 'another' }]))
+  assert.deepEqual([second.others, second.system?.generatedAt, second.system?.components.data?.length], [1, '2026-12-22T08:58:00Z', 1])
   assert.throws(() => parseSystemState(hostPayload({ release_requests: section({ items: [release('verified', { commit_sha: SENTINEL })] }) })))
 })
 
@@ -173,7 +174,8 @@ const operation = { operation_id: 'x', summary: SENTINEL, audience: 'a', auth: '
 const contractOf = (operations: readonly { method: string; path: string }[]) => ({ contract_version: '2026-12-22.8', api_version: '0.1.0', path_count: 170, operation_count: operations.length, operations: operations.map(({ method, path }) => ({ ...operation, method, path })) })
 let address = '', answers: Record<string, Answer>
 
-describe('the two pages', () => {
+// Each test loads the whole page again, which is slow on a busy machine.
+describe('the two pages', { timeout: 30_000 }, () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date(NOW), toFake: ['Date'] })
     vi.stubEnv('BACKEND_BASE_URL', 'https://backend.fixture.invalid')
@@ -229,6 +231,48 @@ describe('the two pages', () => {
       has(page, words)
       hasNot(page, 'No runs returned')
     }
+  })
+
+  test('a filter without a match says how far the reading went', async () => {
+    const page = await html('runs', 'state=running')
+    has(page, 'No run matches', 'Only the latest runs were read.')
+    hasNot(page, 'Nothing matches these filters')
+    answers[PREFECT] = json(overview({ errors: ['Prefect recent runs unavailable'], recentRuns: [], recentFailures: [failure('old', null)] }))
+    has(await html('runs', 'state=running'), 'No run matches', 'The latest runs were not read.')
+    hasNot(await html('runs', 'state=running'), 'Only the latest runs were read.')
+  })
+
+  test('a limit and a restore that are not known are not a good or a bad one', async () => {
+    const backups = async (changed: Json) => { answers[HOST] = json(hostPayload({ backups: section({ ...BACKUPS, ...changed }) })); return html('system') }
+    const good = await backups({})
+    has(good, 'Within limit', '16 d ago')
+    hasNot(good, 'Over limit', 'Not from a recorded backup')
+    const unknown = await backups({ repository_within_limit: null, restore_matches_backup: null })
+    has(unknown, '16 d ago', 'Backup not known')
+    hasNot(unknown, 'Within limit', 'Over limit')
+    const bad = await backups({ repository_within_limit: false, restore_matches_backup: false })
+    has(bad, 'Over limit', 'Not from a recorded backup')
+    hasNot(bad, '16 d ago', 'Within limit')
+  })
+
+  test('work pools that were not read are not an empty list', async () => {
+    answers[PREFECT] = json(overview({ errors: ['Prefect work pools unavailable'], workPools: [] }))
+    const page = await html('system')
+    has(page, 'Work pools could not be read.')
+    hasNot(page, 'No work pools returned')
+  })
+
+  test('a setting that has a value this page cannot show is not known', async () => {
+    const setting = (key: string, value: unknown) => ({ key, group: 'release', type: 'string', value, unit: null })
+    answers[CONFIGURATION] = json({ items: [setting('environment', 'two words')] })
+    const page = await html('system'), row = page.slice(page.indexOf('>environment<'))
+    assert.match(row.slice(0, row.indexOf('</tr>')), /Not known/)
+    answers[CONFIGURATION] = json({ items: [setting('environment', null)] })
+    has(await html('system'), 'Not set')
+  })
+
+  test('each button that copies says whose commit it is', async () => {
+    has(await html('system'), 'Copy Commit of backend-api, generation 2', 'Copy Active commit of backend-api', 'Copy Receipt commit of backend-api')
   })
 
   test('each source of System fails alone', async () => {

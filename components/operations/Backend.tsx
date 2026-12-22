@@ -37,7 +37,7 @@ export async function ContractSection({ permissions }: { permissions: readonly s
 
 const settingColumns: Column<Setting>[] = [
   { key: 'key', label: 'Setting', mono: true, rowHeader: true, phone: 'title', render: ({ key }) => key },
-  { key: 'value', label: 'Value', width: 180, mono: true, phone: 'badge', render: ({ value, set, commit }) => commit ? <Commit sha={value} subject="Commit" /> : set ? value : <span className={styles.muted}>Not set</span> },
+  { key: 'value', label: 'Value', width: 180, mono: true, phone: 'start', phoneLabel: '', render: ({ key, value, set, commit }) => commit ? <Commit sha={value} subject={`Commit of ${key}`} /> : set ? value : <span className={styles.muted}>Not set</span> },
 ]
 
 export async function ConfigurationSection() {
