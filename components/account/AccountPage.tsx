@@ -8,6 +8,7 @@ import Timestamp from '@/components/ui/Timestamp'
 import TryAgain from '@/components/customers/TryAgain'
 import type { AdminContext } from '@/lib/admin-auth'
 import type { AccessRoles } from '@/lib/answers/access-roles'
+import { accessEndingSoon } from '@/lib/ops/access'
 import type { ReadState } from '@/lib/ops/read'
 import type { Theme } from '@/lib/ui/theme'
 import { AccountName, SignOut, ThemeChoice } from './AccountControls'
@@ -24,7 +25,9 @@ function AccessFacts({ reading, userId, now }: { reading: ReadState<AccessRoles>
       <Why reading={reading} now={now} />
     </>
   }
-  const { grants, grants_truncated: cut, evaluated_at: at } = reading.data
+  const { grants, evaluated_at: at } = reading.data
+  // The active ones come first, so a cut among the ended ones hides none of them.
+  const cut = accessEndingSoon(reading.data) === null
   const own = grants.filter(grant => grant.user_id === userId && grant.state === 'active' && grant.effective)
   const facts: Fact[] = own.length ? own.flatMap(({ role_key: role, valid_until: until }, index) => {
     const end = <><Timestamp value={until} format="datetime" zone="utc" now={at} />, <Timestamp value={until} format="relative" now={at} /></>

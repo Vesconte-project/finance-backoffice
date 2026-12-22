@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { ReactElement, ReactNode } from 'react'
+import { cloneElement, type ReactElement, type ReactNode } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import YourAccountPage from '@/app/(admin)/account/page'
 import AccountPage from '@/components/account/AccountPage'
 
 const ME = '0d3f3c1e-52f3-4a0b-8a51-1f0a6e1d9c20', OTHER = '7be1920a-0b1d-4e6f-9a54-6c1d2e3f4a5b'
+const router = vi.hoisted(() => ({ refresh: vi.fn() }))
 const session = vi.hoisted(() => ({ fullName: 'Fixture Person' as string | null, theme: undefined as string | undefined }))
-vi.mock('next/navigation', async original => ({ ...await original<typeof import('next/navigation')>(), useRouter: () => ({ refresh: () => {} }) }))
+vi.mock('next/navigation', async original => ({ ...await original<typeof import('next/navigation')>(), useRouter: () => router }))
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => session.theme === undefined ? undefined : { value: session.theme } }) }))
 vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: 'fixture-user', getToken: async () => 'fixture-token' }) }))
 vi.mock('@clerk/nextjs', () => ({ useUser: () => ({ user: { fullName: session.fullName } }), SignOutButton: ({ children, redirectUrl }: { children: ReactNode; redirectUrl: string }) => <div data-redirect={redirectUrl}>{children}</div> }))
@@ -30,14 +31,18 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); delete document.documentElement.dataset.theme })
 
-/** The page with its late part already read, as the server sends it. */
+/** The page with its late part already read, as the server sends it, with what React uses to keep or replace it. */
+async function served() {
+  const page = await YourAccountPage() as ReactElement<Parameters<typeof AccountPage>[0]>
+  const waiting = page.props.children as ReactElement<{ children: ReactElement }>, late = waiting.props.children
+  const part = await (late.type as (props: unknown) => Promise<ReactNode>)(late.props)
+  return <AccountPage {...page.props}>{cloneElement(waiting, {}, part as ReactElement)}</AccountPage>
+}
+
 async function open(response: () => Response) {
   cleanup()
   answer = response
-  const page = await YourAccountPage() as ReactElement<Parameters<typeof AccountPage>[0]>
-  const late = (page.props.children as ReactElement<{ children: ReactElement }>).props.children
-  const part = await (late.type as (props: unknown) => Promise<ReactNode>)(late.props)
-  render(<AccountPage {...page.props}>{part}</AccountPage>)
+  render(await served())
   return document.body.textContent ?? ''
 }
 
@@ -60,6 +65,26 @@ test('a failure of the roles leaves the permissions and the way out', async () =
   }
   expect(await open(roles([]))).toContain('Not known')
   expect(await open(roles([grant('1')], { grants_truncated: true }))).toContain('one of yours may be missing')
+  // The active ones come first: these are all of them.
+  expect(await open(roles([grant('1'), grant('2', { state: 'expired', effective: false })], { grants_truncated: true }))).not.toContain('may be missing')
+})
+
+test('a limit of requests is waited for once, and then only a click reads again', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date('2026-12-22T09:02:00Z') })
+  try {
+    router.refresh.mockClear()
+    answer = () => Response.json({}, { status: 429, headers: { 'Retry-After': '60' } })
+    const { rerender } = render(await served())
+    for (let reading = 0; reading < 3; reading++) {
+      await act(async () => { vi.advanceTimersByTime(61_000) })
+      expect(router.refresh).toHaveBeenCalledTimes(1)
+      const next = await served()
+      await act(async () => { rerender(next) })
+    }
+    await act(async () => { vi.advanceTimersByTime(61_000) })
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(router.refresh).toHaveBeenCalledTimes(2)
+  } finally { vi.useRealTimers() }
 })
 
 test('the way out goes to the start, and a missing name is said', async () => {

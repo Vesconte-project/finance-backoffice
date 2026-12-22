@@ -12,9 +12,10 @@ export const metadata: Metadata = { title: 'Account' }
 export default async function YourAccountPage() {
   const admin = await requireAdminUser()
   const now = new Date().toISOString()
-  // The way out does not wait for the roles.
+  // The way out does not wait for the roles. Without a key: another reading keeps what is on
+  // screen, and with it the memory that it was already repeated.
   return <AccountPage admin={admin} theme={parseTheme((await cookies()).get(THEME_COOKIE)?.value)}>
-    <Suspense key={now} fallback={<AccessFactsLoading />}><OwnAccess admin={admin} now={now} /></Suspense>
+    <Suspense fallback={<AccessFactsLoading />}><OwnAccess admin={admin} now={now} /></Suspense>
   </AccountPage>
 }
 
