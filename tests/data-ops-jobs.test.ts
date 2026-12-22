@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { isJobActive, isRepairableDomain, parseDataOpsJob, parseDataOpsJobList, recentFailedJobs } from '../lib/data-ops-jobs'
+import { isJobActive, isRepairableDomain, jobRows, parseDataOpsJob, parseDataOpsJobList, recentFailedJobs } from '../lib/data-ops-jobs'
 
 const row = (overrides: Record<string, unknown> = {}) => ({
   job_id: 'dataops-1', status: 'failed', ticker: 'MARKET', region: null, exchange: null, analysis_type: 'data_ops_rebuild',
@@ -84,4 +84,14 @@ test('the failed jobs are the ones of the last 8 days, and a cut list may have m
 test('macro and release-calendar are not repairable (ENG-1298)', () => {
   assert.deepEqual(['market', 'fundamentals', 'earnings', 'macro', 'release-calendar', null].map(isRepairableDomain),
     [true, true, true, false, false, false])
+})
+
+test('a dry run never shows a number, and 0 needs a served count', () => {
+  for (const rows of [0, null, 7]) assert.equal(jobRows({ status: 'completed', dryRun: true, rows }).show, 'Not counted')
+  assert.deepEqual(jobRows({ status: 'completed', dryRun: false, rows: 0 }), { kind: 'number', show: '0', note: 'Completed with 0 rows. Check the data.' })
+  assert.deepEqual(['1', '12'].map(rows => jobRows({ status: 'completed', dryRun: false, rows: Number(rows) }).note), ['Completed. The job reports 1 row written.', 'Completed. The job reports 12 rows written.'])
+  for (const job of [{ status: 'completed', dryRun: false, rows: null }, { status: 'completed', dryRun: null, rows: 0 }, { status: 'failed', dryRun: false, rows: 0 }, { status: 'running', dryRun: false, rows: 0 }, { status: 'unknown', dryRun: false, rows: 0 }] as const) {
+    assert.equal(jobRows(job).show, 'Not known')
+    assert.doesNotMatch(jobRows(job).note ?? '', /0 rows/)
+  }
 })

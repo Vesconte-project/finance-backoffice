@@ -31,6 +31,8 @@ export type PipelineRow = {
   session_as_of: string | null
   last_run: PipelineRun | null
   evidence: PipelineProof[]
+  // Of the whole answer. Without it the receipts in `evidence` prove nothing.
+  receiptsRead: boolean
   // Null: the backend could not tell.
   history?: PipelineHistory | null
 }
@@ -62,7 +64,7 @@ export function parseOpsPipelines(payload: unknown): OpsPipelines {
   const answer = row(payload)
   const sources = readSources(answer.sources)
   const sessions = list(readSession)(answer.settled_sessions)
-  const pipelines = list(value => readPipeline(value, sessions))(answer.pipelines)
+  const pipelines = list(value => readPipeline(value, sessions, sources.source_runs.status === 'ok'))(answer.pipelines)
   // The registry is fixed. Hiding a wrong row would change the sums.
   if (!pipelines.length || new Set(pipelines.map(({ key }) => key)).size !== pipelines.length) throw new MalformedAnswer('The pipelines are not a registry.')
   return {
@@ -91,7 +93,7 @@ function readSources(value: unknown): Record<SourceKey, EvidenceSource> {
   })) as Record<SourceKey, EvidenceSource>
 }
 
-function readPipeline(value: unknown, sessions: SettledSession[]): PipelineRow {
+function readPipeline(value: unknown, sessions: SettledSession[], receiptsRead: boolean): PipelineRow {
   const pipeline = row(value), schedule = row(pipeline.schedule), key = identifier(pipeline.key)
   return {
     key,
@@ -107,14 +109,17 @@ function readPipeline(value: unknown, sessions: SettledSession[]): PipelineRow {
       live_state: code(schedule.live_state), matches_registry: nullable(flag)(schedule.matches_registry) },
     expected_at: nullable(instant)(pipeline.expected_at),
     next_expected_at: nullable(instant)(pipeline.next_expected_at),
-    session_as_of: newestSession(sessions, key.split('.')[1])?.as_of ?? null,
+    session_as_of: newestSession(sessions, key)?.as_of ?? null,
     last_run: nullable(readRun)(pipeline.last_run),
     evidence: list(readProof)(pipeline.evidence),
+    receiptsRead,
     history: optional(nullable(readHistory))(pipeline.history),
   }
 }
 
-function newestSession(sessions: SettledSession[], region: string | undefined): SettledSession | undefined {
+// The newest closed session of the region of a pipeline, as in `market-daily.eu`.
+export function newestSession(sessions: SettledSession[], key: string): SettledSession | undefined {
+  const region = key.split('.')[1]
   return sessions.filter(({ regions }) => region !== undefined && regions.includes(region))
     .sort((a, b) => b.session.localeCompare(a.session) || Date.parse(b.as_of) - Date.parse(a.as_of))[0]
 }

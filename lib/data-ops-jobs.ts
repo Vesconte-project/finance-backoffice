@@ -138,6 +138,13 @@ export function isJobActive(job: DataOpsJob): boolean {
   return job.status === 'queued' || job.status === 'running'
 }
 
+// The Rows column. A dry run counts nothing, and only a finished write says a number.
+export function jobRows({ status, dryRun, rows }: Pick<DataOpsJob, 'status' | 'dryRun' | 'rows'>): { kind: 'number' | 'quiet' | 'missing'; show: string; note: string | null } {
+  if (dryRun === true) return { kind: 'quiet', show: 'Not counted', note: 'A dry run does not count rows.' }
+  if (dryRun === null || status !== 'completed' || rows === null) return { kind: 'missing', show: 'Not known', note: status === 'completed' ? 'Completed. The number of rows is not known.' : null }
+  return { kind: 'number', show: String(rows), note: rows === 0 ? 'Completed with 0 rows. Check the data.' : `Completed. The job reports ${rows} row${rows === 1 ? '' : 's'} written.` }
+}
+
 export const FAILED_WINDOW_DAYS = 8
 
 // The failed jobs of the last days: a failed job stays failed, so without the window the
