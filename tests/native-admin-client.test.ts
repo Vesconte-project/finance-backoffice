@@ -31,7 +31,7 @@ test('nonlocal plaintext API fails closed', async () => {
 
 test('path traversal, webhooks and synthetic user APIs cannot receive an administrative JWT', async () => {
   for (const path of ['/admin/../internal/research', '/admin/%2e%2e/internal/research', '//other.example.com',
-    '/webhooks/stripe', '/site/research/synthetic/comparisons', '/admin/resource%2fother'])
+    '/webhooks/stripe', '/signals/cross-sectional', '/screener/rankings', '/network/atlas', '/relationships/SYNTH', '/site/research/synthetic/comparisons', '/admin/resource%2fother'])
     await assert.rejects(nativeAdminRequest({ baseUrl: 'https://api.example.com', path, getToken: async () => 'fixture',
       fetcher: async () => { throw Error('must not fetch') } }), NativeAdminError)
 })
@@ -111,7 +111,7 @@ test('Access transports a server request but never replaces a missing session', 
 
 
 test('market reads use /v1 while administrative mutations and health use /v1/admin', () => {
-  for (const path of ['/tickers/SYNTH/profile','/tickers/SYNTH/ohlc','/signals/cross-sectional','/network/atlas','/relationships/SYNTH'])
+  for (const path of ['/tickers/SYNTH/profile','/tickers/SYNTH/ohlc'])
     assert.equal(backendRoutePath(path), '/v1'+path)
   for (const path of ['/tickers/status','/relationship-map/source-health','/analyst/data-ops/inventory'])
     assert.equal(backendRoutePath(path), '/v1/admin'+path)

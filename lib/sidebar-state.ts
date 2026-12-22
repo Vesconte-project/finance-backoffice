@@ -5,8 +5,6 @@ const SIDEBAR_REQUEST_TIMEOUT_MS = 2500
 
 type SidebarState = {
   health: SidebarHealth
-  candidateCount?: number
-  failedJobCount?: number
 }
 
 type TimedFetch = { payload: unknown; upstream: Response } | null
@@ -20,21 +18,17 @@ export async function loadSidebarState(): Promise<SidebarState> {
     requestBackendJsonWithTimeout({ path: '/analyst/registry/active-pointers',
       searchParams: new URLSearchParams({ environment: 'production' }) }),
   ])
-  return { health: { ...grayHealth(),
+  return { health: {
     data: dotForDataHealth(settledPayload(data)),
     production: production.status === 'fulfilled' && production.value?.upstream.ok ? 'green' : 'gray',
     system: system.status === 'fulfilled' && system.value?.upstream.ok ? 'green' : 'gray',
   } }
 }
 
-
 export function grayHealth(): SidebarHealth {
   return {
     data: 'gray',
-    research: 'gray',
-    evaluation: 'gray',
     production: 'gray',
-    frontoffice: 'gray',
     system: 'gray',
   }
 }

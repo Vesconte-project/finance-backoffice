@@ -28,8 +28,3 @@ export function readApiError(payload: unknown, fallback: string): string {
 
   return fallback
 }
-
-export function isProxyDiagnostic(payload: unknown): payload is GenericRecord {
-  const record = asRecord(payload)
-  return Boolean(record && typeof record.error === 'string' && typeof record.message === 'string')
-}

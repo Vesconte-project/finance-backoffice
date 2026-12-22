@@ -4,15 +4,13 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { requestClientJson } from '@/lib/client-json'
+import { activeNavigationHref } from '@/lib/navigation'
 
 export type SidebarDot = 'green' | 'amber' | 'red' | 'gray'
 
 export type SidebarHealth = {
   data: SidebarDot
-  research: SidebarDot
-  evaluation: SidebarDot
   production: SidebarDot
-  frontoffice: SidebarDot
   system: SidebarDot
 }
 
@@ -20,7 +18,6 @@ type NavItem = {
   label: string
   href: string
   dot?: SidebarDot
-  badge?: string | number
 }
 
 type NavSection = {
@@ -30,7 +27,6 @@ type NavSection = {
 
 type Props = {
   health: SidebarHealth
-  candidateCount?: number
   loadStatus?: boolean
 }
 
@@ -40,15 +36,9 @@ function Dot({ color }: { color: SidebarDot }) {
   )
 }
 
-export function Sidebar({ health, candidateCount, loadStatus = false }: Props) {
+export function Sidebar({ health, loadStatus = false }: Props) {
   const pathname = usePathname()
   const [sidebarHealth, setSidebarHealth] = useState(health)
-  const [sidebarCandidateCount, setSidebarCandidateCount] = useState(candidateCount)
-  const isActive = (href: string) => {
-    const cleanHref = href.split('#')[0]
-    return cleanHref === '/' ? pathname === '/' : pathname.startsWith(cleanHref)
-  }
-
   useEffect(() => {
     if (!loadStatus) return
     let cancelled = false
@@ -58,7 +48,6 @@ export function Sidebar({ health, candidateCount, loadStatus = false }: Props) {
         const payload = await requestClientJson('/api/sidebar-state')
         if (cancelled || !isSidebarState(payload)) return
         setSidebarHealth(payload.health)
-        setSidebarCandidateCount(payload.candidateCount)
       } catch {
         // Sidebar health is non-critical; keep the initial gray state on failure.
       }
@@ -81,7 +70,7 @@ export function Sidebar({ health, candidateCount, loadStatus = false }: Props) {
       label: 'DATA',
       items: [
         { label: 'Data Control', href: '/data-control', dot: sidebarHealth.data },
-        { label: 'Data Ops', href: '/data-ops', dot: 'gray' },
+        { label: 'Data Ops', href: '/data', dot: 'gray' },
         { label: 'Entity Layer', href: '/entity-layer', dot: 'gray' },
       ],
     },
@@ -94,13 +83,7 @@ export function Sidebar({ health, candidateCount, loadStatus = false }: Props) {
     {
       label: 'RESEARCH',
       items: [
-        { label: 'Exceptional access', href: '/research', dot: sidebarHealth.research },
-      ],
-    },
-    {
-      label: 'EVALUATION',
-      items: [
-        { label: 'Evaluation', href: '/production', dot: sidebarHealth.evaluation, badge: sidebarCandidateCount },
+        { label: 'Exceptional access', href: '/research', dot: 'gray' },
       ],
     },
     {
@@ -108,13 +91,6 @@ export function Sidebar({ health, candidateCount, loadStatus = false }: Props) {
       items: [
         { label: 'Production', href: '/production', dot: sidebarHealth.production },
         { label: 'Daily inference', href: '/production/daily-inference', dot: sidebarHealth.production },
-      ],
-    },
-    {
-      label: 'FRONTOFFICE',
-      items: [
-        { label: 'AI research', href: '/frontoffice', dot: sidebarHealth.frontoffice },
-        { label: 'User models', href: '/frontoffice#user-models', dot: 'gray' },
       ],
     },
     {
@@ -131,6 +107,8 @@ export function Sidebar({ health, candidateCount, loadStatus = false }: Props) {
     },
   ]
 
+  const activeHref = activeNavigationHref(pathname, sections.flatMap(section => section.items.map(item => item.href)))
+
   return (
     <aside className="sidebar-shell">
       <div className="sidebar-brand">
@@ -143,14 +121,13 @@ export function Sidebar({ health, candidateCount, loadStatus = false }: Props) {
             {section.label ? <div className="sidebar-section-label">{section.label}</div> : null}
             {section.items.map((item) => (
               <Link
-                aria-current={isActive(item.href) ? 'page' : undefined}
-                className={isActive(item.href) ? 'sidebar-link active' : 'sidebar-link'}
+                aria-current={item.href === activeHref ? 'page' : undefined}
+                className={item.href === activeHref ? 'sidebar-link active' : 'sidebar-link'}
                 href={item.href}
                 key={item.href}
               >
                 {item.dot ? <Dot color={item.dot} /> : null}
                 <span className="sidebar-link-label">{item.label}</span>
-                {item.badge !== undefined ? <span className="sidebar-badge">{item.badge}</span> : null}
               </Link>
             ))}
           </div>
@@ -163,7 +140,6 @@ export function Sidebar({ health, candidateCount, loadStatus = false }: Props) {
 
 function isSidebarState(payload: unknown): payload is {
   health: SidebarHealth
-  candidateCount?: number
 } {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false
   const record = payload as Record<string, unknown>

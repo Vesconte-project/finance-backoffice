@@ -76,7 +76,7 @@ async function collectProxyTargets(directory) {
       targets.push(...await collectProxyTargets(entryPath))
       continue
     }
-    if (entry.name !== 'route.ts' && entry.name !== 'admin-action.ts') continue
+    if (entry.name !== 'route.ts') continue
     const source = await readFile(entryPath, 'utf8')
     targets.push(...extractProxyTargets(source, entryPath))
   }
@@ -86,8 +86,6 @@ async function collectProxyTargets(directory) {
 function extractProxyTargets(source, sourcePath) {
   const calls = [...source.matchAll(/(?:proxyBackendJson|requestBackendResponse)\s*\(\s*\{/g)]
   const canonicalCalls = [...source.matchAll(/proxyCanonicalTickerResource\s*\(\s*\{[\s\S]*?resource:\s*'([^']+)'[\s\S]*?\}\s*\)/g)]
-  const actionValues = [...source.matchAll(/type\s+ResearchAdminAction\s*=\s*([^\n]+)/g)]
-    .flatMap((match) => [...match[1].matchAll(/'([^']+)'/g)].map((value) => value[1]))
   const targets = []
 
   for (const match of canonicalCalls) {
@@ -108,21 +106,12 @@ function extractProxyTargets(source, sourcePath) {
       throw new Error(`Could not extract path and method from proxy call in ${sourcePath}.`)
     }
 
-    const pathTemplate = pathMatch[1] ?? pathMatch[2] ?? pathMatch[3]
-    const expandedPaths = pathTemplate.includes('${action}')
-      ? actionValues.map((action) => pathTemplate.replace('${action}', action))
-      : [pathTemplate]
-    if (!expandedPaths.length) {
-      throw new Error(`Could not expand action proxy path in ${sourcePath}.`)
-    }
-
-    for (const path of expandedPaths) {
-      targets.push({
-        method: methodMatch[1],
-        path: normalizePath(backendRoutePath(path,methodMatch[1])),
-        source: sourcePath.replace(`${repositoryRoot}/`, ''),
-      })
-    }
+    const path = pathMatch[1] ?? pathMatch[2] ?? pathMatch[3]
+    targets.push({
+      method: methodMatch[1],
+      path: normalizePath(backendRoutePath(path, methodMatch[1])),
+      source: sourcePath.replace(`${repositoryRoot}/`, ''),
+    })
   }
   return targets
 }
