@@ -12,13 +12,17 @@ import MissingValue from './MissingValue'
  */
 export type PhoneSlot = 'title' | 'badge' | 'start' | 'end' | 'rail' | 'strip' | 'hidden'
 
-/** Container widths under which a column can leave. */
-export type HideBelow = 640 | 720 | 840 | 1000 | 1200
+/** Container widths under which a column can leave. The two smallest are for a table inside a section or a panel. */
+export const HIDE_STEPS = [400, 520, 640, 720, 840, 1000, 1200] as const
+export type HideBelow = typeof HIDE_STEPS[number]
 
 export type ColumnView = {
   key: string
   label: string
-  /** In pixels. A column without one shares what is left; every table needs at least one. */
+  /**
+   * In pixels. A column without one shares what is left; every table needs at least one. When
+   * less than 96 is left for it, the columns with a width shrink, each by the same share.
+   */
   width?: number
   align?: 'start' | 'end'
   mono?: boolean
@@ -60,6 +64,31 @@ export type TableData<Row> = {
   rowHref?: (row: Row) => string | undefined
   groups?: readonly TableGroup[]
   groupOf?: (row: Row) => string
+}
+
+/** What the column that names the row, and any other without a width, always keeps. */
+const FREE_MIN = 96
+
+/**
+ * For the CSS, which is the one that knows the width of the table. For each step, the columns
+ * that still show below it: `--sum` is the width of those that can shrink, `--keep` the room of
+ * the others.
+ */
+export function widthVariables(columns: readonly ColumnView[], headerIndex: number): Record<`--${string}`, number> {
+  const steps: { name: string; shown: (column: ColumnView) => boolean }[] = [
+    { name: 'full', shown: () => true },
+    ...HIDE_STEPS.map(step => ({ name: String(step), shown: ({ hideBelow }: ColumnView) => hideBelow === undefined || hideBelow < step })),
+  ]
+  return Object.fromEntries(steps.flatMap(({ name, shown }) => {
+    let sum = 0
+    let keep = 0
+    columns.forEach((column, index) => {
+      if (!shown(column)) return
+      if (column.width && index !== headerIndex) sum += column.width
+      else keep += column.width || FREE_MIN
+    })
+    return [[`--sum-${name}`, sum], [`--keep-${name}`, keep]]
+  }))
 }
 
 /** Functions cannot reach the browser from a server component, so the cells are drawn here. */

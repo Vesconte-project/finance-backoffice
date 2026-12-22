@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
 import { use, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { act, cleanup, configure, getConfig, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -9,6 +10,7 @@ import Pagination from '@/components/ui/Pagination'
 import PanelButton from '@/components/ui/PanelButton'
 import PromptPanel from '@/components/ui/PromptPanel'
 import SidePanel from '@/components/ui/SidePanel'
+import { widthVariables } from '@/components/ui/table-view'
 import type { FilterSpec } from '@/lib/ui/filters'
 import { useUrlParams } from '@/lib/ui/use-url-params'
 
@@ -658,4 +660,36 @@ test('between the phone and 1440 px, what the detail covers is out of reach unti
   expect(screen.getByRole('textbox', { name: 'Filter pipelines' }).closest('[inert]')).toBeNull()
   await user.keyboard('{Escape}')
   expect(covered()).toEqual([])
+})
+
+test('the columns with a width give way to the one that names the row', () => {
+  const columns = [
+    { key: 'domain', label: 'Domain', rowHeader: true }, { key: 'newest', label: 'Newest', width: 185 }, { key: 'records', label: 'Records', width: 118 },
+    { key: 'source', label: 'Source', width: 168, hideBelow: 720 as const }, { key: 'needed', label: 'Needed', width: 134, hideBelow: 520 as const },
+  ]
+  expect(widthVariables(columns, 0)).toMatchObject({
+    '--sum-full': 605, '--sum-840': 605, '--sum-720': 437, '--sum-640': 437, '--sum-520': 303, '--sum-400': 303, '--keep-full': 96, '--keep-400': 96,
+  })
+  // A name with its own width keeps it, and a second free column has room too.
+  expect(widthVariables([{ key: 'a', label: 'A', width: 200 }, { key: 'b', label: 'B' }, { key: 'c', label: 'C', width: 80 }], 0)).toMatchObject({ '--sum-full': 80, '--keep-full': 296 })
+  const { container } = render(<DataTable caption="Coverage" rows={[{ key: 'prices' }]} rowKey={row => row.key} columns={columns.map(column => ({ ...column, render: () => 'x' }))} />)
+  expect([...container.querySelectorAll('col')].map(col => col.hasAttribute('data-shrinks'))).toEqual([false, true, true, true, true])
+  const css = readFileSync('components/ui/DataTable.module.css', 'utf8')
+  for (const step of [400, 520, 640, 720, 840, 1000, 1200]) {
+    expect(css).toMatch(new RegExp(`@container data-table \\(max-width: ${step}px\\) \\{\\s*\\.table \\{\\s*--sum: var\\(--sum-${step}\\);\\s*--keep: var\\(--keep-${step}\\);`))
+    expect(css).toContain(`[data-hide='${step}']`)
+  }
+})
+
+test('on a card, a value with nothing beside it takes the whole line', () => {
+  const column = (key: string, phone?: 'title' | 'badge' | 'start' | 'end' | 'hidden') => ({ key, label: key, phone, render: () => key })
+  const alone = (columns: ReturnType<typeof column>[]) => {
+    cleanup()
+    const { container } = render(<DataTable caption="Cards" rows={[{ key: '1' }]} rowKey={row => row.key} columns={columns} />)
+    return [...container.querySelectorAll('[data-alone]')].map(cell => cell.getAttribute('data-phone') + ' ' + cell.textContent!.split(' ').at(-1))
+  }
+  expect(alone([column('name', 'title'), column('state', 'badge'), column('last', 'start'), column('rows', 'end'), column('data', 'start'), column('owner', 'hidden')])).toEqual(['start data'])
+  // Without a badge, the first value on the right goes beside the title.
+  expect(alone([column('name', 'title'), column('last', 'start'), column('rows', 'end')])).toEqual(['start last'])
+  expect(alone([column('name', 'title'), column('state', 'badge'), column('last', 'start'), column('rows', 'end')])).toEqual([])
 })

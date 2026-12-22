@@ -1,12 +1,12 @@
 'use client'
 
-import { useId, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useId, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { groupRows, nextSort, rowAfterKey, tabStop, type Sort, type TableGroup } from '@/lib/ui/table'
 import Icon from './Icon'
 import Skeleton from './Skeleton'
-import type { ColumnView, RowView } from './table-view'
+import { widthVariables, type ColumnView, type RowView } from './table-view'
 import VisuallyHidden from './VisuallyHidden'
 import styles from './DataTable.module.css'
 
@@ -49,6 +49,17 @@ function phoneLayout(columns: readonly ColumnView[]): 'card' | 'rail' | 'strip' 
   return has('title') ? 'card' : 'table'
 }
 
+/**
+ * On a card the columns without an end stay on the left, one per line, and those at the end fill
+ * the right from the top. The ones left without a neighbour take the whole line.
+ */
+function aloneOnCard(columns: readonly ColumnView[]): ReadonlySet<string> {
+  const right = columns.filter(({ phone }) => phone === 'badge' || phone === 'end').length
+  const left = columns.filter(({ phone }) => phone === undefined || phone === 'start')
+  // The first line on the left is the title.
+  return new Set(left.filter((_, index) => index + 1 >= right).map(({ key }) => key))
+}
+
 export default function DataTableView({
   caption, columns, rows, allRows = rows, groups, density = 32, embedded = false, state = 'ready', empty,
   selectedKey = null, onSelect, sort = null, onSort, onLeave,
@@ -65,6 +76,7 @@ export default function DataTableView({
   const layout = phoneLayout(columns)
   const strip = columns.filter(column => column.phone === 'strip').length
   const headerIndex = Math.max(0, columns.findIndex(column => column.rowHeader))
+  const alone = layout === 'card' ? aloneOnCard(columns) : null
   const leaving = columns.filter(column => column.hideBelow !== undefined)
 
   function openRow(row: RowView) {
@@ -156,6 +168,7 @@ export default function DataTableView({
             data-mono={column.mono || undefined}
             data-muted={column.muted || undefined}
             data-strong={column.strong || undefined}
+            data-alone={alone?.has(column.key) || undefined}
             {...cellProps(column)}
           >
             {label ? <span className={styles.phoneLabel}>{label} </span> : null}
@@ -177,10 +190,19 @@ export default function DataTableView({
         data-layout={layout}
         data-strip={strip || undefined}
         data-tall={columns.some(column => column.note) || undefined}
+        style={widthVariables(columns, headerIndex) as CSSProperties}
       >
         <caption><VisuallyHidden>{caption}</VisuallyHidden></caption>
         <colgroup>
-          {columns.map(column => <col key={column.key} data-hide={column.hideBelow} data-phone={column.phone} style={column.width ? { width: column.width } : undefined} />)}
+          {columns.map((column, index) => (
+            <col
+              key={column.key}
+              data-hide={column.hideBelow}
+              data-phone={column.phone}
+              data-shrinks={(column.width && index !== headerIndex) || undefined}
+              style={column.width ? (index === headerIndex ? { width: column.width } : { '--width': column.width } as CSSProperties) : undefined}
+            />
+          ))}
         </colgroup>
         <thead role="rowgroup"><tr role="row">{columns.map(header)}</tr></thead>
         {loading ? (

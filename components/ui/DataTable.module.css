@@ -6,6 +6,25 @@
 .table {
   --row-height: var(--row);
   --edge: 16px;
+  /* The component sets these from its columns. */
+  --sum-full: 0;
+  --keep-full: 0;
+  --sum-400: 0;
+  --keep-400: 0;
+  --sum-520: 0;
+  --keep-520: 0;
+  --sum-640: 0;
+  --keep-640: 0;
+  --sum-720: 0;
+  --keep-720: 0;
+  --sum-840: 0;
+  --keep-840: 0;
+  --sum-1000: 0;
+  --keep-1000: 0;
+  --sum-1200: 0;
+  --keep-1200: 0;
+  --sum: var(--sum-full);
+  --keep: var(--keep-full);
 
   width: 100%;
   border-collapse: separate;
@@ -19,6 +38,13 @@
 
 .table[data-embedded] {
   --edge: 0;
+}
+
+/* The width asked for, or a share of what the name of the row leaves. A percentage here would count as no width. */
+.table col[data-shrinks] {
+  --width: 0;
+
+  width: min(var(--width) * 1px, (100cqi - var(--keep) * 1px) * var(--width) / var(--sum));
 }
 
 .table caption {
@@ -221,31 +247,78 @@
 }
 
 @container data-table (max-width: 1200px) {
+  .table {
+    --sum: var(--sum-1200);
+    --keep: var(--keep-1200);
+  }
+
   .table [data-hide='1200'] {
     display: none;
   }
 }
 
 @container data-table (max-width: 1000px) {
+  .table {
+    --sum: var(--sum-1000);
+    --keep: var(--keep-1000);
+  }
+
   .table [data-hide='1000'] {
     display: none;
   }
 }
 
 @container data-table (max-width: 840px) {
+  .table {
+    --sum: var(--sum-840);
+    --keep: var(--keep-840);
+  }
+
   .table [data-hide='840'] {
     display: none;
   }
 }
 
 @container data-table (max-width: 720px) {
+  .table {
+    --sum: var(--sum-720);
+    --keep: var(--keep-720);
+  }
+
   .table [data-hide='720'] {
     display: none;
   }
 }
 
 @container data-table (max-width: 640px) {
+  .table {
+    --sum: var(--sum-640);
+    --keep: var(--keep-640);
+  }
+
   .table [data-hide='640'] {
+    display: none;
+  }
+}
+
+@container data-table (max-width: 520px) {
+  .table {
+    --sum: var(--sum-520);
+    --keep: var(--keep-520);
+  }
+
+  .table [data-hide='520'] {
+    display: none;
+  }
+}
+
+@container data-table (max-width: 400px) {
+  .table {
+    --sum: var(--sum-400);
+    --keep: var(--keep-400);
+  }
+
+  .table [data-hide='400'] {
     display: none;
   }
 }
@@ -360,6 +433,10 @@
   .table[data-layout='card'] .row > [data-phone='end'] {
     grid-column: 2;
     text-align: right;
+  }
+
+  .table[data-layout='card'] .row > [data-alone] {
+    grid-column: 1 / -1;
   }
 
   .table[data-layout='rail'] .row {
