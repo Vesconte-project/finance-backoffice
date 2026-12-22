@@ -41,8 +41,9 @@ export type PrefectOverview = {
 const WHOLE = /^Prefect (?:API|deployments) unavailable/
 const LISTS = { workPools: 'Prefect work pools unavailable', recentRuns: 'Prefect recent runs unavailable', recentFailures: 'Prefect recent failures unavailable' }
 // Known, and about dates that are not read here, `nextRunAt` and `lastRunAt`: null there does
-// not say whether the reading failed. `lastRunStatus` (C2) says it of the last run.
-const ELSEWHERE = /^Prefect (?:scheduled runs unavailable|last runs unavailable for some deployments)/
+// not say whether the reading failed. `lastRunStatus` (C2) says it of the last run. The late
+// runs say it themselves: `lateRuns` is null.
+const ELSEWHERE = /^Prefect (?:scheduled runs unavailable|late runs unavailable|last runs unavailable for some deployments)/
 const MISSING = /^Expected Prefect deployment not found: ([a-z0-9_-]+\/[a-z0-9_-]+)$/
 
 export function parsePrefectOverview(payload: unknown): PrefectOverview {

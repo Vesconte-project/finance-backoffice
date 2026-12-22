@@ -160,9 +160,9 @@ test('on a phone the page scrolls the focus clear of both bars', () => {
   expect(phone).toMatch(/html:has\(\.shell\) \{\s*scroll-padding-block: var\(--bar-height\) calc\(var\(--tabbar-height\) \+ env\(safe-area-inset-bottom\)\);/)
 })
 
-test('every permission that opens a page belongs to an operation, or to one the backend does not serve yet', () => {
+test('every permission that opens a page belongs to an operation', () => {
   const known = new Set(Object.values(OPERATIONS).flatMap(operation => operation.permissions))
-  expect([...new Set(EVERYTHING)].filter(name => !known.has(name))).toEqual(['GET /v1/admin/tickers/lifecycle', 'GET /v1/admin/data-control/quality'])
+  expect([...new Set(EVERYTHING)].filter(name => !known.has(name))).toEqual([])
   const opened = (permission: string) => visibleNavigation([permission]).flatMap(group => group.entries.map(entry => entry.href)).slice(1)
   expect(opened('GET /v1/admin/analyst/entity-layer/tail')).toEqual(['/data/entities'])
   expect(opened('GET /v1/admin/analyst/entity-layer/summary')).toEqual([])

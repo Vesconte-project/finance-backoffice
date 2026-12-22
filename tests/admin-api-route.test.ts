@@ -81,6 +81,7 @@ const TARGETS: Record<OperationId, string> = {
   'data-control.coverage': 'GET /v1/admin/data-control/coverage',
   'data-control.sources': 'GET /v1/admin/data-control/sources',
   'data-control.domains': 'GET /v1/admin/data-control/domains',
+  'data-control.quality': 'GET /v1/admin/data-control/quality',
   'data-control.calendar': 'GET /v1/admin/data-control/calendar',
   'data-control.disclosures': 'GET /v1/admin/data-control/disclosures',
   'data-ops.health': 'GET /v1/admin/analyst/data-ops/health',
@@ -104,6 +105,7 @@ const TARGETS: Record<OperationId, string> = {
   'tickers.status': 'GET /v1/admin/tickers/status?ticker=SPY',
   'tickers.onboarding-preview': 'GET /v1/admin/tickers/onboarding-preview?q=spy',
   'tickers.requests': 'GET /v1/admin/tickers/requests',
+  'tickers.lifecycle': 'GET /v1/admin/tickers/lifecycle',
   'tickers.summary': 'GET /v1/admin/tickers/SPY/summary',
   'tickers.ohlc': 'GET /v1/admin/tickers/SPY/ohlc',
   'tickers.market-metrics': 'GET /v1/admin/tickers/SPY/market-metrics',
@@ -356,7 +358,9 @@ test('a repair is a dry run with its scope and dates, and never wipes', async ()
 test('only the status of the requests is a list, and each value is read', async () => {
   await onServer('tickers.requests?status=active&status=suspended&status=active&region=us')
   assert.equal(calls.at(-1), 'GET /v1/admin/tickers/requests?status=active&status=suspended&region=us')
-  for (const query of ['status=active&status=other', 'status=', 'region=us&region=eu', 'region=u1', `q=${'x'.repeat(33)}`, 'limit=201', 'review=overdue'])
+  await onServer('tickers.requests?review=overdue')
+  assert.equal(calls.at(-1), 'GET /v1/admin/tickers/requests?review=overdue')
+  for (const query of ['status=active&status=other', 'status=', 'region=us&region=eu', 'region=u1', `q=${'x'.repeat(33)}`, 'limit=201', 'review=late', 'review=overdue&review=overdue'])
     assert.equal((await onServer(`tickers.requests?${query}`)).status, 400, query)
 })
 

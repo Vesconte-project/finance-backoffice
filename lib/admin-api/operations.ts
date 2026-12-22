@@ -100,6 +100,7 @@ export const OPERATIONS = {
   'data-control.coverage': read('/v1/admin/data-control/coverage', { browser: true, query: { search: text(), limit: limit(1000), offset: integer(0, 1000000) } }),
   'data-control.sources': read('/v1/admin/data-control/sources', { browser: true, query: { domain: text(), limit: limit(500) } }),
   'data-control.domains': read('/v1/admin/data-control/domains', { browser: true }),
+  'data-control.quality': read('/v1/admin/data-control/quality'),
   'data-control.calendar': read('/v1/admin/data-control/calendar', { browser: true, query: { startDate: date, endDate: date, symbol, asOf: date, latestOnly: flag, limit: limit(500) } }),
   'data-control.disclosures': read('/v1/admin/data-control/disclosures', { browser: true, query: { symbol, asOf: date, latestOnly: flag, limit: limit(500) } }),
 
@@ -138,8 +139,9 @@ export const OPERATIONS = {
 
   'tickers.status': read('/v1/admin/tickers/status', { browser: true, query: { ticker: required(symbol), region, exchange } }),
   'tickers.onboarding-preview': read('/v1/admin/tickers/onboarding-preview', { browser: true, query: { q: required(text()), region_hint: region } }),
-  'tickers.requests': read('/v1/admin/tickers/requests', { query: { status: repeated(oneOf('pending_validation', 'rejected', 'active', 'suspended')), region: requestRegion,
+  'tickers.requests': read('/v1/admin/tickers/requests', { query: { status: repeated(oneOf('pending_validation', 'rejected', 'active', 'suspended')), review: oneOf('overdue'), region: requestRegion,
     q: text(32), cursor, limit: limit(200) } }),
+  'tickers.lifecycle': read('/v1/admin/tickers/lifecycle', { query: { symbol: listedTicker, cursor, limit: limit(100) } }),
   'tickers.summary': ticker('summary'),
   'tickers.ohlc': ticker('ohlc', { period_days: integer(0, 25000) }),
   'tickers.market-metrics': ticker('market-metrics', { metric: text(), latestOnly: flag, limit: limit(1000) }),
