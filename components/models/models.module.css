@@ -1,0 +1,7 @@
+.note {
+  flex: none;
+  margin: auto 0 0;
+  padding: 7px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+}
