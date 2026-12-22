@@ -70,6 +70,8 @@ const flowsOf = (deploymentName: string | null) => { const flow = flowOf(deploym
 
 function readRun(run: OverviewRun, failure: OverviewFailure | undefined, later: boolean): Run {
   const word = wordOf(run), message = failure?.message ?? null
+  // Without that message, because it was not read or is not served, a refusal cannot be told
+  // from a failure and stays what Prefect says: failed.
   const refused = run.outcome == null && word === 'FAILED' ? refusalInMessage(message) : null
   const state = stateOf(refused ? 'refused' : word)
   return {

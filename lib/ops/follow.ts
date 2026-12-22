@@ -5,7 +5,8 @@ import type { Refusal } from './refusal'
 import type { LateRun, Run, Runs } from './runs'
 
 // How an onboarding or a rejection ended. The run only says that it is over: the registry
-// proves the result, when the entry is not the one read right before the request. The
+// proves the result, when it was read after the run ended and the entry is not the one read
+// right before the request. So a page reads the runs first and the registry after them. The
 // clock of the browser is never used.
 
 export type FollowRequest = {
@@ -57,6 +58,7 @@ function scorecardRefusal({ latest, earlier }: Runs, { normalized_symbol, input_
   return [...latest?.runs ?? [], ...earlier?.runs ?? []].find(({ name, refusal, startedAt }) => refusal && after(startedAt, readAt) && name.startsWith(prefix) && /^\d{4}-\d{2}-\d{2}$/.test(name.slice(prefix.length)))?.refusal ?? null
 }
 
+const NOT_YET = 'The result is not known yet. Read again.'
 const NOT_KNOWN = 'The result is not known. Check the ticker.'
 
 // What the registry says now, without saying who did it.
@@ -81,11 +83,12 @@ function result(action: FollowRequest['action'], ticker: string, entry: TickerRe
 }
 
 // `request` is null when the browser did not keep it: then the state is shown and is not
-// attributed to any request.
-export function follow({ registryKey, request, entry, runs }: { registryKey: string; request: FollowRequest | null; entry: TickerRequest | null | undefined; runs: ReadState<Runs> }): Followed {
-  const ticker = entry?.input_symbol ?? registryKey.split('|')[0]
+// attributed to any request. `entryReadAt` is when the registry was read: its `evaluated_at`
+// or, on a backend without it, the time of the server right before that reading.
+export function follow({ registryKey, request, entry: read, entryReadAt, runs }: { registryKey: string; request: FollowRequest | null; entry: TickerRequest | null | undefined; entryReadAt: string; runs: ReadState<Runs> }): Followed {
+  const ticker = read?.input_symbol ?? registryKey.split('|')[0]
   const base: Followed = { phase: 'unknown', lines: [], startedAt: null, refusal: null, scorecardRefusal: null, reason: null, checkTicker: false }
-  if (!request) return { ...base, lines: [currentState(ticker, entry)], checkTicker: true }
+  if (!request) return { ...base, lines: [currentState(ticker, read)], checkTicker: true }
 
   const run = runs.state === 'ok' ? findRun(runs.data, request) : undefined
   const startedAt = run && 'startedAt' in run ? run.startedAt : null
@@ -97,6 +100,10 @@ export function follow({ registryKey, request, entry, runs }: { registryKey: str
     return { ...base, phase: status === 'running' ? 'running' : waiting || status === 'queued' ? 'accepted' : 'unknown', lines: [waiting ? 'Scheduled' : label], startedAt }
   }
 
+  // The flow writes its last row right before it ends, and other rows before that one: what
+  // was read earlier than the end is not the result.
+  const early = run?.state.ended === true && !('endedAt' in run && run.endedAt && after(entryReadAt, run.endedAt))
+  const entry = early ? undefined : read
   const changed = entry ? entry.updated_at !== request.updatedAt : false
   const found: Followed = { ...base, startedAt, checkTicker: true,
     reason: changed && request.action === 'onboard' && entry?.status === 'rejected' ? entry.validation_reason : null,
@@ -113,7 +120,7 @@ export function follow({ registryKey, request, entry, runs }: { registryKey: str
     const failed = run.state.filter === 'failed'
     return { ...found, phase: failed ? 'failed' : 'unknown', lines: [failed ? 'The run failed.' : 'The run was cancelled.', ...unchanged, currentState(ticker, entry)] }
   }
-  if (entry === undefined) return { ...found, lines: [NOT_KNOWN] }
+  if (entry === undefined) return { ...found, lines: [early && read !== undefined ? NOT_YET : NOT_KNOWN] }
   if (entry === null) return { ...found, lines: [currentState(ticker, entry)] }
   if (!changed) return { ...found, phase: 'not_applied', lines: [...unchanged, currentState(ticker, entry)] }
   const ended = result(request.action, ticker, entry)

@@ -50,6 +50,7 @@ test('before that, only the whole message of a failed run proves a refusal', () 
   for (const message of [`${REFUSED} `, `Task failed after: ${REFUSED}`, 'Flow run encountered an exception: RuntimeError: MAINTENANCE_REPAIR_FAILED', SENTINEL, null]) assert.deepEqual(one(message), ['failed', null], String(message))
   assert.deepEqual(one(REFUSED, { stateType: 'CRASHED' }), ['failed', null])
   assert.equal(read({ recentRuns: [failed('a', REFUSED)] }).latest!.runs[0].state.filter, 'failed', 'the message is read only from the failures')
+  assert.equal(read({ recentRuns: [failed('a', null)], errors: ['Prefect recent failures unavailable: 500'] }).latest!.runs[0].state.filter, 'failed', 'and without them Prefect decides')
 })
 
 test('no message and no error of the backend goes on', () => {
@@ -100,9 +101,11 @@ const item = (status: string, overrides: Row = {}): Row => ({ registry_key: KEY,
 const entryOf = (...items: Row[]) => registryEntry({ state: 'ok', data: parseTickerRequests({ items, next_cursor: null }) }, KEY)
 const request = (overrides: Partial<FollowRequest> = {}): FollowRequest => ({ action: 'onboard', registryKey: KEY, updatedAt: BEFORE, readAt: READ_AT, runId: 'a', ...overrides })
 const ok = (runs: Runs): ReadState<Runs> => ({ state: 'ok', data: runs })
+// After the end of the run.
+const LATER = '2026-12-22T09:05:00Z'
 const COMPLETED = { recentRuns: [run('a')] }
-type Case = { runs?: Row; status?: string; entry?: ReturnType<typeof entryOf>; request?: Partial<FollowRequest> }
-const followed = ({ runs = COMPLETED, status = 'active', request: overrides, ...given }: Case) => follow({ registryKey: KEY, request: request(overrides), entry: 'entry' in given ? given.entry : entryOf(item(status)), runs: ok(read(runs)) })
+type Case = { runs?: Row; status?: string; entry?: ReturnType<typeof entryOf>; entryReadAt?: string; request?: Partial<FollowRequest> }
+const followed = ({ runs = COMPLETED, status = 'active', entryReadAt = LATER, request: overrides, ...given }: Case) => follow({ registryKey: KEY, request: request(overrides), entry: 'entry' in given ? given.entry : entryOf(item(status)), entryReadAt, runs: ok(read(runs)) })
 const says = (given: Case) => { const { phase, lines } = followed(given); return [phase, ...lines] }
 
 test('only the registry proves how a completed run ended', () => {
@@ -117,6 +120,15 @@ test('only the registry proves how a completed run ended', () => {
   // A change of one microsecond is a change, and so is an entry that did not exist.
   assert.equal(says({ entry: entryOf(item('active', { updated_at: '2026-12-20T10:00:00.000002Z' })) })[0], 'completed')
   assert.equal(says({ request: { updatedAt: null } })[0], 'completed')
+})
+
+test('a registry read before the run ended is not the result', () => {
+  const NOT_YET = ['unknown', 'The result is not known yet. Read again.']
+  const entries = [entryOf(item('rejected', { updated_at: BEFORE })), entryOf(item('pending_validation')), entryOf(item('active')), null]
+  for (const entry of entries) for (const entryReadAt of ['2026-12-22T09:02:57Z', '2026-12-22T09:03:00Z']) assert.deepEqual(says({ entry, entryReadAt }), NOT_YET)
+  assert.deepEqual(says({ entryReadAt: '2026-12-22T09:03:01Z' })[0], 'completed')
+  assert.deepEqual(says({ runs: { recentRuns: [run('a', { endTime: null })] } }), NOT_YET, 'nothing says when it ended')
+  assert.deepEqual(says({ runs: { recentFailures: [failed('a', null)] }, entry: entries[0], entryReadAt: AFTER }), ['failed', 'The run failed.', 'The registry state of ABC is not known yet.'])
 })
 
 test('a rejection is done only when the entry is rejected', () => {
@@ -155,7 +167,7 @@ test('a refused run is not a failure, and quoting a code is not a refusal', () =
 test('without the run, a change is shown and is not the result', () => {
   assert.deepEqual(says({ runs: {} }), ['unknown', 'ABC is active.', 'Check its data.', 'The run is no longer listed.'])
   for (const entry of [entryOf(item('active', { updated_at: BEFORE })), undefined, null]) assert.deepEqual(says({ runs: {}, entry }), ['unknown', 'The result is not known. Check the ticker.'])
-  const unread = follow({ registryKey: KEY, request: request(), entry: entryOf(item('active')), runs: { state: 'unavailable' } })
+  const unread = follow({ registryKey: KEY, request: request(), entry: entryOf(item('active')), entryReadAt: LATER, runs: { state: 'unavailable' } })
   assert.deepEqual([unread.phase, unread.lines.at(-1)], ['unknown', 'Runs could not be read.'])
   assert.equal(followed({ runs: { errors: ['Prefect recent runs unavailable'] } }).lines.at(-1), 'Runs could not be read.')
 })
@@ -173,7 +185,7 @@ test('a refused scorecard is told apart from the onboarding', () => {
 })
 
 test('without the saved request the state is attributed to nobody', () => {
-  const { phase, lines } = follow({ registryKey: KEY, request: null, entry: entryOf(item('rejected')), runs: ok(read(COMPLETED)) })
+  const { phase, lines } = follow({ registryKey: KEY, request: null, entry: entryOf(item('rejected')), entryReadAt: LATER, runs: ok(read(COMPLETED)) })
   assert.deepEqual([phase, lines], ['unknown', ['ABC is rejected.']])
 })
 
