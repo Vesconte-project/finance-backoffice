@@ -200,6 +200,11 @@
 }
 
 @media (max-width: 767px) {
+  /* The page scrolls under both bars, so what gets the focus stops between them. */
+  html:has(.shell) {
+    scroll-padding-block: var(--bar-height) calc(var(--tabbar-height) + env(safe-area-inset-bottom));
+  }
+
   .shell {
     display: block;
     height: auto;
@@ -228,7 +233,6 @@
   .main {
     display: block;
     overflow: visible;
-    scroll-margin-top: var(--bar-height);
   }
 
   .bottom {

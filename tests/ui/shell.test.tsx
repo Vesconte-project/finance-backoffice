@@ -133,6 +133,12 @@ test('a number read from a cut list is a minimum, also on the icon', () => {
   expect(rail().getByRole('link', { name: /Data/ }).textContent).toBe('Data, 2+ problems')
 })
 
+// jsdom has no layout. In a browser, without this the focus can stop behind a bar.
+test('on a phone the page scrolls the focus clear of both bars', () => {
+  const phone = readFileSync('components/shell/AppShell.module.css', 'utf8').split('@media (max-width: 767px)')[1]
+  expect(phone).toMatch(/html:has\(\.shell\) \{\s*scroll-padding-block: var\(--bar-height\) calc\(var\(--tabbar-height\) \+ env\(safe-area-inset-bottom\)\);/)
+})
+
 test('every permission that opens a page belongs to an operation, or to one the backend does not serve yet', () => {
   const known = new Set(Object.values(OPERATIONS).flatMap(operation => operation.permissions))
   expect([...new Set(EVERYTHING)].filter(name => !known.has(name))).toEqual(['GET /v1/admin/tickers/lifecycle', 'GET /v1/admin/data-control/quality'])
