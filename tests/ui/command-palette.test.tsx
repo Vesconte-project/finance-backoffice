@@ -100,6 +100,30 @@ test('a failed index is said, pages still work, and only the person asks again',
   expect(screen.queryByRole('status')).toBeNull()
 })
 
+test('an index read in part is said, and one without a readable item was not read', async () => {
+  const strange = { kind: 'ticker', symbol: 'SAP.DE' } as unknown as PaletteItem
+  const loadIndex = vi.fn<LoadPaletteIndex>().mockResolvedValueOnce([strange]).mockResolvedValueOnce([strange, ...INDEX]).mockResolvedValue(INDEX)
+  render(<Page loadIndex={loadIndex} />)
+  const user = await open()
+  await user.keyboard('sap')
+  expect(screen.getByText('No match in pages')).toBeTruthy()
+  expect(screen.getByRole('status').textContent).toContain('The search index could not be read.')
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(screen.getByText('No match in what was read')).toBeTruthy()
+  expect(screen.getByRole('status').textContent).toContain('Part of the search index could not be read.')
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(screen.getByText('No match')).toBeTruthy()
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(loadIndex).toHaveBeenCalledTimes(3)
+})
+
+test('an index with nothing in it was read', async () => {
+  render(<Page loadIndex={async () => []} />)
+  const user = await open()
+  await user.keyboard('sap')
+  expect(screen.getByText('No match')).toBeTruthy()
+})
+
 test('recent keeps only type, name and route, and never an account', async () => {
   render(<Page loadIndex={async () => INDEX} />)
   const user = await open()

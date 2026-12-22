@@ -24,3 +24,13 @@ test('a choice is applied now, kept for the next request and can be undone', () 
   expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
   expect(document.cookie).toBe('')
 })
+
+test('the cookie is Secure on https and says so nowhere else', () => {
+  const write = vi.spyOn(Document.prototype, 'cookie', 'set')
+  chooseTheme('dark')
+  expect(write.mock.lastCall![0]).not.toContain('Secure')
+  vi.stubGlobal('window', { location: { protocol: 'https:' } })
+  chooseTheme('dark')
+  expect(write.mock.lastCall![0]).toMatch(/; Secure$/)
+  write.mockRestore()
+})

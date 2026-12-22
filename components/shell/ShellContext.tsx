@@ -24,14 +24,20 @@ type Registry = {
   listen: (handler: (key: string) => boolean) => () => void
 }
 
-type State = { counts: NavigationCounts; sources: readonly SourceReading[]; shortcuts: readonly Announced[]; press: (key: string) => boolean }
+/** `at`: the clock of the layout when the page delivered it. */
+type PageCounts = Readonly<Record<string, { count: NavigationCounts[string]; at: string }>>
+
+type State = { counts: PageCounts; layoutNow: string; sources: readonly SourceReading[]; shortcuts: readonly Announced[]; press: (key: string) => boolean }
 
 const RegistryContext = createContext<Registry | null>(null)
 const StateContext = createContext<State | null>(null)
 
-export default function ShellProvider({ children }: { children: ReactNode }) {
+/** `now` changes each time the server renders the layout. */
+export default function ShellProvider({ now, children }: { now: string; children: ReactNode }) {
   const [pages, setPages] = useState<Readonly<Record<string, Page>>>({})
-  const [counts, setCounts] = useState<NavigationCounts>({})
+  const [counts, setCounts] = useState<PageCounts>({})
+  const layoutNow = useRef(now)
+  useLayoutEffect(() => { layoutNow.current = now })
   const handlers = useRef(new Set<(key: string) => boolean>())
 
   // Never changes, so declaring something does not render the page again.
@@ -42,7 +48,10 @@ export default function ShellProvider({ children }: { children: ReactNode }) {
       else delete next[id]
       return next
     }),
-    count: added => setCounts(current => ({ ...current, ...added })),
+    count: added => {
+      const at = layoutNow.current
+      setCounts(current => ({ ...current, ...Object.fromEntries(Object.entries(added).map(([href, count]) => [href, { count, at }])) }))
+    },
     listen: handler => {
       handlers.current.add(handler)
       return () => { handlers.current.delete(handler) }
@@ -52,12 +61,19 @@ export default function ShellProvider({ children }: { children: ReactNode }) {
   const press = useCallback((key: string) => [...handlers.current].some(handler => handler(key)), [])
   const state = useMemo<State>(() => ({
     counts,
+    layoutNow: now,
     sources: Object.values(pages).flatMap(page => page.sources ?? []),
     shortcuts: Object.values(pages).flatMap(page => page.shortcuts ?? []),
     press,
-  }), [counts, pages, press])
+  }), [counts, now, pages, press])
 
   return <RegistryContext value={registry}><StateContext value={state}>{children}</StateContext></RegistryContext>
+}
+
+/** The newest reading of each count. A page renders with the layout or after it, never before. */
+export function newestCounts(layout: NavigationCounts, { counts, layoutNow }: Pick<State, 'counts' | 'layoutNow'>): NavigationCounts {
+  const fromPages = Object.entries(counts).filter(([href, { at }]) => at === layoutNow || layout[href] === undefined)
+  return { ...layout, ...Object.fromEntries(fromPages.map(([href, { count }]) => [href, count])) }
 }
 
 export function useShellState(): State {
@@ -69,7 +85,7 @@ export function useShellState(): State {
 /**
  * What a page read, for the shell around it. A page is rendered again on each visit and the
  * layout is not, so the readings of the page replace those of the layout. The sources go
- * away with the page; the counts stay, because they are still the newest.
+ * away with the page; the counts stay until the layout reads them again.
  */
 export function ShellData({ sources, counts }: { sources?: readonly SourceReading[]; counts?: NavigationCounts }) {
   const registry = useContext(RegistryContext)

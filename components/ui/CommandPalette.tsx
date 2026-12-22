@@ -28,7 +28,7 @@ type CommandPaletteProps = {
   placeholder?: string
 }
 
-type Index = { state: 'idle' | 'loading' | 'failed' } | { state: 'ready'; items: PaletteItem[] }
+type Index = { state: 'idle' | 'loading' | 'failed' } | { state: 'ready'; items: PaletteItem[]; /** Some entries could not be read. */ partial: boolean }
 
 export default function CommandPalette({ open, loadIndex, ...props }: CommandPaletteProps) {
   // Kept here, outside the dialog, so closing it does not lose what was read.
@@ -41,7 +41,11 @@ export default function CommandPalette({ open, loadIndex, ...props }: CommandPal
     try {
       const items: unknown = await loadIndex()
       if (!Array.isArray(items)) throw new TypeError('The index is not a list.')
-      setIndex({ state: 'ready', items: items.filter(isPaletteItem) })
+      const known = items.filter(isPaletteItem)
+      if (items.length > 0 && known.length === 0) throw new TypeError('No entry of the index can be read.')
+      // The person can ask again for the rest.
+      asked.current = known.length === items.length
+      setIndex({ state: 'ready', items: known, partial: known.length < items.length })
     } catch {
       asked.current = false
       setIndex({ state: 'failed' })
@@ -71,9 +75,10 @@ function OpenPalette({ onClose, onNavigate, pages, placeholder = 'Ticker, job, r
     : recent.filter(item => item.type !== 'Page' || pages.some(page => page.href === item.href))
       .map(item => ({ ...item, identifier: identifierFromRoute(item.href) ?? pages.find(page => page.href === item.href)?.identifier }))
   const current = Math.min(active, items.length - 1)
-  const partial = hasIndex && index.state !== 'ready'
+  const onlyPages = hasIndex && index.state !== 'ready'
+  const cut = index.state === 'ready' && index.partial
   const heading = !searching ? (items.length > 0 ? 'Recently opened' : 'Type to search')
-    : items.length === 0 ? (partial ? 'No match in pages' : 'No match')
+    : items.length === 0 ? (onlyPages ? 'No match in pages' : cut ? 'No match in what was read' : 'No match')
     : found.total > items.length ? `First ${items.length} of ${found.total} results` : 'Results'
 
   useEffect(() => {
@@ -130,10 +135,10 @@ function OpenPalette({ onClose, onNavigate, pages, placeholder = 'Ticker, job, r
             </li>
           ))}
         </ul>
-        {partial ? (
+        {onlyPages || cut ? (
           <div className={styles.notice} role="status">
-            <p>{index.state === 'failed' ? 'The search index could not be read. Only pages are listed.' : 'Reading the search index. Only pages are listed.'}</p>
-            {index.state === 'failed' ? <Button onClick={() => { input.current?.focus(); load() }}>Try again</Button> : null}
+            <p>{cut ? 'Part of the search index could not be read.' : index.state === 'failed' ? 'The search index could not be read. Only pages are listed.' : 'Reading the search index. Only pages are listed.'}</p>
+            {cut || index.state === 'failed' ? <Button onClick={() => { input.current?.focus(); load() }}>Try again</Button> : null}
           </div>
         ) : null}
       </div>

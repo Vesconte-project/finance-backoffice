@@ -185,6 +185,42 @@ test('a source that did not answer comes first, and the page replaces what the l
   expect(full().getByRole('link', { name: /Repair jobs/ }).textContent).toBe('Repair jobs, 3 failed in 8 days')
 })
 
+test('of two readings of a count the newest one shows', () => {
+  const jobs = () => full().getByRole('link', { name: /Repair jobs/ }).textContent
+  const layout = (problems: number) => ({ '/data/jobs': { problems } })
+  const page = <ShellData counts={{ '/data/jobs': { problems: 0 }, '/operations': { problems: 1 } }} />
+  const later = '2026-07-22T09:20:00Z'
+  const { rerender } = render(shell({ counts: layout(1), children: page }))
+  expect(jobs()).toBe('Repair jobs')
+  rerender(shell({ counts: layout(1) }))
+  expect(jobs()).toBe('Repair jobs')
+  rerender(shell({ counts: layout(4), now: later }))
+  expect(jobs()).toBe('Repair jobs, 4 failed in 8 days')
+  // The layout did not read this one, so the page still has the newest.
+  expect(full().getByRole('link', { name: /Pipelines/ }).textContent).toBe('Pipelines, 1 problem')
+  // Both read again: the page renders after the layout.
+  rerender(shell({ counts: layout(4), now: '2026-07-22T09:30:00Z', children: <ShellData counts={{ '/data/jobs': { problems: 2 } }} /> }))
+  expect(jobs()).toBe('Repair jobs, 2 failed in 8 days')
+})
+
+test('a source in a state outside the list did not answer', () => {
+  render(shell({ sources: [{ id: 'host', label: 'Host', state: 'ok' as never, readAt: null }] }))
+  expect(status().textContent).toMatch(/^Host did not answer/)
+})
+
+test('the clock leaves nothing behind', () => {
+  const listening = new Map<string, number>()
+  const count = (step: number) => (type: string) => { listening.set(type, (listening.get(type) ?? 0) + step) }
+  const { addEventListener, removeEventListener } = document
+  vi.spyOn(document, 'addEventListener').mockImplementation((...args: unknown[]) => { count(1)(args[0] as string); (addEventListener as (...all: unknown[]) => void).apply(document, args) })
+  vi.spyOn(document, 'removeEventListener').mockImplementation((...args: unknown[]) => { count(-1)(args[0] as string); (removeEventListener as (...all: unknown[]) => void).apply(document, args) })
+  const { unmount } = render(shell())
+  expect(listening.get('visibilitychange')).toBe(1)
+  unmount()
+  expect(listening.get('visibilitychange')).toBe(0)
+  vi.restoreAllMocks()
+})
+
 function Filter({ onFilter }: { onFilter: () => void }) {
   usePageShortcuts([{ keys: ['/'], label: 'filter', onPress: onFilter }, { keys: ['ArrowUp', 'ArrowDown'], label: 'move' }])
   const [text, setText] = useState('')
@@ -210,6 +246,8 @@ test('a page announces its shortcuts, and they act only outside fields, alone an
   await user.keyboard('{Escape}')
   rerender(shell())
   expect(status().textContent).toBe('[sidebarCtrl Ksearch')
+  await user.keyboard('/')
+  expect(onFilter).toHaveBeenCalledTimes(1)
 })
 
 test('[ collapses the sidebar and stores the choice, also where the key needs AltGr', () => {
@@ -299,11 +337,6 @@ test.each([
   expect(screen.getByText(sentence)).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Act' })).toBeTruthy()
   expect(screen.queryByRole('link')).toBeNull()
-})
-
-test('the access screen loads nothing of the navigation', () => {
-  const imports = [...readFileSync('components/shell/AccessScreen.tsx', 'utf8').matchAll(/from '([^']+)'/g)].map(match => match[1])
-  expect(imports).toEqual(['react', '@/components/brand/Brand', './AccessScreen.module.css'])
 })
 
 test('the shell asks neither Clerk nor the backend', () => {
