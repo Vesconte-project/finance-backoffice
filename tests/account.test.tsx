@@ -78,8 +78,10 @@ test('a limit of requests is waited for once, and then only a click reads again'
     for (let reading = 0; reading < 3; reading++) {
       await act(async () => { vi.advanceTimersByTime(61_000) })
       expect(router.refresh).toHaveBeenCalledTimes(1)
+      expect(document.body.textContent).toContain('Too many requests. You can try again.')
       const next = await served()
       await act(async () => { rerender(next) })
+      expect(document.body.textContent).toContain('Too many requests. Wait 60 seconds.')
     }
     await act(async () => { vi.advanceTimersByTime(61_000) })
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))

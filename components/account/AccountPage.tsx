@@ -5,7 +5,7 @@ import ObjectPage from '@/components/ui/ObjectPage'
 import PageSection from '@/components/ui/PageSection'
 import Skeleton from '@/components/ui/Skeleton'
 import Timestamp from '@/components/ui/Timestamp'
-import TryAgain from '@/components/customers/TryAgain'
+import TryAgain, { WaitLine } from '@/components/customers/TryAgain'
 import type { AdminContext } from '@/lib/admin-auth'
 import type { AccessRoles } from '@/lib/answers/access-roles'
 import { accessEndingSoon } from '@/lib/ops/access'
@@ -40,10 +40,8 @@ function AccessFacts({ reading, userId, now }: { reading: ReadState<AccessRoles>
 function Why({ reading, now }: { reading: Exclude<ReadState<AccessRoles>, { state: 'ok' }>; now: string }) {
   if (reading.state === 'not_served') return null
   if (reading.state === 'no_permission') return <p className={styles.note}>Needs <span className={styles.mono}>{reading.permissions.join(', ')}</span></p>
-  const wait = reading.state === 'rate_limited' ? reading.retryAfter ?? 60 : 0
-  const text = reading.state === 'rate_limited' ? (reading.retryAfter === null ? 'Too many requests. Wait a minute.' : `Too many requests. Wait ${reading.retryAfter} ${reading.retryAfter === 1 ? 'second' : 'seconds'}.`)
-    : reading.state === 'malformed' ? 'The answer could not be read.' : 'Roles and access could not be read.'
-  return <div className={styles.why}><p className={styles.note}>{text}</p><TryAgain at={now} wait={wait} automatic={wait > 0} /></div>
+  return <div className={styles.why}>{reading.state === 'rate_limited' ? <WaitLine at={now} seconds={reading.retryAfter} automatic className={styles.note} />
+    : <><p className={styles.note}>{reading.state === 'malformed' ? 'The answer could not be read.' : 'Roles and access could not be read.'}</p><TryAgain at={now} /></>}</div>
 }
 
 type AccountPageProps = { admin: AdminContext; theme: Theme | undefined; /** Role and end of access. */ children: ReactNode }

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
+import { waitText } from '@/components/customers/TryAgain'
 import Button from '@/components/ui/Button'
 import FactList from '@/components/ui/FactList'
 import LinkButton from '@/components/ui/LinkButton'
@@ -106,7 +107,7 @@ export default function PrivateAccess() {
       </form>
     </PageSection>
     {refusal && refusal.kind !== 'fields' ? <PageSection title="Result"><div className={styles.form}>
-      {refusal.kind === 'wait' ? <PromptPanel announce tone="warning" icon="wait" label="Too many requests" title={refusal.seconds === null ? 'Wait a minute' : `Wait ${refusal.seconds} ${refusal.seconds === 1 ? 'second' : 'seconds'}`}
+      {refusal.kind === 'wait' ? <PromptPanel announce tone="warning" icon="wait" label="Too many requests" title={waitText(refusal.seconds, waiting)}
         action={<Button onClick={() => void send()} disabled={waiting}>Try again</Button>} />
         : <PromptPanel announce {...refusal} action={refusal.label === 'Session ended' ? <LinkButton href="/sign-in">Sign in</LinkButton> : undefined} />}
     </div></PageSection> : null}

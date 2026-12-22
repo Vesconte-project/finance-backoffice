@@ -1,7 +1,7 @@
 import LinkButton from '@/components/ui/LinkButton'
 import PromptPanel from '@/components/ui/PromptPanel'
 import type { ReadFailure } from '@/lib/ops/read'
-import TryAgain from './TryAgain'
+import TryAgain, { WaitPrompt } from './TryAgain'
 
 type ReadPromptProps = {
   failure: ReadFailure
@@ -33,11 +33,8 @@ export default function ReadPrompt({ failure, name, now, clearHref, recorded = f
       return <PromptPanel tone="error" label="Unavailable" title={`${name} could not be read`} description={unavailable} action={<TryAgain at={now} />} headingLevel={headingLevel} />
     case 'malformed':
       return <PromptPanel tone="error" label="Unreadable" title="The answer could not be read" description="Nothing is shown, because it may be wrong." action={<TryAgain at={now} />} headingLevel={headingLevel} />
-    case 'rate_limited': {
-      const seconds = failure.retryAfter
-      return <PromptPanel tone="warning" icon="wait" label="Too many requests" title={seconds === null ? 'Wait a minute' : `Wait ${seconds} ${seconds === 1 ? 'second' : 'seconds'}`}
-        action={<TryAgain at={now} wait={seconds ?? 60} automatic={!recorded} />} headingLevel={headingLevel} />
-    }
+    case 'rate_limited':
+      return <WaitPrompt at={now} seconds={failure.retryAfter} automatic={!recorded} headingLevel={headingLevel} />
     case 'invalid':
       return <PromptPanel tone="warning" label="Not valid" title="These filters can't be used" description={invalid ?? failure.message} action={<LinkButton href={clearHref}>Clear filters</LinkButton>} headingLevel={headingLevel} />
   }
