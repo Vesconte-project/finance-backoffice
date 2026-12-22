@@ -5,7 +5,7 @@ import MissingValue, { QuietFact } from '@/components/ui/MissingValue'
 import PageSection from '@/components/ui/PageSection'
 import PromptPanel from '@/components/ui/PromptPanel'
 import type { Column } from '@/components/ui/table-view'
-import { metricName, planLabel } from '@/lib/customers/accounts'
+import { metricName, planLabel, usualMetric } from '@/lib/customers/accounts'
 import { credits, monthName, type CompanyQuota, type CompanyWork, type CustomerMonth, type CustomerUse, type InternalCap, type MonthlyUsage } from '@/lib/customers/usage'
 import { MetricName } from './account-facts'
 import styles from './customers.module.css'
@@ -16,24 +16,27 @@ const ORIGINS = { customer: 'Customer', internal: 'Internal', platform: 'Platfor
 
 type UsageRow = { month: string; metric: string }
 const month: Column<{ month: string }> = { key: 'month', label: 'Month', width: 76, rowHeader: true, phone: 'title', render: row => monthName(row.month) }
-/** On a phone the metric only shows when there is more than the usual one. */
-const metric = (rows: readonly UsageRow[]): Column<UsageRow> => ({ key: 'metric', label: 'Metric', width: 124, hideBelow: 1000, render: row => <MetricName metric={row.metric} />,
-  ...(rows.every(row => !metricName(row.metric).code) ? { phone: 'hidden' } : { hideBelow: undefined, phone: 'start', phoneLabel: '' }) })
+/** The plan, and the metric where there is room. With more than the usual metric each line says which one, beside its plan. */
+function planColumns<Row extends UsageRow>(rows: readonly Row[], label: (row: Row) => string): Column<Row>[] {
+  const several = !rows.every(row => usualMetric(row.metric))
+  return [
+    ...(several ? [] : [{ key: 'metric', label: 'Metric', width: 124, hideBelow: 1000, phone: 'hidden', render: row => <MetricName metric={row.metric} /> } satisfies Column<Row>]),
+    { key: 'plan', label: several ? 'Plan, metric' : 'Plan', phone: 'badge', render: row => <span className={styles.beside}>{label(row)}{several ? <>, <MetricName metric={row.metric} /></> : null}</span> },
+  ]
+}
 /** Whole up to 9,999,999.999. The last column of a table has less space after it. */
 const AMOUNT = 134, LAST_AMOUNT = 104
-const plan = (label: string) => <span className={styles.beside} title={label}>{label}</span>
+const recordedPlan = (row: { plan_key: string | null; plan_source: string | null }) => planLabel(row.plan_key, row.plan_source)
 const amount = <Row,>(key: string, label: string, milli: (row: Row) => number, phone?: (row: Row) => string): Column<Row> => ({ key, label, width: AMOUNT, align: 'end', mono: true,
   ...(phone ? { phone: 'start', phoneLabel: '' } : { phone: 'hidden' }), render: row => phone ? <><span className={styles.wide}>{credits(milli(row))}</span><span className={`${styles.phone} ${styles.whole}`}>{phone(row)}</span></> : credits(milli(row)) })
 
 const customerColumns = (rows: readonly CustomerUse[]): Column<CustomerUse>[] => [
-  month, metric(rows),
-  { key: 'plan', label: 'Plan', phone: 'badge', render: row => plan(row.group === 'other' ? 'Other' : planLabel(row.plan_key, row.plan_source)) },
+  month, ...planColumns(rows, row => row.group === 'other' ? 'Other' : recordedPlan(row)),
   { key: 'accounts', label: 'Accounts', width: 100, align: 'end', mono: true, phone: 'hidden', render: row => row.account_count },
   amount('consumed', 'Consumed', row => row.consumed_milli, row => `${row.account_count} ${row.account_count === 1 ? 'account' : 'accounts'}, consumed ${credits(row.consumed_milli)}`),
 ]
 const workColumns = (rows: readonly CompanyWork[]): Column<CompanyWork>[] => [
-  month, metric(rows),
-  { key: 'plan', label: 'Plan', phone: 'badge', render: row => plan(planLabel(row.plan_key, row.plan_source)) },
+  month, ...planColumns(rows, recordedPlan),
   { key: 'origin', label: 'Origin', width: 80, phone: 'start', phoneLabel: '', render: row => ORIGINS[row.origin] },
   { key: 'accounts', label: 'Accounts', width: 92, align: 'end', mono: true, hideBelow: 840, phone: 'end', render: row => accounts(row.account_count) },
   { key: 'jobs', label: 'Jobs', width: 80, align: 'end', mono: true, hideBelow: 840, phone: 'hidden', render: row => row.job_count },
@@ -42,8 +45,7 @@ const workColumns = (rows: readonly CompanyWork[]): Column<CompanyWork>[] => [
   { ...amount<CompanyWork>('returned', 'Returned', row => row.returned_milli), width: LAST_AMOUNT },
 ]
 const quotaColumns = (rows: readonly CompanyQuota[]): Column<CompanyQuota>[] => [
-  month, metric(rows),
-  { key: 'plan', label: 'Plan', phone: 'badge', render: row => plan(planLabel(row.plan_key, row.plan_source)) },
+  month, ...planColumns(rows, recordedPlan),
   { key: 'accounts', label: 'Accounts', width: 92, align: 'end', mono: true, hideBelow: 720, phone: 'start', phoneLabel: '', render: row => accounts(row.account_count) },
   { ...amount<CompanyQuota>('quota', 'Quota', row => row.quota_milli), phone: 'end', phoneLabel: 'Quota' },
   amount('reserved', 'Reserved', row => row.reserved_milli),

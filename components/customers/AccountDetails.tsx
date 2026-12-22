@@ -8,7 +8,7 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import Skeleton from '@/components/ui/Skeleton'
 import Timestamp from '@/components/ui/Timestamp'
 import type { Column } from '@/components/ui/table-view'
-import { planLabel, STATE_NAMES, TYPE_NAMES, type AccountDetail, type UsagePeriod } from '@/lib/customers/accounts'
+import { planLabel, usualMetric, STATE_NAMES, TYPE_NAMES, type AccountDetail, type UsagePeriod } from '@/lib/customers/accounts'
 import { credits } from '@/lib/customers/usage'
 import { shortId } from '@/lib/ui/palette'
 import { internalPlanEnding, MetricName, PLAN_NOTE, planFacts, subscriptionFacts, TestBillingLine } from './account-facts'
@@ -17,10 +17,11 @@ import styles from './customers.module.css'
 /** The backend sends the newest ones and does not say when there are more. */
 const PERIOD_LIMIT = 12
 
-const columns = (now: string): Column<UsagePeriod>[] => [
+/** `several`: more than the usual metric, so each line says which one, beside its plan. */
+const columns = (now: string, several = false): Column<UsagePeriod>[] => [
   { key: 'period', label: 'Period, UTC', mono: true, rowHeader: true, phone: 'title', render: period => <span className={styles.mono}><Timestamp value={period.starts_at} format="day" now={now} /> to <Timestamp value={period.ends_at} format="day" now={now} /></span> },
-  { key: 'plan', label: 'Plan', width: 128, phone: 'start', phoneLabel: '', render: period => <>{planLabel(period.plan_key, period.plan_source)}<span className={styles.phone}>, <MetricName metric={period.metric} /></span></> },
-  { key: 'metric', label: 'Metric', width: 150, hideBelow: 840, phone: 'hidden', render: period => <MetricName metric={period.metric} /> },
+  { key: 'plan', label: 'Plan', width: 128, phone: 'start', phoneLabel: '', render: period => <span className={styles.whole}>{planLabel(period.plan_key, period.plan_source)}<span className={several ? undefined : styles.phone}>, <MetricName metric={period.metric} /></span></span> },
+  ...(several ? [] : [{ key: 'metric', label: 'Metric', width: 150, hideBelow: 840, phone: 'hidden', render: period => <MetricName metric={period.metric} /> } satisfies Column<UsagePeriod>]),
   { key: 'quota', label: 'Quota', width: 114, align: 'end', mono: true, phone: 'hidden', render: period => credits(period.quota_milli) },
   { key: 'reserved', label: 'Reserved', width: 114, align: 'end', mono: true, phone: 'hidden', render: period => credits(period.reserved_milli) },
   { key: 'consumed', label: 'Consumed', width: 96, align: 'end', mono: true, phone: 'start', phoneLabel: 'Consumed', render: period => <>{credits(period.consumed_milli)}<span className={styles.phone}> of {credits(period.quota_milli)}</span></> },
@@ -51,7 +52,7 @@ export default function AccountDetails({ detail, now }: { detail: AccountDetail;
       </div>
       <PageSection title="Usage" note="In credits">
         {periods.length === 0 ? <p className={styles.muted}>No usage period recorded.</p>
-          : <DataTable embedded caption="Usage periods, newest first, in credits" rows={periods.map((period, index) => ({ ...period, index }))} rowKey={({ index }) => String(index)} columns={columns(now)} />}
+          : <DataTable embedded caption="Usage periods, newest first, in credits" rows={periods.map((period, index) => ({ ...period, index }))} rowKey={({ index }) => String(index)} columns={columns(now, !periods.every(({ metric }) => usualMetric(metric)))} />}
         {periods.length >= PERIOD_LIMIT ? <p className={styles.notes}>Older periods may exist.</p> : null}
       </PageSection>
     </ObjectPage>

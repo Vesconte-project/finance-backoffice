@@ -95,6 +95,8 @@ export const subscriptionText = (subscription: AccountSubscription | null): stri
 export const planLabel = (key: string | null, source: string | null): string =>
   key === null ? 'No plan recorded' : [PLANS.get(key) ?? key, source === null ? null : SOURCES.get(source) ?? source].filter(Boolean).join(', ')
 export const metricName = (metric: string): { text: string; code: boolean } => metric === 'research_units' ? { text: 'Research credits', code: false } : { text: metric, code: true }
+/** Research credits. A page that only has this one does not need to name it on every line. */
+export const usualMetric = (metric: string): boolean => !metricName(metric).code
 
 const SOON = 30 * 86_400_000
 export function internalPlanEnd({ plan }: Account, now: string): string | null {
