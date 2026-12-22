@@ -13,9 +13,10 @@ test('a read names the operation, its parameter and only the filled query', asyn
   assert.equal(seen[0][0], '/api/admin/market.filings/%5EG%2FS?limit=5&latestOnly=false')
   assert.equal(seen[0][1].method, 'GET')
   assert.equal(seen[0][1].body, undefined)
-  await writeOperation('data-ops.jobs.retry', { params: { job_id: 'job-1' } })
-  assert.equal(seen[1][0], '/api/admin/data-ops.jobs.retry/job-1')
-  assert.deepEqual([seen[1][1].method, seen[1][1].body], ['POST', '{}'])
+  await readOperation('tickers.requests', { query: { status: ['active', 'suspended'], region: null } })
+  assert.equal(seen[1][0], '/api/admin/tickers.requests?status=active&status=suspended')
+  await writeOperation('tickers.request', { body: { ticker: 'SPY', region: 'us' } })
+  assert.deepEqual([seen[2][0], seen[2][1].method, seen[2][1].body], ['/api/admin/tickers.request', 'POST', '{"ticker":"SPY","region":"us"}'])
 })
 
 test('every failure has its own state', async () => {

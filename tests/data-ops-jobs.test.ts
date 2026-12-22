@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { isJobActive, isRepairableDomain, parseDataOpsJob, parseDataOpsJobList, recentFailedJobs, retryRefusal } from '../lib/data-ops-jobs'
+import { isJobActive, isRepairableDomain, parseDataOpsJob, parseDataOpsJobList, recentFailedJobs } from '../lib/data-ops-jobs'
 
 const row = (overrides: Record<string, unknown> = {}) => ({
   job_id: 'dataops-1', status: 'failed', ticker: 'MARKET', region: null, exchange: null, analysis_type: 'data_ops_rebuild',
@@ -42,31 +42,6 @@ test('recent failures keep only the newest failed jobs', () => {
     row({ job_id: 'b', created_at: '2026-12-02T00:00:00Z' })].map(parseDataOpsJob)
   assert.deepEqual(recentFailedJobs(jobs).map(job => job.jobId), ['b', 'a'])
   assert.deepEqual(recentFailedJobs(jobs, 1).map(job => job.jobId), ['b'])
-})
-
-test('a retry is offered only for a failed repair the backend would accept', () => {
-  assert.equal(retryRefusal(parseDataOpsJob(row())), null)
-  const refused = [
-    [{ status: 'completed' }, /Only failed/],
-    [{ analysis_type: 'data_ops_series_upsert' }, /retired/],
-    [{ params: { domain: 'macro', mode: 'rebuild_missing_only' } }, /cannot be repaired/],
-    [{ params: { domain: 'release-calendar', mode: 'rebuild_missing_only' } }, /cannot be repaired/],
-    [{ params: null }, /does not say/],
-    [{ params: { domain: 'market', mode: 'wipe_rebuild', confirm_phrase: 'WIPE market' } }, /wipe job/],
-  ] as const
-  for (const [overrides, reason] of refused) assert.match(retryRefusal(parseDataOpsJob(row(overrides))) ?? '', reason)
-})
-
-test('a retry needs the exact mode, dry run and scope a new job would need', () => {
-  const params = row().params
-  const refusal = (overrides: Record<string, unknown>) => retryRefusal(parseDataOpsJob(row({ params: { ...params, dry_run: false, ...overrides } })))
-  for (const scope of [{ scope_type: 'ticker', ticker: 'SPY' }, { scope_type: 'region', region: 'us', ticker: null }, { scope_type: 'whole_domain' },
-    { scope_type: 'date_range', start_date: '2026-01-01', end_date: '2026-01-31' }]) assert.equal(refusal({ scope }), null)
-  for (const scope of [undefined, null, {}, { scope_type: 'series_key', series_key: 'X' }, { scope_type: 'region' }, { scope_type: 'region', region: '' }, { scope_type: 'other' },
-    { scope_type: 'ticker' }, { scope_type: 'whole_domain', ticker: 'SPY' }, { scope_type: 'date_range', start_date: '2026-01-01' }])
-    assert.match(refusal({ scope }) ?? '', /exact scope/, JSON.stringify(scope))
-  assert.match(refusal({ dry_run: null }) ?? '', /dry run/)
-  assert.match(refusal({ mode: 'other' }) ?? '', /does not know/)
 })
 
 test('macro and release-calendar are not repairable (ENG-1298)', () => {

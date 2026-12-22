@@ -67,6 +67,11 @@ test('fixed parameters win over any other value', async () => {
     fetcher: async url => { assert.equal(new URL(String(url)).search, '?environment=production&universe=us'); return json({}) } })
 })
 
+test('a repeated parameter reaches the backend with every value', async () => {
+  await sendUpstream(OPERATIONS['tickers.requests'], { baseUrl: BASE, getToken, query: new URLSearchParams('status=active&status=suspended'),
+    fetcher: async url => { assert.equal(new URL(String(url)).search, '?status=active&status=suspended'); return json({}) } })
+})
+
 test('a body is sent as JSON', async () => {
   await sendUpstream(OPERATIONS['tickers.request'], { baseUrl: BASE, getToken, body: { ticker: 'ACME' }, fetcher: async (_url, options) => {
     assert.equal(options?.method, 'POST')

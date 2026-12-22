@@ -7,12 +7,12 @@ import { OPERATIONS, type Operation, type OperationId } from '../lib/admin-api/o
 
 const BACKEND = 'https://backend.fixture.invalid'
 const ORIGIN = 'https://backoffice.fixture.invalid'
+const ACCOUNT = '3f0c2b1a-5d4e-4f60-8a7b-9c0d1e2f3a4b'
 const PRIVATE = 'private-credential-never-echo'
-const JOB = { job_id: 'job-1', status: 'failed', analysis_type: 'data_ops_rebuild', params: { domain: 'market', mode: 'rebuild_missing_only', dry_run: true, scope: { scope_type: 'ticker', ticker: 'SPY' } } }
 
 let session: string | null
 let me: () => Response
-let upstream: (path: string) => Response
+let upstream: () => Response
 let calls: string[]
 let bodies: unknown[]
 
@@ -21,13 +21,13 @@ vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: session, g
 const admitted = () => Response.json({ user_id: randomUUID(), permissions: ['backoffice.access'] })
 beforeEach(() => {
   session = 'fixture-user'; me = admitted; calls = []; bodies = []
-  upstream = path => Response.json(path.endsWith('/rebuild-jobs/job-1') ? JOB : { ok: true })
+  upstream = () => Response.json({ ok: true })
   vi.stubEnv('BACKEND_BASE_URL', BACKEND)
   vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
     const path = String(url).replace(BACKEND, '')
     calls.push(`${init.method} ${path}`)
     if (init.body) bodies.push(JSON.parse(String(init.body)))
-    return path === '/v1/admin/me' ? me() : upstream(path)
+    return path === '/v1/admin/me' ? me() : upstream()
   })
 })
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
@@ -43,14 +43,14 @@ const INPUT: Partial<Record<OperationId, { path?: string; body?: unknown }>> = {
   'data-ops.coverage': { path: '?domain=market&entity_key=SPY' },
   'data-ops.coverage-gaps': { path: '?domain=market&entity_key=SPY' },
   'data-ops.jobs.detail': { path: '/job-1' },
-  'data-ops.jobs.retry': { path: '/job-1' },
-  'data-ops.jobs.create': { body: { domain: 'market', mode: 'rebuild_missing_only', dry_run: true, scope: { scope_type: 'ticker', ticker: 'SPY' } } },
+  'data-ops.jobs.create': { body: { domain: 'market', mode: 'rebuild_from_start_date', dry_run: true, scope: { scope_type: 'ticker', ticker: 'SPY', start_date: '2026-01-02', end_date: '2026-01-02' } } },
   'entities.resolve': { path: '?symbol=SPY' },
   'tickers.status': { path: '?ticker=SPY' },
   'tickers.onboarding-preview': { path: '?q=spy' },
-  'tickers.request': { body: { ticker: 'SPY' } },
-  'tickers.backfill-bulk': { body: { tickers: ['SPY'] } },
-  'tickers.remove': { body: { ticker: 'SPY' } },
+  'accounts.detail': { path: `/${ACCOUNT}` },
+  'tickers.request': { body: { ticker: 'SPY', region: 'us' } },
+  'tickers.backfill-bulk': { body: { tickers: ['SPY'], region: 'us' } },
+  'tickers.remove': { body: { ticker: 'SPY', region: 'us', reason: 'removed_by_request' } },
   'market.technical-series': { path: '/SPY?indicators=sma_20' },
 }
 // Literal on purpose: a target read from the table would agree with a wrong path.
@@ -58,8 +58,14 @@ const TARGETS: Record<OperationId, string> = {
   'contracts.read': 'GET /v1/admin/contracts',
   'resource-access': 'POST /v1/admin/resource-access',
   'operational-state.read': 'GET /v1/admin/operational-state',
-  'operational-state.restricted': 'GET /v1/admin/operational-state?level=restricted',
   'prefect.overview': 'GET /v1/admin/ops/prefect/overview',
+  'ops.pipelines': 'GET /v1/admin/ops/pipelines',
+  'ops.configuration': 'GET /v1/admin/ops/configuration',
+  'access.audit': 'GET /v1/admin/access/audit',
+  'access.roles': 'GET /v1/admin/access/roles',
+  'accounts.list': 'GET /v1/admin/accounts',
+  'accounts.detail': `GET /v1/admin/accounts/${ACCOUNT}`,
+  'usage.monthly': 'GET /v1/admin/usage/monthly',
   'data-control.coverage': 'GET /v1/admin/data-control/coverage',
   'data-control.sources': 'GET /v1/admin/data-control/sources',
   'data-control.domains': 'GET /v1/admin/data-control/domains',
@@ -72,7 +78,7 @@ const TARGETS: Record<OperationId, string> = {
   'data-ops.jobs.list': 'GET /v1/admin/analyst/data-ops/rebuild-jobs',
   'data-ops.jobs.detail': 'GET /v1/admin/analyst/data-ops/rebuild-jobs/job-1',
   'data-ops.jobs.create': 'POST /v1/admin/analyst/data-ops/rebuild-jobs',
-  'data-ops.jobs.retry': 'POST /v1/admin/analyst/data-ops/rebuild-jobs/job-1/retry',
+  'data-ops.duplicates': 'GET /v1/admin/analyst/data-ops/duplicates',
   'entities.resolve': 'GET /v1/admin/entities/resolve?symbol=SPY',
   'entity-layer.summary': 'GET /v1/admin/analyst/entity-layer/summary',
   'entity-layer.dedup': 'GET /v1/admin/analyst/entity-layer/dedup',
@@ -85,6 +91,15 @@ const TARGETS: Record<OperationId, string> = {
   'relationship-map.frontier': 'GET /v1/admin/analyst/relationship-map/frontier',
   'tickers.status': 'GET /v1/admin/tickers/status?ticker=SPY',
   'tickers.onboarding-preview': 'GET /v1/admin/tickers/onboarding-preview?q=spy',
+  'tickers.requests': 'GET /v1/admin/tickers/requests',
+  'tickers.summary': 'GET /v1/admin/tickers/SPY/summary',
+  'tickers.ohlc': 'GET /v1/admin/tickers/SPY/ohlc',
+  'tickers.market-metrics': 'GET /v1/admin/tickers/SPY/market-metrics',
+  'tickers.financial-statements': 'GET /v1/admin/tickers/SPY/financial-statements',
+  'tickers.filings': 'GET /v1/admin/tickers/SPY/filings',
+  'tickers.corporate-actions': 'GET /v1/admin/tickers/SPY/corporate-actions',
+  'tickers.earnings-events': 'GET /v1/admin/tickers/SPY/earnings-events',
+  'tickers.earnings-events.latest': 'GET /v1/admin/tickers/SPY/earnings-events/latest',
   'tickers.request': 'POST /v1/admin/tickers/request',
   'tickers.backfill-bulk': 'POST /v1/admin/tickers/backfill-bulk',
   'tickers.remove': 'POST /v1/admin/tickers/remove',
@@ -134,8 +149,7 @@ test.each(ALL)('$id is admitted, then reaches one backend operation', async item
   const response = await call(item)
   assert.equal(response.status, 200)
   assert.equal(response.headers.get('cache-control'), 'private, no-store')
-  const before = item.id === 'data-ops.jobs.retry' ? ['GET /v1/admin/analyst/data-ops/rebuild-jobs/job-1'] : []
-  assert.deepEqual(calls, ['GET /v1/admin/me', ...before, item.target])
+  assert.deepEqual(calls, ['GET /v1/admin/me', item.target])
 })
 
 test.each(ALL)('$id never reaches its operation without admission', async item => {
@@ -176,7 +190,7 @@ test('a query outside the table is refused and names the accepted parameters', a
   }
   assert.match((await (await get('data-control.sources?unknown=1')).json()).message, /accepts only: domain, limit/)
   assert.equal((await get('models.active-pointers?environment=staging')).status, 400, 'a fixed parameter is not a choice')
-  assert.equal((await get('operational-state.read?level=restricted')).status, 400, 'the restricted level is its own operation')
+  assert.equal((await get('operational-state.read?level=restricted')).status, 400, 'no page reads the restricted level')
   assert.equal((await get('data-ops.coverage?domain=market')).status, 400, 'a required parameter is missing')
   assert.ok(calls.every(entry => entry === 'GET /v1/admin/me'))
 })
@@ -193,14 +207,14 @@ test('a write from anywhere else is refused before any call', async () => {
   for (const headers of [{ Host: host }, { Host: host, Origin: 'https://evil.example' }, { Host: host, Origin: 'null' }, { Host: host, Origin: `${ORIGIN}.evil.example` },
     { Host: host, Origin: `http://${host}` }, { Host: host, Origin: `${ORIGIN}:8443` }, { Origin: ORIGIN }, { Host: host, Origin: ORIGIN, 'Sec-Fetch-Site': 'cross-site' },
     { Host: host, Origin: ORIGIN, 'Sec-Fetch-Site': 'same-site' }, { Host: host, Origin: ORIGIN, 'Sec-Fetch-Site': 'none' }]) {
-    const response = await post('tickers.request', '{"ticker":"SPY"}', { 'Content-Type': 'application/json', ...headers } as Record<string, string>)
+    const response = await post('tickers.request', '{"ticker":"SPY","region":"us"}', { 'Content-Type': 'application/json', ...headers } as Record<string, string>)
     assert.equal(response.status, 403, JSON.stringify(headers))
     assert.equal((await response.json()).error, 'ORIGIN_REFUSED')
   }
   assert.deepEqual(calls, [])
-  assert.equal((await post('tickers.request', '{"ticker":"SPY"}', { ...WRITE, 'Sec-Fetch-Site': 'same-origin' })).status, 200)
-  assert.equal((await post('tickers.request', '{"ticker":"SPY"}', { ...WRITE, Host: 'internal.invalid', 'X-Forwarded-Host': host })).status, 200)
-  assert.equal((await post('tickers.request', '{"ticker":"SPY"}', { ...WRITE, Host: 'localhost:3101', Origin: 'http://localhost:3101' })).status, 200)
+  assert.equal((await post('tickers.request', '{"ticker":"SPY","region":"us"}', { ...WRITE, 'Sec-Fetch-Site': 'same-origin' })).status, 200)
+  assert.equal((await post('tickers.request', '{"ticker":"SPY","region":"us"}', { ...WRITE, Host: 'internal.invalid', 'X-Forwarded-Host': host })).status, 200)
+  assert.equal((await post('tickers.request', '{"ticker":"SPY","region":"us"}', { ...WRITE, Host: 'localhost:3101', Origin: 'http://localhost:3101' })).status, 200)
 })
 
 test('a read from another site is refused before any call', async () => {
@@ -226,14 +240,13 @@ test('a written reason may have lines and tabs, and goes on as written', async (
     assert.match((await response.json()).message, /^reason must be text of 1 to 500 characters/)
   }
   assert.deepEqual(bodies, [])
-  assert.equal((await post('tickers.remove', JSON.stringify({ ticker: 'SPY', reason: 'two\nlines' }))).status, 200)
 })
 
 test('a body that is not bounded, valid JSON of the operation is refused', async () => {
   const ticker = (value: unknown) => JSON.stringify(value)
   const cases: [string, number, Record<string, string>?][] = [
-    ['private-body', 400], ['', 400], ['[]', 400], ['null', 400], ['"x"', 400], [ticker({}), 400], [ticker({ ticker: 1 }), 400], [ticker({ ticker: 'A/B' }), 400],
-    [ticker({ ticker: 'SPY', extra: 1 }), 400], ['{"ticker":"SPY","__proto__":{"x":1}}', 400], [ticker({ ticker: 'SPY', history_limit: '5' }), 400],
+    ['private-body', 400], ['', 400], ['[]', 400], ['null', 400], ['"x"', 400], [ticker({}), 400], [ticker({ ticker: 1, region: 'us' }), 400], [ticker({ ticker: 'A/B', region: 'us' }), 400],
+    [ticker({ ticker: 'SPY', region: 'us', extra: 1 }), 400], ['{"ticker":"SPY","region":"us","__proto__":{"x":1}}', 400], [ticker({ ticker: 'SPY', region: 'us', history_limit: '5' }), 400],
     [ticker({ ticker: 'SPY', padding: 'x'.repeat(9000) }), 413], ['é'.repeat(4097), 413],
     [ticker({ ticker: 'SPY' }), 415, { ...WRITE, 'Content-Type': 'text/plain' }], [ticker({ ticker: 'SPY' }), 415, { ...WRITE, 'Content-Type': 'application/json-patch+json' }],
     [ticker({ ticker: 'SPY' }), 413, { ...WRITE, 'Content-Length': '8193' }],
@@ -264,33 +277,66 @@ test('the values that leave are the normalized ones', async () => {
   assert.deepEqual(bodies, [{ tickers: ['SPY', 'QQQ'], region: 'us' }])
 })
 
-test('the largest bulk request fits the body limit', async () => {
-  const tickers = Array.from({ length: 500 }, (_, index) => `ABCDEFGHIJKLM${String(index).padStart(3, '0')}`)
-  assert.equal((await post('tickers.backfill-bulk', JSON.stringify({ tickers }))).status, 200)
-  assert.equal((await post('tickers.backfill-bulk', JSON.stringify({ tickers: [...tickers, 'SPY'] }))).status, 400)
+test('a request about a ticker states its region, and never falls to us', async () => {
+  for (const [id, body] of [['tickers.request', { ticker: 'SPY' }], ['tickers.backfill-bulk', { tickers: ['SPY'] }], ['tickers.remove', { ticker: 'SPY', reason: 'removed_by_request' }]] as const)
+    for (const region of [undefined, null, '', ' ', 'u/s']) {
+      const response = await post(id, JSON.stringify({ ...body, region }))
+      assert.equal(response.status, 400, `${id} ${region}`)
+      assert.match((await response.json()).message, /^region /)
+    }
+  assert.equal((await get('tickers.status?ticker=SPY&region=')).status, 400)
+  assert.deepEqual(bodies, [])
 })
 
-test('a repair states its scope and its dry run, and never wipes', async () => {
-  const job = { domain: 'market', mode: 'rebuild_missing_only', dry_run: false, scope: { scope_type: 'ticker', ticker: 'SPY' } }
-  const refusals = [{ ...job, mode: 'wipe_rebuild' }, { ...job, confirm_phrase: 'x' }, { ...job, domain: 'macro' }, { ...job, domain: 'release-calendar' },
-    { ...job, dry_run: undefined }, { ...job, dry_run: 'true' }, { ...job, scope: undefined }, { ...job, scope: {} }, { ...job, scope: { scope_type: 'ticker' } },
-    { ...job, scope: { scope_type: 'whole_domain', ticker: 'SPY' } }, { ...job, scope: { scope_type: 'series_key', series_key: 'X' } }, { ...job, scope: { scope_type: 'region' } },
-    { ...job, scope: { scope_type: 'date_range', start_date: '2026-01-01' } }]
+test('a bulk request takes 60 tickers', async () => {
+  const tickers = Array.from({ length: 60 }, (_, index) => `ABCDEFGHIJKLM${String(index).padStart(3, '0')}`)
+  assert.equal((await post('tickers.backfill-bulk', JSON.stringify({ tickers, region: 'us' }))).status, 200)
+  assert.equal((await post('tickers.backfill-bulk', JSON.stringify({ tickers: [...tickers, 'SPY'], region: 'us' }))).status, 400)
+  assert.equal((await post('tickers.backfill-bulk', JSON.stringify({ tickers: [], region: 'us' }))).status, 400)
+})
+
+test('a removal gives the one reason the backoffice may store', async () => {
+  for (const reason of [undefined, null, '', 'operator_removed_before_daily_build', 'asked by a person'])
+    assert.equal((await post('tickers.remove', JSON.stringify({ ticker: 'SPY', region: 'us', reason }))).status, 400, String(reason))
+  assert.deepEqual(bodies, [])
+})
+
+test('a repair is a dry run with its scope and dates, and never wipes', async () => {
+  const scope = { scope_type: 'ticker', ticker: 'SPY', start_date: '2026-01-01', end_date: '2026-01-31' }
+  const dates = { start_date: '2026-01-01', end_date: '2026-01-31' }
+  const job = { domain: 'market', mode: 'rebuild_from_start_date', dry_run: true, scope }
+  const refusals = [{ ...job, mode: 'wipe_rebuild' }, { ...job, mode: 'rebuild_missing_only' }, { ...job, confirm_phrase: 'x' }, { ...job, domain: 'macro' }, { ...job, domain: 'release-calendar' },
+    { ...job, dry_run: undefined }, { ...job, dry_run: false }, { ...job, dry_run: 'true' }, { ...job, scope: undefined }, { ...job, scope: {} }, { ...job, scope: { ...scope, ticker: undefined } },
+    { ...job, scope: { ...scope, scope_type: 'whole_domain' } }, { ...job, scope: { ...dates, scope_type: 'series_key', series_key: 'X' } }, { ...job, scope: { ...dates, scope_type: 'region' } },
+    { ...job, scope: { ...dates, scope_type: 'date_range' } }, { ...job, scope: { ...scope, start_date: undefined } }, { ...job, scope: { ...scope, end_date: null } },
+    { ...job, scope: { ...scope, start_date: '2026-02-01' } }]
   for (const body of refusals) assert.equal((await post('data-ops.jobs.create', JSON.stringify(body))).status, 400, JSON.stringify(body))
   assert.deepEqual(bodies, [])
-  assert.equal((await post('data-ops.jobs.create', JSON.stringify(job))).status, 200)
-  assert.deepEqual(bodies, [job])
+  const accepted = [job, { ...job, scope: { ...dates, scope_type: 'region', region: 'eu' } }, { ...job, scope: { ...dates, scope_type: 'whole_domain' } }]
+  for (const body of accepted) assert.equal((await post('data-ops.jobs.create', JSON.stringify(body))).status, 200)
+  assert.deepEqual(bodies, accepted)
+  assert.equal((await post('data-ops.jobs.retry/job-1')).status, 404)
 })
 
-test('a retry is refused from the stored job, before the write', async () => {
-  for (const [job, status, message] of [[{ ...JOB, params: { domain: 'market', mode: 'wipe_rebuild' } }, 409, /wipe job/],
-    [{ ...JOB, params: { ...JOB.params, dry_run: false, scope: { scope_type: 'series_key', series_key: 'X' } } }, 409, /exact scope/], [{ ...JOB, status: 'running' }, 409, /Only failed/], [{}, 502, /unavailable/]] as const) {
-    calls = []; upstream = () => Response.json(job)
-    const response = await post('data-ops.jobs.retry/job-1')
-    assert.equal(response.status, status)
-    assert.match((await response.json()).message, message)
-    assert.ok(calls.every(entry => entry.startsWith('GET ')))
-  }
+test('only the status of the requests is a list, and each value is read', async () => {
+  await get('tickers.requests?status=active&status=suspended&status=active&region=us')
+  assert.equal(calls.at(-1), 'GET /v1/admin/tickers/requests?status=active&status=suspended&region=us')
+  for (const query of ['status=active&status=other', 'status=', 'region=us&region=eu', 'region=u1', `q=${'x'.repeat(33)}`, 'limit=201', 'review=overdue'])
+    assert.equal((await get(`tickers.requests?${query}`)).status, 400, query)
+})
+
+test('identifiers, instants and months are exact', async () => {
+  await get(`accounts.detail/${ACCOUNT.toUpperCase()}`)
+  assert.equal(calls.at(-1), `GET /v1/admin/accounts/${ACCOUNT}`)
+  await get('access.audit?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00.123456%2B01:00')
+  assert.equal(calls.at(-1), 'GET /v1/admin/access/audit?from=2026-12-01T00%3A00%3A00Z&to=2026-12-02T00%3A00%3A00.123456%2B01%3A00')
+  await get('usage.monthly?to_month=2026-11&months=12')
+  assert.equal(calls.at(-1), 'GET /v1/admin/usage/monthly?to_month=2026-11&months=12')
+  calls = []
+  for (const path of ['accounts.detail/one', `accounts.detail/${ACCOUNT}0`, 'access.audit?from=2026-12-01', 'access.audit?from=2026-12-01T00:00:00', 'access.audit?actor_user_id=1',
+    'usage.monthly?to_month=2026-13', 'usage.monthly?to_month=2026-1', 'usage.monthly?months=13', 'tickers.summary/%5EGSPC', 'tickers.summary/A_B', 'tickers.ohlc/SPY?page=1', 'tickers.ohlc/SPY?startDate=2026-01-01'])
+    assert.equal((await get(path)).status, 400, path)
+  assert.ok(calls.every(entry => entry === 'GET /v1/admin/me'))
 })
 
 test('backend refusals keep their status, reason and wait; server errors keep nothing', async () => {

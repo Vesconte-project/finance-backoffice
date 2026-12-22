@@ -5,7 +5,8 @@
 export class AdminInputError extends Error {}
 
 // One path or query parameter: text in, normalized text out.
-export type Param<R extends boolean = boolean> = { required: R; parse: (value: string) => string }
+// `repeated` accepts the key more than once, and then a caller gives a list.
+export type Param<R extends boolean = boolean> = { required: R; parse: (value: string) => string; repeated?: true }
 
 // One field of a JSON body.
 export type Field<T = unknown, R extends boolean = boolean> = { required: R; parse: (value: unknown) => T }
@@ -26,10 +27,18 @@ const matching = (pattern: RegExp, message: string, normalize = (value: string) 
 export const symbol = matching(/^[A-Z0-9^][A-Z0-9.\-^=_]{0,31}$/, 'must be a ticker symbol.', value => value.trim().toUpperCase())
 // The narrower form the ticker registry accepts.
 export const registryTicker = matching(/^[A-Z0-9][A-Z0-9.-]{0,15}$/, 'must be a ticker symbol.', value => value.trim().toUpperCase())
+// The form of the administrative reads of one ticker.
+export const listedTicker = matching(/^[A-Z0-9][A-Z0-9.\-^=]{0,31}$/, 'must be a ticker symbol.', value => value.trim().toUpperCase())
 export const identifier = matching(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/, 'must be an identifier.')
-export const region = matching(/^[a-z][a-z0-9_-]{0,31}$/, 'must be a region code.', value => value.trim().toLowerCase() || 'us')
+export const region = matching(/^[a-z][a-z0-9_-]{0,31}$/, 'must be a region code.', value => value.trim().toLowerCase())
+// The narrower form of the request list.
+export const requestRegion = matching(/^[a-z]{2,16}$/, 'must be a region code.')
 export const exchange = matching(/^[A-Z0-9][A-Z0-9 ._-]{0,31}$/, 'must be an exchange code.', value => value.trim().toUpperCase())
 export const date = matching(/^\d{4}-\d{2}-\d{2}$/, 'must be a date as YYYY-MM-DD.')
+// Without a time zone the backend would refuse it, so it is refused here.
+export const instant = matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/, 'must be a date and time with its time zone.')
+export const month = matching(/^20\d{2}-(?:0[1-9]|1[0-2])$/, 'must be a month as YYYY-MM.')
+export const uuid = matching(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, 'must be a UUID.', value => value.trim().toLowerCase())
 export const flag = matching(/^(?:true|false)$/, 'must be true or false.')
 
 export const text = (maximum = 200) => param(value => {
@@ -53,6 +62,8 @@ export const oneOf = (...values: string[]) => param(value => {
   return value
 })
 
+export const repeated = (rule: Param<false>): Param<false> & { repeated: true } => ({ ...rule, repeated: true })
+
 export function required<T>(rule: Field<T>): Field<T, true>
 export function required(rule: Param): Param<true>
 export function required(rule: Param | Field) { return { ...rule, required: true } }
@@ -67,9 +78,9 @@ export const choice = <const V extends string>(...values: V[]) => field(value =>
   if (!values.some(allowed => allowed === value)) throw new AdminInputError(`must be one of: ${values.join(', ')}.`)
   return value as V
 })
-export const boolean = field(value => {
-  if (typeof value !== 'boolean') throw new AdminInputError('must be true or false.')
-  return value
+export const onlyTrue = field(value => {
+  if (value !== true) throw new AdminInputError('must be true.')
+  return true as const
 })
 export const number = (minimum: number, maximum: number) => field(value => {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < minimum || value > maximum)
@@ -109,11 +120,18 @@ export function parseQuery(rules: Record<string, Param>, query: URLSearchParams)
   for (const key of new Set(query.keys())) {
     if (!Object.hasOwn(rules, key)) throw new AdminInputError(`The query accepts only: ${Object.keys(rules).join(', ') || 'no parameters'}.`)
     const values = query.getAll(key)
-    if (values.length > 1) throw new AdminInputError(`${key} was sent more than once.`)
-    result.set(key, named(key, () => rules[key].parse(values[0])))
+    if (values.length > 1 && !rules[key].repeated) throw new AdminInputError(`${key} was sent more than once.`)
+    for (const value of new Set(values.map(value => named(key, () => rules[key].parse(value))))) result.append(key, value)
   }
   for (const [key, rule] of Object.entries(rules)) if (rule.required && !result.has(key)) throw new AdminInputError(`${key} is required.`)
   return result
+}
+
+// The query of a call as it goes in the address. A list repeats its key; null and
+// undefined are absent.
+export function toQuery(query: Record<string, unknown>): URLSearchParams {
+  return new URLSearchParams(Object.entries(query).flatMap(([key, value]) =>
+    (Array.isArray(value) ? value : [value]).flatMap(item => item === undefined || item === null ? [] : [[key, String(item)]])))
 }
 
 export function parseParams(rules: Record<string, Param>, values: string[]): Record<string, string> {

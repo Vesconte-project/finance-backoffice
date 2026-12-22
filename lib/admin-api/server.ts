@@ -1,6 +1,6 @@
 import { auth } from '@clerk/nextjs/server'
 import { requireAdminUser, type AdminContext } from '../admin-auth'
-import { AdminInputError, parseParams, parseQuery, parseShape } from './input'
+import { AdminInputError, parseParams, parseQuery, parseShape, toQuery } from './input'
 import { findOperation, isPermitted, type Operation, type OperationId, type OperationInput, type ReadOperationId } from './operations'
 import { AdminApiError, readUpstreamJson, sendUpstream } from './upstream'
 
@@ -18,13 +18,6 @@ export function backendBaseUrlConfigured(): boolean {
 export async function runOperation(admin: AdminContext, operation: Operation, raw: RawInput, signal?: AbortSignal): Promise<Response> {
   if (!admin.permissions.includes('backoffice.access')) throw new AdminApiError(403)
   const values = parseInput(operation, raw)
-  if (operation.precondition) {
-    const { operation: id, refusal } = operation.precondition
-    const payload = await readUpstreamJson(await runOperation(admin, findOperation(id)!, { params: raw.params }))
-    let reason: string | null
-    try { reason = refusal(payload) } catch { throw new AdminApiError(502, { code: 'MALFORMED_RESPONSE' }) }
-    if (reason) throw new AdminApiError(409, { message: reason })
-  }
   const session = await auth()
   if (!session.userId) throw new AdminApiError(401)
   // A write is not cancelled with the browser: once sent, its result must be known.
@@ -52,7 +45,7 @@ export async function readOperation<Id extends ReadOperationId>(id: Id, input: O
   const operation = findOperation(id)!
   return readUpstreamJson(await runOperation(admin ?? await requireAdminUser(), operation, {
     params: Object.keys(operation.params).map(name => params?.[name] ?? ''),
-    query: new URLSearchParams(Object.entries(query ?? {}).flatMap(([key, value]) => value === undefined || value === null ? [] : [[key, String(value)]])),
+    query: toQuery(query ?? {}),
   }))
 }
 

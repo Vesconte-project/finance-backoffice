@@ -1,7 +1,7 @@
-import { parseDataOpsJob, REPAIR_MODES, REPAIR_SCOPES, REPAIRABLE_DOMAINS, retryRefusal, scopeRefusal } from '../data-ops-jobs'
+import { REPAIR_MODES, REPAIR_SCOPES, REPAIRABLE_DOMAINS, scopeRefusal } from '../data-ops-jobs'
 import {
-  AdminInputError, boolean, choice, date, exchange, flag, identifier, integer, list, number, object, oneOf,
-  prose, region, registryTicker, required, string, symbol, text, type BodyOf, type Param, type Shape,
+  AdminInputError, choice, date, exchange, flag, identifier, instant, integer, list, listedTicker, month, number, object, oneOf,
+  onlyTrue, prose, region, registryTicker, repeated, requestRegion, required, string, symbol, text, uuid, type BodyOf, type Param, type Shape,
 } from './input'
 
 // The closed table of everything the backoffice may ask finance-backend. Nothing
@@ -10,8 +10,6 @@ import {
 // with 410, wipe_rebuild, /v1/model-lab/admin/* and fund rebalances.
 
 type Params = Record<string, Param>
-// Why the backoffice does not send a write, read from another operation first.
-type Precondition = { operation: 'data-ops.jobs.detail'; refusal: (payload: unknown) => string | null }
 
 export type Operation = {
   access: 'read' | 'write'
@@ -28,7 +26,6 @@ export type Operation = {
   maxBodyBytes: number
   // The answer goes through as it comes, with its audit headers.
   stream: boolean
-  precondition?: Precondition
 }
 
 const DEFAULTS = { params: {}, query: {}, fixed: {}, body: {}, maxBodyBytes: 0, stream: false }
@@ -41,7 +38,7 @@ function read<const P extends Params = Empty, const Q extends Params = Empty>(pa
 }
 
 function write<const P extends Params = Empty, const B extends Shape = Empty>(path: Operation['path'],
-  options: { params?: P; body?: B; maxBodyBytes?: number; permissions?: string[]; stream?: boolean; precondition?: Precondition } = {}) {
+  options: { params?: P; body?: B; maxBodyBytes?: number; permissions?: string[]; stream?: boolean } = {}) {
   return { ...DEFAULTS, access: 'write' as const, method: 'POST' as const, path, permissions: [`POST ${path}`], maxBodyBytes: 8192, ...options } as unknown as
     Omit<Operation, 'access' | 'params' | 'query' | 'body'> & { access: 'write'; params: P; query: Empty; body: B }
 }
@@ -51,12 +48,21 @@ function write<const P extends Params = Empty, const B extends Shape = Empty>(pa
 const market = <const Q extends Params = Empty>(resource: string, query?: Q) =>
   read<{ ticker: Param<true> }, Q>(`/v1/tickers/{ticker}/${resource}`, { params: { ticker: required(symbol) }, query: query ?? {} as Q, permissions: [] })
 
+// The same reads for administrators: no market data limits, and the backend records each
+// one. It refuses `page`, `startDate` and `endDate` here.
+const ticker = <const Q extends Params = Empty>(resource: string, query?: Q) =>
+  read<{ ticker: Param<true> }, Q>(`/v1/admin/tickers/{ticker}/${resource}`, { params: { ticker: required(listedTicker) }, query: query ?? {} as Q })
+
 const limit = (maximum: number) => integer(1, maximum)
 const page = integer(0, 100000)
 const currency = text(8)
 const period = { period_days: integer(0, 25000), startDate: date, endDate: date, currency }
 const jobId = { job_id: required(identifier) }
-const listing = { region: string(region), exchange: string(exchange) }
+// Without a region the backend would write in `us`.
+const listing = { region: required(string(region)), exchange: string(exchange) }
+const cursor = text(2048)
+const eventStatus = oneOf('reported', 'estimated', 'scheduled', 'unknown')
+const statements = { statementType: oneOf('income_statement', 'balance_sheet', 'cash_flow'), periodType: oneOf('annual', 'quarterly'), lineItemId: text(), latestOnly: flag, limit: limit(1000) }
 const window = { start: string(date), end: string(date) }
 
 export const OPERATIONS = {
@@ -66,9 +72,16 @@ export const OPERATIONS = {
     resource_id: required(string(identifier)), reason: required(string(prose(500))) } }),
 
   'operational-state.read': read('/v1/admin/operational-state', { query: { level: oneOf('general', 'operational'), emitter: text(64) } }),
-  'operational-state.restricted': read('/v1/admin/operational-state', { query: { emitter: text(64) }, fixed: { level: 'restricted' },
-    permissions: ['GET /v1/admin/operational-state', 'operational-state.restricted'] }),
   'prefect.overview': read('/v1/admin/ops/prefect/overview'),
+  'ops.pipelines': read('/v1/admin/ops/pipelines'),
+  'ops.configuration': read('/v1/admin/ops/configuration'),
+
+  'access.audit': read('/v1/admin/access/audit', { query: { from: instant, to: instant, event: text(64), allowed: oneOf('none', 'writes', 'all'), denied: oneOf('administrators', 'all'),
+    actor_kind: oneOf('human', 'agent', 'operator'), actor_user_id: uuid, actor_agent: text(), subject_user_id: uuid, role_key: text(64), permission: text(), cursor, limit: limit(200) } }),
+  'access.roles': read('/v1/admin/access/roles'),
+  'accounts.list': read('/v1/admin/accounts', { query: { status: oneOf('active', 'suspended', 'closed'), type: oneOf('personal', 'organization'), cursor, limit: limit(100) } }),
+  'accounts.detail': read('/v1/admin/accounts/{account_id}', { params: { account_id: required(uuid) } }),
+  'usage.monthly': read('/v1/admin/usage/monthly', { query: { to_month: month, months: integer(1, 12) } }),
 
   'data-control.coverage': read('/v1/admin/data-control/coverage', { query: { search: text(), limit: limit(1000), offset: integer(0, 1000000) } }),
   'data-control.sources': read('/v1/admin/data-control/sources', { query: { domain: text(), limit: limit(500) } }),
@@ -80,26 +93,22 @@ export const OPERATIONS = {
   'data-ops.inventory': read('/v1/admin/analyst/data-ops/inventory', { query: { domains: text(), limit: limit(5000) } }),
   'data-ops.coverage': read('/v1/admin/analyst/data-ops/coverage', { query: { domain: required(text()), entity_key: required(text()), start_date: date, end_date: date } }),
   'data-ops.coverage-gaps': read('/v1/admin/analyst/data-ops/coverage-gaps', { query: { domain: required(text()), entity_key: required(text()) } }),
+  'data-ops.duplicates': read('/v1/admin/analyst/data-ops/duplicates', { query: { domain: text(), ticker: symbol, limit: limit(500) } }),
   'data-ops.jobs.list': read('/v1/admin/analyst/data-ops/rebuild-jobs', { query: { domain: text(), status: text(), limit: limit(300) } }),
   'data-ops.jobs.detail': read('/v1/admin/analyst/data-ops/rebuild-jobs/{job_id}', { params: jobId }),
-  // The backend defaults are a real run over the whole domain, so both the dry run
-  // and the scope must be stated.
+  // The backend defaults are a real run over the whole domain. The backoffice only asks
+  // for a preview, over a stated scope and dates.
   'data-ops.jobs.create': write('/v1/admin/analyst/data-ops/rebuild-jobs', { body: {
     domain: required(choice(...REPAIRABLE_DOMAINS)),
     mode: required(choice(...REPAIR_MODES)),
-    dry_run: required(boolean),
+    dry_run: required(onlyTrue),
     requested_scope_label: string(text(300)),
     scope: required(object({ scope_type: required(choice(...REPAIR_SCOPES)),
-      ticker: string(registryTicker), region: string(region), start_date: string(date), end_date: string(date) }, scope => {
+      ticker: string(registryTicker), region: string(region), start_date: required(string(date)), end_date: required(string(date)) }, scope => {
       const refusal = scopeRefusal(scope)
       if (refusal) throw new AdminInputError(refusal)
     })),
   } }),
-  // A retry repeats the stored parameters, so the job is read first and must be one that
-  // could be created here.
-  'data-ops.jobs.retry': write('/v1/admin/analyst/data-ops/rebuild-jobs/{job_id}/retry', { params: jobId,
-    permissions: ['POST /v1/admin/analyst/data-ops/rebuild-jobs/{job_id}/retry', 'GET /v1/admin/analyst/data-ops/rebuild-jobs/{job_id}'],
-    precondition: { operation: 'data-ops.jobs.detail', refusal: payload => retryRefusal(parseDataOpsJob(payload)) } }),
 
   'entities.resolve': read('/v1/admin/entities/resolve', { query: { symbol: required(symbol) } }),
   'entity-layer.summary': read('/v1/admin/analyst/entity-layer/summary'),
@@ -115,11 +124,23 @@ export const OPERATIONS = {
 
   'tickers.status': read('/v1/admin/tickers/status', { query: { ticker: required(symbol), region, exchange } }),
   'tickers.onboarding-preview': read('/v1/admin/tickers/onboarding-preview', { query: { q: required(text()), region_hint: region } }),
+  'tickers.requests': read('/v1/admin/tickers/requests', { query: { status: repeated(oneOf('pending_validation', 'rejected', 'active', 'suspended')), region: requestRegion,
+    q: text(32), cursor, limit: limit(200) } }),
+  'tickers.summary': ticker('summary'),
+  'tickers.ohlc': ticker('ohlc', { period_days: integer(0, 25000) }),
+  'tickers.market-metrics': ticker('market-metrics', { metric: text(), latestOnly: flag, limit: limit(1000) }),
+  'tickers.financial-statements': ticker('financial-statements', statements),
+  'tickers.filings': ticker('filings', { formType: text(), asOf: date, latestOnly: flag, limit: limit(500) }),
+  'tickers.corporate-actions': ticker('corporate-actions', { actionType: oneOf('dividend', 'split'), asOf: date, latestOnly: flag, limit: limit(500) }),
+  'tickers.earnings-events': ticker('earnings-events', { eventStatus, fiscalPeriod: text(), latestOnly: flag, limit: limit(1000) }),
+  'tickers.earnings-events.latest': ticker('earnings-events/latest', { eventStatus, fiscalPeriod: text(), limit: limit(1000) }),
   'tickers.request': write('/v1/admin/tickers/request', { body: { ticker: required(string(registryTicker)), ...listing, ...window,
     instrument_type_hint: string(text(64)), history_limit: number(1, 1000) } }),
-  'tickers.backfill-bulk': write('/v1/admin/tickers/backfill-bulk', { maxBodyBytes: 16384, body: { tickers: required(list(registryTicker, 500)), ...listing, ...window,
+  'tickers.backfill-bulk': write('/v1/admin/tickers/backfill-bulk', { body: { tickers: required(list(registryTicker, 60)), ...listing, ...window,
     history_limit: number(1, 1000) } }),
-  'tickers.remove': write('/v1/admin/tickers/remove', { body: { ticker: required(string(registryTicker)), ...listing, reason: string(prose(500)) } }),
+  'tickers.remove': write('/v1/admin/tickers/remove', { body: { ticker: required(string(registryTicker)), ...listing,
+    // Fixed: the reason stays in the registry and in the public list of tickers.
+    reason: required(choice('removed_by_request')) } }),
 
   'models.active-pointers': read('/v1/admin/analyst/registry/active-pointers', { query: { strategy_family: text(), universe: text() }, fixed: { environment: 'production' } }),
   'models.daily-inference': read('/v1/admin/analyst/production/daily-inference', { query: { status: text(), universe: text(), limit: limit(200), offset: integer(0, 5000) },
@@ -137,10 +158,9 @@ export const OPERATIONS = {
   'market.disclosures': market('disclosures', { asOf: date, latestOnly: flag, limit: limit(500), page }),
   'market.filings': market('filings', { formType: text(), asOf: date, latestOnly: flag, limit: limit(500), page }),
   'market.corporate-actions': market('corporate-actions', { actionType: oneOf('dividend', 'split'), asOf: date, latestOnly: flag, limit: limit(500), page, currency }),
-  'market.earnings-events': market('earnings-events', { eventStatus: oneOf('reported', 'estimated', 'scheduled', 'unknown'), fiscalPeriod: text(), latestOnly: flag, limit: limit(1000), page }),
-  'market.earnings-events.latest': market('earnings-events/latest', { eventStatus: oneOf('reported', 'estimated', 'scheduled', 'unknown'), fiscalPeriod: text(), limit: limit(1000), page }),
-  'market.financial-statements': market('financial-statements', { statementType: oneOf('income_statement', 'balance_sheet', 'cash_flow'), periodType: oneOf('annual', 'quarterly'),
-    lineItemId: text(), latestOnly: flag, limit: limit(1000), page, currency }),
+  'market.earnings-events': market('earnings-events', { eventStatus, fiscalPeriod: text(), latestOnly: flag, limit: limit(1000), page }),
+  'market.earnings-events.latest': market('earnings-events/latest', { eventStatus, fiscalPeriod: text(), limit: limit(1000), page }),
+  'market.financial-statements': market('financial-statements', { ...statements, page, currency }),
   'market.market-metrics': market('market-metrics', { metric: text(), latestOnly: flag, limit: limit(1000), page, currency }),
 } satisfies Record<string, Operation>
 
@@ -154,8 +174,9 @@ export type ReadOperationId = { [K in OperationId]: Table[K]['access'] extends '
 export type WriteOperationId = Exclude<OperationId, ReadOperationId>
 
 type Value = string | number | boolean
+type ValueOf<P extends Param> = P extends { repeated: true } ? readonly string[] : Value
 type RequiredKeys<Q extends Params> = { [K in keyof Q]: Q[K] extends Param<true> ? K : never }[keyof Q]
-type QueryOf<Q extends Params> = { [K in RequiredKeys<Q>]: Value } & { [K in Exclude<keyof Q, RequiredKeys<Q>>]?: Value | null }
+type QueryOf<Q extends Params> = { [K in RequiredKeys<Q>]: ValueOf<Q[K]> } & { [K in Exclude<keyof Q, RequiredKeys<Q>>]?: ValueOf<Q[K]> | null }
 type Part<Name extends string, T, Needed> = [keyof T] extends [never] ? { [K in Name]?: undefined } :
   [Needed] extends [never] ? { [K in Name]?: T } : { [K in Name]: T }
 

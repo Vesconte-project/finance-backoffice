@@ -33,11 +33,11 @@ test('an operation is offered only with every permission it needs', () => {
   assert.ok(permittedOperations(['backoffice.access']).every(id => id.startsWith('market.')))
   assert.ok(isPermitted('contracts.read', ['backoffice.access', 'GET /v1/admin/contracts']))
   assert.ok(isPermitted('resource-access', ['backoffice.access', 'administration.resource-access']))
-  const state = ['backoffice.access', 'GET /v1/admin/operational-state']
-  assert.deepEqual([isPermitted('operational-state.read', state), isPermitted('operational-state.restricted', state)], [true, false])
-  assert.ok(isPermitted('operational-state.restricted', [...state, 'operational-state.restricted']))
-  const retry = 'POST /v1/admin/analyst/data-ops/rebuild-jobs/{job_id}/retry'
-  assert.equal(isPermitted('data-ops.jobs.retry', ['backoffice.access', retry]), false, 'a retry reads the job first')
+  assert.equal(isPermitted('tickers.summary', ['backoffice.access', 'GET /v1/admin/tickers/{ticker}/ohlc']), false)
+})
+
+test('a job is never repeated and the restricted state is never read', () => {
+  assert.deepEqual(operations.filter(([, { path, fixed }]) => path.endsWith('/retry') || fixed.level).map(([id]) => id), [])
 })
 
 test('browser code imports only types from the table', () => {

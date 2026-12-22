@@ -718,7 +718,7 @@ function FrontierMetric({ label, value, sub }: { label: string; value: string; s
 
 export function requestRemoval(row: Pick<OnboardingRow, 'symbol' | 'region' | 'exchange'>): Promise<unknown> {
   return writeOperation('tickers.remove', { body: {
-    ticker: row.symbol, region: row.region, exchange: row.exchange, reason: 'operator_removed_before_daily_build' } })
+    ticker: row.symbol, region: row.region, exchange: row.exchange, reason: 'removed_by_request' } })
 }
 
 function FrontierError({ error }: { error: unknown }) {

@@ -40,6 +40,9 @@ application, separate from the public site, and talks only to `finance-backend`.
 - Administrative operations are under `/v1/admin/*`. The pages of one ticker read
   `/v1/tickers/{ticker}/*`, which counts against the market data limits of the
   administrator's own account.
+  `/v1/admin/tickers/{ticker}/*` has the same reads without those limits, and the backend
+  records each one.
+- The backoffice only asks for a dry run of a repair. It never retries a job or deletes rows.
 - A refusal shows the reason the backend wrote for statuses 400, 404, 409, 410 and
   422. Every other failure has a fixed message, so no upstream body reaches a page.
 - With `PLATFORM_API_ENABLED=false` in the backend the console is unavailable. There is

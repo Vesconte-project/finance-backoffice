@@ -641,7 +641,7 @@ export async function submitDryRunRepair(
   try {
     await writeOperation('data-ops.jobs.create', { body: {
       domain: selected.domain,
-      mode: 'rebuild_missing_only',
+      mode: 'rebuild_from_start_date',
       dry_run: true,
       requested_scope_label: `${selected.domain} / ${selected.entity_key} / ${startDate} to ${endDate}`,
       scope: { scope_type: 'ticker', ticker: selected.entity_key, start_date: startDate, end_date: endDate },

@@ -1,7 +1,7 @@
 import { asRecord } from './payload'
 
 // Pure rules for the data-ops repair jobs served by
-// /v1/admin/analyst/data-ops/rebuild-jobs: list, states and retry.
+// /v1/admin/analyst/data-ops/rebuild-jobs: the scope of a new one, the list and its states.
 
 export type DataOpsJobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'unknown'
 
@@ -26,22 +26,22 @@ export type DataOpsJob = {
 const KNOWN_STATUSES: ReadonlySet<string> = new Set(['queued', 'running', 'completed', 'failed'])
 
 // The backend refuses every repair of macro and release-calendar with 410 (ENG-1292),
-// so only these domains can be repaired or retried (ENG-1298).
+// so only these domains can be repaired (ENG-1298).
 export const REPAIRABLE_DOMAINS = ['market', 'fundamentals', 'earnings'] as const
 
-// wipe_rebuild deletes rows, so the backoffice neither creates nor repeats it.
-export const REPAIR_MODES = ['rebuild_missing_only', 'rebuild_from_start_date'] as const
+// A preview resolves the same symbols and blocks in every mode, so there is one. Never
+// wipe_rebuild, which deletes rows.
+export const REPAIR_MODES = ['rebuild_from_start_date'] as const
 
-// Not series_key: for the repairable domains the worker ignores the key and takes
-// every active symbol.
-export const REPAIR_SCOPES = ['ticker', 'region', 'date_range', 'whole_domain'] as const
+// Not series_key nor date_range: for the repairable domains the worker takes every active
+// symbol. The dates go with each of these.
+export const REPAIR_SCOPES = ['ticker', 'region', 'whole_domain'] as const
 
 // Why a scope would reach other rows than the ones it names, or null when it is exact.
-export function scopeRefusal(scope: Record<string, unknown> | null): string | null {
-  if (!scope || !REPAIR_SCOPES.some(type => type === scope.scope_type)) return `scope.scope_type must be one of: ${REPAIR_SCOPES.join(', ')}.`
+export function scopeRefusal(scope: { scope_type: string; ticker?: string | null; region?: string | null; start_date: string; end_date: string }): string | null {
   if ((scope.scope_type === 'ticker') !== Boolean(scope.ticker)) return 'scope.ticker goes with the ticker scope, and only with it.'
   if ((scope.scope_type === 'region') !== Boolean(scope.region)) return 'scope.region goes with the region scope, and only with it.'
-  if (scope.scope_type === 'date_range' && !(scope.start_date && scope.end_date)) return 'scope.start_date and scope.end_date are required for a date range.'
+  if (scope.start_date > scope.end_date) return 'scope.start_date must not be after scope.end_date.'
   return null
 }
 
@@ -100,21 +100,6 @@ export function isJobActive(job: DataOpsJob): boolean {
 
 export function recentFailedJobs(jobs: DataOpsJob[], limit = 5): DataOpsJob[] {
   return sortNewestFirst(jobs).filter(job => job.status === 'failed').slice(0, limit)
-}
-
-// Why a job cannot be retried from the backoffice, or null when it can. A retry
-// repeats the stored parameters, so it follows the rules of a new job: a stated
-// mode, dry run and exact scope, and never a wipe.
-export function retryRefusal(job: DataOpsJob): string | null {
-  if (job.status !== 'failed') return 'Only failed jobs can be retried.'
-  if (job.analysisType !== 'data_ops_rebuild') return 'This kind of job is retired.'
-  if (!isRepairableDomain(job.domain)) return 'This domain cannot be repaired from the backoffice.'
-  if (job.mode === null) return 'The job does not say which repair mode it used.'
-  if (job.mode === 'wipe_rebuild') return 'A wipe job cannot be repeated from the backoffice.'
-  if (!REPAIR_MODES.some(mode => mode === job.mode)) return 'The job used a repair mode the backoffice does not know.'
-  if (job.dryRun === null) return 'The job does not say whether it was a dry run.'
-  if (scopeRefusal(asRecord(job.params?.scope))) return 'The job does not have an exact scope, so a retry could reach every symbol.'
-  return null
 }
 
 function text(value: unknown): string | null {

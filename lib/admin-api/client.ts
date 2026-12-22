@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { toQuery } from './input'
 // Types only: the table itself stays on the server.
 import type { OperationInput, ReadOperationId, WriteOperationId } from './operations'
 
@@ -46,7 +47,7 @@ async function request(path: string, method: 'GET' | 'POST', body: unknown, sign
 }
 
 function send(method: 'GET' | 'POST', id: string, { params = {}, query = {}, body }: Input, signal?: AbortSignal): Promise<Response> {
-  const search = String(new URLSearchParams(Object.entries(query).flatMap(([key, value]) => value === undefined || value === null || value === '' ? [] : [[key, String(value)]])))
+  const search = String(toQuery(Object.fromEntries(Object.entries(query).filter(([, value]) => value !== ''))))
   // An operation has at most one path parameter, so their order is not a question.
   const path = [id, ...Object.values(params).map(encodeURIComponent)].join('/')
   return request(`/api/admin/${path}${search ? `?${search}` : ''}`, method, body, signal)
