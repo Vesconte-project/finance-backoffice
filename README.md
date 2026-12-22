@@ -9,6 +9,8 @@ application, separate from the public site, and talks only to `finance-backend`.
 | Path | Content |
 | --- | --- |
 | `/` | Links to the operational tools |
+| `/universe` | Tracked tickers and the newest record known of each domain |
+| `/universe/requests` | The registry of requested tickers, with the rejection of a pending one |
 | `/data-control` | Tracked-universe coverage, event calendar, disclosures, pipelines and sources |
 | `/data` | Inventory sample, daily coverage and repair dry runs |
 | `/entity-layer` | Entity identity, deduplication and review queue (read-only) |
@@ -19,10 +21,10 @@ application, separate from the public site, and talks only to `finance-backend`.
 | `/contracts`, `/diagnostics` | Backend contract and connectivity checks |
 | `/research` | Exceptional access to one private resource, with a mandatory reason |
 
-These pages are in `app/(admin)/(old)`, with their own sheet, always light. The new pages
-replace them one by one: a new page deletes the old one at its address. The shell around
-them (`components/shell`) already lists the new addresses, so a link can open "No page at
-this address".
+Except those of `/universe`, these pages are in `app/(admin)/(old)`, with their own sheet,
+always light. The new pages replace them one by one: a new page deletes the old one at its
+address. The shell around them (`components/shell`) already lists the new addresses, so a
+link can open "No page at this address".
 
 ## Access and privacy
 
