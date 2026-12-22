@@ -46,10 +46,10 @@ async function request(path: string, method: 'GET' | 'POST', body: unknown, sign
 }
 
 function send(method: 'GET' | 'POST', id: string, { params = {}, query = {}, body }: Input, signal?: AbortSignal): Promise<Response> {
-  const search = new URLSearchParams(Object.entries(query).flatMap(([key, value]) => value === undefined || value === null || value === '' ? [] : [[key, String(value)]]))
+  const search = String(new URLSearchParams(Object.entries(query).flatMap(([key, value]) => value === undefined || value === null || value === '' ? [] : [[key, String(value)]])))
   // An operation has at most one path parameter, so their order is not a question.
   const path = [id, ...Object.values(params).map(encodeURIComponent)].join('/')
-  return request(`/api/admin/${path}${search.size ? `?${search}` : ''}`, method, body, signal)
+  return request(`/api/admin/${path}${search ? `?${search}` : ''}`, method, body, signal)
 }
 
 async function readJson(response: Response, signal?: AbortSignal): Promise<unknown> {
