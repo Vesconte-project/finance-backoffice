@@ -6,7 +6,7 @@ import type { StatusView } from './status'
  * new data.
  */
 export const ACTION_PHASES = [
-  'accepted', 'running', 'completed', 'failed', 'refused', 'suspended', 'not_applied', 'unknown',
+  'accepted', 'running', 'completed', 'failed', 'refused', 'rejected', 'suspended', 'not_applied', 'unknown',
 ] as const
 
 export type ActionPhase = (typeof ACTION_PHASES)[number]
@@ -29,6 +29,7 @@ const VIEWS: Record<ActionPhase, { status: StatusView; sentence: string }> = {
   completed: { status: { status: 'normal', label: 'Completed' }, sentence: 'The run finished. That does not prove new data.' },
   failed: { status: { status: 'failed' }, sentence: 'The run failed.' },
   refused: { status: { status: 'refused' }, sentence: 'The run was refused. The code is below.' },
+  rejected: { status: { status: 'refused', label: 'Rejected' }, sentence: 'The ticker was rejected.' },
   suspended: { status: { status: 'refused', label: 'Suspended' }, sentence: 'No data was loaded.' },
   not_applied: { status: { status: 'refused', label: 'Not changed' }, sentence: 'The run finished without making the change.' },
   unknown: { status: { status: 'unknown' }, sentence: 'The state could not be read. Check before you send it again.' },
