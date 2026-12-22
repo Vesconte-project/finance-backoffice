@@ -1,0 +1,64 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+  padding: 0 16px;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.reading,
+.missing,
+.shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.missing {
+  gap: 6px;
+  color: var(--text);
+}
+
+.missing .reading {
+  color: var(--text-muted);
+}
+
+.zone {
+  display: none;
+}
+
+.shortcuts {
+  display: flex;
+  gap: 14px;
+  margin-left: auto;
+}
+
+/* The clock that says UTC leaves the top bar at the same width. */
+@media (max-width: 1199px) {
+  .zone {
+    display: inline;
+  }
+
+  .shortcuts {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .bar {
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    padding: 10px 16px;
+    white-space: normal;
+  }
+
+  .bar:not(:has(> .zone)) {
+    display: none;
+  }
+}

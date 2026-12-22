@@ -1,0 +1,107 @@
+'use client'
+
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { NavigationCounts } from './navigation'
+import type { SourceReading } from './StatusBar'
+
+export type PageShortcut = {
+  /** `KeyboardEvent.key` values. The status bar shows them as keys: `ArrowUp` is ↑. */
+  keys: readonly string[]
+  /** 1 or 2 words: "filter", "close detail". */
+  label: string
+  /** Leave it out when the component that has the focus already answers to the key. */
+  onPress?: () => void
+}
+
+type Announced = Pick<PageShortcut, 'keys' | 'label'>
+
+type Page = { sources?: readonly SourceReading[]; shortcuts?: readonly Announced[] }
+
+type Registry = {
+  declare: (id: string, page: Page | null) => void
+  count: (counts: NavigationCounts) => void
+  /** Returns the function that removes the handler. */
+  listen: (handler: (key: string) => boolean) => () => void
+}
+
+type State = { counts: NavigationCounts; sources: readonly SourceReading[]; shortcuts: readonly Announced[]; press: (key: string) => boolean }
+
+const RegistryContext = createContext<Registry | null>(null)
+const StateContext = createContext<State | null>(null)
+
+export default function ShellProvider({ children }: { children: ReactNode }) {
+  const [pages, setPages] = useState<Readonly<Record<string, Page>>>({})
+  const [counts, setCounts] = useState<NavigationCounts>({})
+  const handlers = useRef(new Set<(key: string) => boolean>())
+
+  // Never changes, so declaring something does not render the page again.
+  const registry = useMemo<Registry>(() => ({
+    declare: (id, page) => setPages(current => {
+      const next = { ...current }
+      if (page) next[id] = page
+      else delete next[id]
+      return next
+    }),
+    count: added => setCounts(current => ({ ...current, ...added })),
+    listen: handler => {
+      handlers.current.add(handler)
+      return () => { handlers.current.delete(handler) }
+    },
+  }), [])
+
+  const press = useCallback((key: string) => [...handlers.current].some(handler => handler(key)), [])
+  const state = useMemo<State>(() => ({
+    counts,
+    sources: Object.values(pages).flatMap(page => page.sources ?? []),
+    shortcuts: Object.values(pages).flatMap(page => page.shortcuts ?? []),
+    press,
+  }), [counts, pages, press])
+
+  return <RegistryContext value={registry}><StateContext value={state}>{children}</StateContext></RegistryContext>
+}
+
+export function useShellState(): State {
+  const state = useContext(StateContext)
+  if (!state) throw new Error('useShellState needs a ShellProvider.')
+  return state
+}
+
+/**
+ * What a page read, for the shell around it. A page is rendered again on each visit and the
+ * layout is not, so the readings of the page replace those of the layout. The sources go
+ * away with the page; the counts stay, because they are still the newest.
+ */
+export function ShellData({ sources, counts }: { sources?: readonly SourceReading[]; counts?: NavigationCounts }) {
+  const registry = useContext(RegistryContext)
+  const id = useId()
+  useEffect(() => {
+    if (!registry || !sources) return
+    registry.declare(id, { sources })
+    return () => registry.declare(id, null)
+  }, [registry, id, sources])
+  useEffect(() => { if (counts) registry?.count(counts) }, [registry, counts])
+  return null
+}
+
+/**
+ * Announces the shortcuts of a page and answers to them. They do nothing in a field, with
+ * Ctrl, Cmd or Alt, or with a dialog open. Outside the shell it does nothing.
+ */
+export function usePageShortcuts(shortcuts: readonly PageShortcut[]): void {
+  const registry = useContext(RegistryContext)
+  const id = useId()
+  const latest = useRef(shortcuts)
+  useLayoutEffect(() => { latest.current = shortcuts })
+  // By content: a page can write the list inline without declaring it again on each render.
+  const announced = JSON.stringify(shortcuts.map(({ keys, label }) => ({ keys, label })))
+  useEffect(() => {
+    if (!registry) return
+    registry.declare(id, { shortcuts: JSON.parse(announced) as Announced[] })
+    return () => registry.declare(id, null)
+  }, [registry, id, announced])
+  useEffect(() => registry?.listen(key => {
+    const shortcut = latest.current.find(({ keys, onPress }) => onPress && keys.includes(key))
+    shortcut?.onPress?.()
+    return shortcut !== undefined
+  }), [registry])
+}

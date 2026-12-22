@@ -1,0 +1,240 @@
+/* --shell-names and --shell-icons choose the form of the sidebar for everything inside it. */
+.shell {
+  --shell-names: block;
+  --shell-icons: none;
+
+  display: grid;
+  grid-template:
+    'side bar' var(--bar-height)
+    'side main' minmax(0, 1fr)
+    'side status' var(--status-height) / var(--sidebar-width) minmax(0, 1fr);
+  height: 100dvh;
+}
+
+.skip {
+  position: fixed;
+  top: -60px;
+  left: 8px;
+  z-index: 50;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.skip:focus {
+  top: 8px;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  grid-area: side;
+  min-height: 0;
+  overflow: hidden auto;
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+  scrollbar-width: none;
+}
+
+.brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--bar-height);
+  border-bottom: 1px solid var(--line);
+}
+
+.home {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 16px;
+}
+
+.logo,
+.product,
+.name {
+  display: var(--shell-names);
+}
+
+.symbol {
+  display: var(--shell-icons);
+}
+
+.product {
+  padding-left: 9px;
+  border-left: 1px solid var(--line-strong);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 14px;
+}
+
+.close {
+  display: none;
+}
+
+.account {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 16px;
+  border-top: 1px solid var(--line);
+  color: var(--text-small);
+}
+
+.account:hover {
+  background: color-mix(in srgb, var(--surface) 60%, var(--bg));
+}
+
+.account[aria-current] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  box-shadow: inset 2px 0 var(--accent);
+}
+
+.initials {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-chip);
+  background: var(--surface);
+  font: 500 10px/14px var(--font-mono);
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top {
+  display: grid;
+  grid-area: bar;
+  min-width: 0;
+}
+
+.main {
+  display: grid;
+  grid-area: main;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* A target for the skip link, not a control. */
+.main:focus-visible {
+  outline: 0;
+}
+
+.bottom {
+  display: grid;
+  grid-area: status;
+  min-width: 0;
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  background: var(--scrim);
+}
+
+@media (min-width: 1200px) {
+  .shell[data-collapsed] {
+    --shell-names: none;
+    --shell-icons: block;
+
+    grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  }
+
+  .shell[data-collapsed] .home {
+    padding: 0 15px;
+  }
+}
+
+@media (max-width: 1199px) {
+  .shell[data-drawer] .close {
+    display: grid;
+    margin-right: 10px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .shell {
+    grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  }
+
+  .shell:not([data-drawer]) {
+    --shell-names: none;
+    --shell-icons: block;
+  }
+
+  .shell:not([data-drawer]) .home {
+    padding: 0 15px;
+  }
+
+  /* The close button takes its place. */
+  .shell[data-drawer] .product {
+    display: none;
+  }
+
+  .shell[data-drawer] .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 20;
+    width: var(--sidebar-width);
+  }
+}
+
+@media (max-width: 767px) {
+  .shell {
+    display: block;
+    height: auto;
+    min-height: 100dvh;
+    padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  .shell[data-drawer] .sidebar {
+    position: fixed;
+    inset: 0 0 calc(var(--tabbar-height) + env(safe-area-inset-bottom));
+    z-index: 20;
+    display: flex;
+    border: 0;
+  }
+
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+  }
+
+  .main {
+    display: block;
+    overflow: visible;
+    scroll-margin-top: var(--bar-height);
+  }
+
+  .bottom {
+    display: block;
+  }
+
+  .scrim {
+    display: none;
+  }
+}

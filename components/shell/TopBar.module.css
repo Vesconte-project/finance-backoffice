@@ -1,0 +1,158 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 16px 0 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.symbol {
+  display: none;
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.step {
+  display: inline-flex;
+  flex: none;
+  gap: 7px;
+}
+
+.step a:hover {
+  color: var(--text);
+}
+
+.last {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  text-overflow: ellipsis;
+}
+
+.search {
+  display: flex;
+  flex: 0 1 320px;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  height: 30px;
+  margin-left: auto;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: 400 13px/18px var(--font-sans);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.search:hover {
+  border-color: var(--text-muted);
+}
+
+.searchLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hours {
+  flex: none;
+  color: var(--text-small);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.lisbon {
+  color: var(--text-muted);
+}
+
+.environment {
+  flex: none;
+  max-width: 180px;
+  overflow: hidden;
+  padding: 1px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-chip);
+  color: var(--text-small);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.environment:has([data-missing]) {
+  padding: 0;
+  border: 0;
+}
+
+@media (max-width: 1199px) {
+  .hours {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .bar {
+    gap: 8px;
+    height: var(--bar-height);
+    padding: 0 16px;
+  }
+
+  .symbol {
+    display: block;
+    flex: none;
+    width: 22px;
+  }
+
+  .symbol svg {
+    width: 22px;
+  }
+
+  .toggle,
+  .theme,
+  .step,
+  .searchLabel,
+  .search kbd {
+    display: none;
+  }
+
+  .last {
+    font-size: 15px;
+    line-height: 20px;
+  }
+
+  .search {
+    flex: none;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    color: var(--text);
+  }
+
+  .search svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .environment {
+    max-width: 40vw;
+  }
+}
