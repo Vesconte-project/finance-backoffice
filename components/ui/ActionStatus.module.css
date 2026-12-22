@@ -1,0 +1,42 @@
+.panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+}
+
+.words {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.subject {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.sentence {
+  margin: 2px 0 0;
+  color: var(--text-body);
+}
+
+.action {
+  flex: none;
+}
+
+.facts {
+  padding: 6px 16px;
+  border-top: 1px solid var(--line-soft);
+}
