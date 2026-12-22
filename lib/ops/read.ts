@@ -18,11 +18,13 @@ export type ReadFailure =
   | { state: 'malformed' }
   // Seconds, or null when the backend did not say.
   | { state: 'rate_limited'; retryAfter: number | null }
-  // The backend refused the input. `message` is a fixed text that names the parameters,
-  // or null when it wrote something else.
+  // The backend refused the input. `message` is a fixed text: it names the parameters, or is
+  // INVALID_CURSOR. Null when the backend wrote something else.
   | { state: 'invalid'; status: number; message: string | null }
 export type ReadState<T> = { state: 'ok'; data: T } | ReadFailure
 
+// The link of a page of a list that no longer works.
+export const INVALID_CURSOR = 'Invalid cursor'
 // The texts of a 404 that is about the object. A route that does not exist says "Not Found".
 const OBJECT_NOT_FOUND = ['Account not found', 'ticker_summary_not_found']
 // This one has the same text for both, and every backend has the route.
@@ -59,5 +61,6 @@ function readFailure(error: unknown, id: ReadOperationId): ReadFailure {
   if (status === 404) return { state: ALWAYS_SERVED.includes(id) || OBJECT_NOT_FOUND.includes(message) ? 'not_found' : 'not_served' }
   if (status === 429) return { state: 'rate_limited', retryAfter: retryAfter === null ? null : Number(retryAfter) }
   if (status >= 500) return { state: 'unavailable' }
-  return { state: 'invalid', status, message: code === 'INVALID_REQUEST' || /^Invalid parameters(?:: [\w, ]+)?$/.test(message) ? message : null }
+  const fixed = code === 'INVALID_REQUEST' || message === INVALID_CURSOR || /^Invalid parameters(?:: [\w, ]+)?$/.test(message)
+  return { state: 'invalid', status, message: fixed ? message : null }
 }

@@ -110,7 +110,7 @@ export async function sendUpstream(operation: Operation, { baseUrl, params = {},
     } catch { throw new AdminApiError(502) }
     if (response.status === 401) {
       if (attempt === 0) continue
-      throw new AdminApiError(401, { code: 'SESSION_NOT_ACCEPTED' })
+      throw new AdminApiError(401, { code: 'SESSION_NOT_ACCEPTED', message: 'The backend did not accept this session.' })
     }
     if (!response.ok) throw new AdminApiError(response.status, { retryAfter: readRetryAfter(response), message: await readRefusalReason(response) })
     return response

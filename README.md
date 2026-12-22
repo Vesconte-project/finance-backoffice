@@ -27,6 +27,8 @@ application, separate from the public site, and talks only to `finance-backend`.
 - `lib/admin-api/operations.ts` is the closed table of what this app may ask the
   backend: path, accepted query and body, and required permissions of each operation.
   Nothing outside it leaves the server. A new operation is one line there.
+  `/api/admin` answers a read only when its line says `browser: true`, because the answer
+  goes to the browser as the backend wrote it. The other reads are for server pages.
 - Browser code uses `lib/admin-api/client.ts`, which calls `/api/admin/<operation>`.
   Server components use `lib/admin-api/server.ts`. Both verify the administrator with
   `GET /v1/admin/me` first and then call the backend without cookies, caching or

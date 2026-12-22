@@ -13,39 +13,45 @@ test('a read names the operation, its parameter and only the filled query', asyn
   assert.equal(seen[0][0], '/api/admin/market.filings/%5EG%2FS?limit=5&latestOnly=false')
   assert.equal(seen[0][1].method, 'GET')
   assert.equal(seen[0][1].body, undefined)
-  await readOperation('tickers.requests', { query: { status: ['active', 'suspended'], region: null } })
-  assert.equal(seen[1][0], '/api/admin/tickers.requests?status=active&status=suspended')
   await writeOperation('tickers.request', { body: { ticker: 'SPY', region: 'us' } })
-  assert.deepEqual([seen[2][0], seen[2][1].method, seen[2][1].body], ['/api/admin/tickers.request', 'POST', '{"ticker":"SPY","region":"us"}'])
+  assert.deepEqual([seen[1][0], seen[1][1].method, seen[1][1].body], ['/api/admin/tickers.request', 'POST', '{"ticker":"SPY","region":"us"}'])
 })
 
 test('every failure has its own state', async () => {
   for (const [status, error, state] of [[401, 'x', 'unauthorized'], [403, 'x', 'forbidden'], [404, 'x', 'not-found'], [429, 'x', 'rate-limited'], [400, 'x', 'invalid'],
     [409, 'x', 'invalid'], [410, 'x', 'invalid'], [422, 'x', 'invalid'], [500, 'x', 'unavailable'], [502, 'x', 'unavailable'], [502, 'MALFORMED_RESPONSE', 'malformed']] as const) {
     respond(() => Response.json({ error, message: 'Nope', statusCode: status }, { status, headers: { 'Retry-After': '30' } }))
-    const result = await loadOperation('contracts.read', {}, identity)
+    const result = await loadOperation('relationship-map.coverage', {}, identity)
     assert.equal(result.state, state)
     assert.ok('error' in result)
     assert.deepEqual([result.error.message, result.error.statusCode, result.error.retryAfter], ['Nope', status, 30])
   }
 })
 
+test('a live session that the backend refuses is not a session that ended', async () => {
+  respond(() => Response.json({ error: 'SESSION_NOT_ACCEPTED', message: 'Nope', statusCode: 401 }, { status: 401 }))
+  const refused = (error: unknown) => error instanceof AdminRequestError && error.state === 'unavailable' && error.statusCode === 401
+  assert.equal((await loadOperation('relationship-map.coverage', {}, identity)).state, 'unavailable')
+  await assert.rejects(writeOperation('tickers.remove', { body: { ticker: 'SPY', region: 'us', reason: 'removed_by_request' } }), refused)
+  await assert.rejects(openResource({ resource_type: 'ai_run', resource_id: 'one', reason: 'Fixture' }), refused)
+})
+
 test('an answer that is not the expected JSON is malformed, never empty', async () => {
   respond(() => new Response('<!DOCTYPE html>'))
-  assert.equal((await loadOperation('contracts.read', {}, identity)).state, 'malformed')
+  assert.equal((await loadOperation('relationship-map.coverage', {}, identity)).state, 'malformed')
   respond(() => Response.json({}))
-  assert.equal((await loadOperation('contracts.read', {}, () => { throw Error('shape') })).state, 'malformed')
-  assert.deepEqual(await loadOperation('contracts.read', {}, identity), { state: 'ok', data: {} })
+  assert.equal((await loadOperation('relationship-map.coverage', {}, () => { throw Error('shape') })).state, 'malformed')
+  assert.deepEqual(await loadOperation('relationship-map.coverage', {}, identity), { state: 'ok', data: {} })
   respond(() => new Response('<!DOCTYPE html>', { status: 500 }))
-  await assert.rejects(readOperation('contracts.read', {}), error => error instanceof AdminRequestError && error.state === 'unavailable' && !error.message.includes('DOCTYPE'))
+  await assert.rejects(readOperation('relationship-map.coverage', {}), error => error instanceof AdminRequestError && error.state === 'unavailable' && !error.message.includes('DOCTYPE'))
 })
 
 test('a lost connection is unavailable and a cancelled request is not a failure', async () => {
   vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => { init.signal?.throwIfAborted(); throw new TypeError('network') })
-  assert.equal((await loadOperation('contracts.read', {}, identity)).state, 'unavailable')
+  assert.equal((await loadOperation('relationship-map.coverage', {}, identity)).state, 'unavailable')
   const controller = new AbortController()
   controller.abort()
-  await assert.rejects(readOperation('contracts.read', {}, controller.signal), error => !(error instanceof AdminRequestError))
+  await assert.rejects(readOperation('relationship-map.coverage', {}, controller.signal), error => !(error instanceof AdminRequestError))
 })
 
 test('a private resource keeps its headers for the audit record', async () => {

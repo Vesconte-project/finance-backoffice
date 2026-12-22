@@ -3,7 +3,11 @@ import { randomUUID } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { afterEach, beforeEach, test, vi } from 'vitest'
 import * as route from '../app/api/admin/[...operation]/route'
-import { OPERATIONS, type Operation, type OperationId } from '../lib/admin-api/operations'
+import { errorResponse, jsonResponse } from '../lib/admin-api/http'
+import { findOperation, OPERATIONS, type Operation, type OperationId } from '../lib/admin-api/operations'
+import { runOperation } from '../lib/admin-api/server'
+import { readUpstreamJson } from '../lib/admin-api/upstream'
+import { requireAdminUser } from '../lib/admin-auth'
 
 const BACKEND = 'https://backend.fixture.invalid'
 const ORIGIN = 'https://backoffice.fixture.invalid'
@@ -33,6 +37,14 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 
 const get = (path: string, init?: RequestInit) => route.GET(new Request(`${ORIGIN}/api/admin/${path}`, init))
+// The same input for a read that the route does not answer: a server page makes it.
+const onServer = async (path: string): Promise<Response> => {
+  try {
+    const { pathname, searchParams } = new URL(`${ORIGIN}/${path}`)
+    const [id, ...params] = pathname.slice(1).split('/').map(decodeURIComponent)
+    return jsonResponse(await readUpstreamJson(await runOperation(await requireAdminUser(), findOperation(id)!, { params, query: searchParams })))
+  } catch (error) { return errorResponse(error) }
+}
 const WRITE = { Origin: ORIGIN, Host: new URL(ORIGIN).host, 'Content-Type': 'application/json' }
 const post = (path: string, body: BodyInit = '{}', headers: Record<string, string> = WRITE) =>
   route.POST(new Request(`${ORIGIN}/api/admin/${path}`, { method: 'POST', headers, body, duplex: 'half' } as RequestInit))
@@ -126,7 +138,7 @@ const ALL = (Object.entries(OPERATIONS) as [OperationId, Operation][]).map(([id,
   const { path = operation.params.ticker ? '/SPY' : '', body } = INPUT[id] ?? {}
   return { id, operation, path: id + path, body, target: TARGETS[id] }
 })
-const call = ({ operation, path, body }: typeof ALL[number]) => operation.method === 'GET' ? get(path) : post(path, JSON.stringify(body ?? {}))
+const call = ({ operation, path, body }: typeof ALL[number]) => !operation.browser ? onServer(path) : operation.method === 'GET' ? get(path) : post(path, JSON.stringify(body ?? {}))
 
 test('the app has one operation route and one aggregate, and no other handler', () => {
   const files = readdirSync('app', { recursive: true, encoding: 'utf8' }).filter(file => /(?:^|\/)route\.[jt]sx?$/.test(file)).sort()
@@ -169,9 +181,16 @@ test.each(ALL)('$id never reaches its operation without admission', async item =
   }
 })
 
+test.each(ALL.filter(({ operation }) => !operation.browser))('$id does not go to the browser', async ({ path }) => {
+  upstream = () => Response.json({ items: [{ validation_reason: PRIVATE }] })
+  const response = await get(path)
+  assert.deepEqual([response.status, (await response.json()).error], [404, 'UNKNOWN_OPERATION'])
+  assert.deepEqual(calls, ['GET /v1/admin/me'])
+})
+
 test('a hostile path never leaves the server', async () => {
-  for (const path of ['', '/', 'me', 'nope', 'contracts.read/', 'contracts.read/extra', '/contracts.read', 'contracts.read//', '__proto__', 'constructor', 'toString',
-    'v1/admin/contracts', '..%2f..%2fcontracts.read', '%2e%2e/contracts.read', 'market.filings', 'market.filings/', 'market.filings/%2e%2e', 'market.filings/%2E%2E%2Fadmin',
+  for (const path of ['', '/', 'me', 'nope', 'relationship-map.coverage/', 'relationship-map.coverage/extra', '/relationship-map.coverage', 'relationship-map.coverage//', '__proto__', 'constructor', 'toString',
+    'v1/admin/contracts', '..%2f..%2frelationship-map.coverage', '%2e%2e/relationship-map.coverage', 'market.filings', 'market.filings/', 'market.filings/%2e%2e', 'market.filings/%2E%2E%2Fadmin',
     'market.filings/SPY%2f..%2fadmin', 'market.filings/SPY%5cadmin', 'market.filings/SPY%252f', 'market.filings/SPY%00', 'market.filings/SP%0aY', 'market.filings//SPY',
     'market.filings/SPY/summary', 'market.filings/%EF%BC%8E%EF%BC%8E', 'market.filings/%E2%80%AESPY', 'market.filings/SPY%', 'market.filings/%ff', 'market.filings/SPY%3Fx=1', 'market.filings/SPY%23x',
     'data-ops.jobs.detail/..', 'data-ops.jobs.detail/a%2Fretry', 'data-ops.jobs.detail/a%20b', 'data-ops.jobs.detail/' + 'a'.repeat(129)]) {
@@ -182,6 +201,11 @@ test('a hostile path never leaves the server', async () => {
   }
 })
 
+test('a job identifier is one plain segment', async () => {
+  for (const path of ['a%2Fretry', 'a%20b', 'a'.repeat(129), 'a/retry', '%2e%2e%2f']) assert.equal((await onServer(`data-ops.jobs.detail/${path}`)).status, 400, path)
+  assert.ok(calls.every(entry => entry === 'GET /v1/admin/me'))
+})
+
 test('a query outside the table is refused and names the accepted parameters', async () => {
   for (const query of ['?unknown=1', '?limit=10&limit=20', '?limit=', '?limit=0', '?limit=501', '?limit=1e2', '?limit=-1', '?domain=%00', '?__proto__=1', `?domain=${'x'.repeat(201)}`]) {
     const response = await get(`data-control.sources${query}`)
@@ -189,8 +213,8 @@ test('a query outside the table is refused and names the accepted parameters', a
     assert.equal((await response.json()).error, 'INVALID_REQUEST')
   }
   assert.match((await (await get('data-control.sources?unknown=1')).json()).message, /accepts only: domain, limit/)
-  assert.equal((await get('models.active-pointers?environment=staging')).status, 400, 'a fixed parameter is not a choice')
-  assert.equal((await get('operational-state.read?level=restricted')).status, 400, 'no page reads the restricted level')
+  assert.equal((await onServer('models.active-pointers?environment=staging')).status, 400, 'a fixed parameter is not a choice')
+  assert.equal((await onServer('operational-state.read?level=restricted')).status, 400, 'no page reads the restricted level')
   assert.equal((await get('data-ops.coverage?domain=market')).status, 400, 'a required parameter is missing')
   assert.ok(calls.every(entry => entry === 'GET /v1/admin/me'))
 })
@@ -198,7 +222,7 @@ test('a query outside the table is refused and names the accepted parameters', a
 test('the wrong method is refused with the right one', async () => {
   const written = await get('tickers.request')
   assert.deepEqual([written.status, written.headers.get('allow')], [405, 'POST'])
-  const read = await post('contracts.read')
+  const read = await post('relationship-map.coverage')
   assert.deepEqual([read.status, read.headers.get('allow')], [405, 'GET'])
 })
 
@@ -219,11 +243,11 @@ test('a write from anywhere else is refused before any call', async () => {
 
 test('a read from another site is refused before any call', async () => {
   for (const site of ['cross-site', 'same-site', 'none']) {
-    const response = await get('contracts.read', { headers: { 'Sec-Fetch-Site': site } })
+    const response = await get('relationship-map.coverage', { headers: { 'Sec-Fetch-Site': site } })
     assert.deepEqual([response.status, (await response.json()).error], [403, 'ORIGIN_REFUSED'])
   }
   assert.deepEqual(calls, [])
-  assert.equal((await get('contracts.read', { headers: { 'Sec-Fetch-Site': 'same-origin' } })).status, 200)
+  assert.equal((await get('relationship-map.coverage', { headers: { 'Sec-Fetch-Site': 'same-origin' } })).status, 200)
 })
 
 test('a written reason may have lines and tabs, and goes on as written', async () => {
@@ -246,7 +270,7 @@ test('a body that is not bounded, valid JSON of the operation is refused', async
   const ticker = (value: unknown) => JSON.stringify(value)
   const cases: [string, number, Record<string, string>?][] = [
     ['private-body', 400], ['', 400], ['[]', 400], ['null', 400], ['"x"', 400], [ticker({}), 400], [ticker({ ticker: 1, region: 'us' }), 400], [ticker({ ticker: 'A/B', region: 'us' }), 400],
-    [ticker({ ticker: 'SPY', region: 'us', extra: 1 }), 400], ['{"ticker":"SPY","region":"us","__proto__":{"x":1}}', 400], [ticker({ ticker: 'SPY', region: 'us', history_limit: '5' }), 400],
+    [ticker({ ticker: 'SPY', region: 'us', extra: 1 }), 400], ['{"ticker":"SPY","region":"us","__proto__":{"x":1}}', 400], [ticker({ ticker: 'SPY', region: 'us', start: '2026-01-01' }), 400], [ticker({ ticker: 'SPY', region: 'us', history_limit: 5 }), 400], [ticker({ ticker: 'SPY', region: 'us', instrument_type_hint: 'x' }), 400],
     [ticker({ ticker: 'SPY', padding: 'x'.repeat(9000) }), 413], ['é'.repeat(4097), 413],
     [ticker({ ticker: 'SPY' }), 415, { ...WRITE, 'Content-Type': 'text/plain' }], [ticker({ ticker: 'SPY' }), 415, { ...WRITE, 'Content-Type': 'application/json-patch+json' }],
     [ticker({ ticker: 'SPY' }), 413, { ...WRITE, 'Content-Length': '8193' }],
@@ -288,6 +312,16 @@ test('a request about a ticker states its region, and never falls to us', async 
   assert.deepEqual(bodies, [])
 })
 
+test('a new ticker goes to a region with a daily run, and any entry can be removed', async () => {
+  for (const region of ['moon-1', 'global']) {
+    assert.equal((await post('tickers.request', JSON.stringify({ ticker: 'SPY', region }))).status, 400)
+    assert.equal((await post('tickers.backfill-bulk', JSON.stringify({ tickers: ['SPY'], region }))).status, 400)
+  }
+  assert.deepEqual(bodies, [])
+  for (const region of ['us', 'eu', 'apac']) assert.equal((await post('tickers.request', JSON.stringify({ ticker: 'SPY', region }))).status, 200)
+  assert.equal((await post('tickers.remove', JSON.stringify({ ticker: 'SPY', region: 'global', reason: 'removed_by_request' }))).status, 200)
+})
+
 test('a bulk request takes 60 tickers', async () => {
   const tickers = Array.from({ length: 60 }, (_, index) => `ABCDEFGHIJKLM${String(index).padStart(3, '0')}`)
   assert.equal((await post('tickers.backfill-bulk', JSON.stringify({ tickers, region: 'us' }))).status, 200)
@@ -320,40 +354,41 @@ test('a repair is a dry run with its scope and dates, and never wipes', async ()
 })
 
 test('only the status of the requests is a list, and each value is read', async () => {
-  await get('tickers.requests?status=active&status=suspended&status=active&region=us')
+  await onServer('tickers.requests?status=active&status=suspended&status=active&region=us')
   assert.equal(calls.at(-1), 'GET /v1/admin/tickers/requests?status=active&status=suspended&region=us')
   for (const query of ['status=active&status=other', 'status=', 'region=us&region=eu', 'region=u1', `q=${'x'.repeat(33)}`, 'limit=201', 'review=overdue'])
-    assert.equal((await get(`tickers.requests?${query}`)).status, 400, query)
+    assert.equal((await onServer(`tickers.requests?${query}`)).status, 400, query)
 })
 
 test('identifiers, instants and months are exact', async () => {
-  await get(`accounts.detail/${ACCOUNT.toUpperCase()}`)
+  await onServer(`accounts.detail/${ACCOUNT.toUpperCase()}`)
   assert.equal(calls.at(-1), `GET /v1/admin/accounts/${ACCOUNT}`)
-  await get('access.audit?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00.123456%2B01:00')
+  await onServer('access.audit?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00.123456%2B01:00')
   assert.equal(calls.at(-1), 'GET /v1/admin/access/audit?from=2026-12-01T00%3A00%3A00Z&to=2026-12-02T00%3A00%3A00.123456%2B01%3A00')
-  await get('usage.monthly?to_month=2026-11&months=12')
+  await onServer('usage.monthly?to_month=2026-11&months=12')
   assert.equal(calls.at(-1), 'GET /v1/admin/usage/monthly?to_month=2026-11&months=12')
   calls = []
   for (const path of ['accounts.detail/one', `accounts.detail/${ACCOUNT}0`, 'access.audit?from=2026-12-01', 'access.audit?from=2026-12-01T00:00:00', 'access.audit?from=2026-02-31T00:00:00Z', 'access.audit?from=2026-12-01T25:00:00Z', 'access.audit?actor_user_id=1',
     'usage.monthly?to_month=2026-13', 'usage.monthly?to_month=2026-1', 'usage.monthly?months=13', 'tickers.summary/%5EGSPC', 'tickers.summary/A_B', 'tickers.ohlc/SPY?page=1', 'tickers.ohlc/SPY?startDate=2026-01-01'])
-    assert.equal((await get(path)).status, 400, path)
+    assert.equal((await onServer(path)).status, 400, path)
   assert.ok(calls.every(entry => entry === 'GET /v1/admin/me'))
 })
 
 test('backend refusals keep their status, reason and wait; server errors keep nothing', async () => {
   upstream = () => Response.json({ detail: 'Job already running.' }, { status: 409 })
-  assert.deepEqual(await (await get('contracts.read')).json(), { error: 'ADMINISTRATIVE_REQUEST_REFUSED', message: 'Job already running.', statusCode: 409 })
+  assert.deepEqual(await (await get('relationship-map.coverage')).json(), { error: 'ADMINISTRATIVE_REQUEST_REFUSED', message: 'Job already running.', statusCode: 409 })
   upstream = () => Response.json({ detail: PRIVATE }, { status: 429, headers: { 'Retry-After': '17' } })
-  const limited = await get('contracts.read')
+  const limited = await get('relationship-map.coverage')
   assert.deepEqual([limited.status, limited.headers.get('retry-after')], [429, '17'])
   me = () => Response.json({}, { status: 429, headers: { 'Retry-After': '9' } })
-  assert.equal((await get('contracts.read')).headers.get('retry-after'), '9')
+  assert.equal((await get('relationship-map.coverage')).headers.get('retry-after'), '9')
   me = admitted
   for (const [answer, status, code] of [[() => Response.json({ detail: PRIVATE }, { status: 403 }), 403, 'ADMINISTRATIVE_REQUEST_REFUSED'],
+    [() => Response.json({ detail: PRIVATE }, { status: 401 }), 401, 'SESSION_NOT_ACCEPTED'],
     [() => Response.json({ detail: PRIVATE }, { status: 500 }), 500, 'ADMINISTRATIVE_REQUEST_REFUSED'], [() => new Response(PRIVATE), 502, 'MALFORMED_RESPONSE'],
     [() => { throw Error(PRIVATE) }, 502, 'ADMINISTRATIVE_REQUEST_REFUSED']] as const) {
     upstream = answer
-    const response = await get('contracts.read')
+    const response = await get('relationship-map.coverage')
     const text = await response.text()
     assert.equal(response.status, status)
     assert.equal(response.headers.get('cache-control'), 'private, no-store')

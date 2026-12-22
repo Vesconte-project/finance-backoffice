@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test, vi } from 'vitest'
 import { AdminApiError } from '../lib/admin-api/upstream'
 import { UnavailableAnswer } from '../lib/answers/shape'
-import { readState } from '../lib/ops/read'
+import { INVALID_CURSOR, readState } from '../lib/ops/read'
 
 const PRIVATE = 'private-text-never-echo'
 const ACCOUNT = '3f0c2b1a-5d4e-4f60-8a7b-9c0d1e2f3a4b'
@@ -19,7 +19,7 @@ vi.mock('@clerk/nextjs/server', () => ({ auth: async () => { if (sessionFailure)
 beforeEach(() => {
   session = 'fixture'; sessionFailure = null; calls = []; me = () => Response.json({ user_id: ACCOUNT, permissions: admin.permissions }); answer = () => Response.json({ ok: true })
   vi.stubEnv('BACKEND_BASE_URL', 'https://backend.fixture.invalid')
-  vi.stubGlobal('fetch', async (url: URL) => { calls.push(url.pathname); return url.pathname === '/v1/admin/me' ? me() : answer() })
+  vi.stubGlobal('fetch', async (url: URL) => { calls.push(url.pathname + url.search); return url.pathname === '/v1/admin/me' ? me() : answer() })
 })
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 
@@ -41,6 +41,7 @@ test('each failure has its own state and none carries text of the backend', asyn
     [refuse(500), { state: 'unavailable' }], [refuse(502), { state: 'unavailable' }], [refuse(503), { state: 'unavailable' }], [() => { throw new TypeError(PRIVATE) }, { state: 'unavailable' }],
     [() => new Response(''), { state: 'malformed' }], [() => new Response(`<html>${PRIVATE}`, { headers: { 'Content-Type': 'text/html' } }), { state: 'malformed' }],
     [refuse(422, 'Invalid parameters: cursor, asOf'), { state: 'invalid', status: 422, message: 'Invalid parameters: cursor, asOf' }], [refuse(422), { state: 'invalid', status: 422, message: null }],
+    [refuse(422, INVALID_CURSOR), { state: 'invalid', status: 422, message: 'Invalid cursor' }], [refuse(422, `Invalid cursor ${PRIVATE}`), { state: 'invalid', status: 422, message: null }],
     [refuse(409), { state: 'invalid', status: 409, message: null }],
   ] as const) {
     answer = response
@@ -69,7 +70,7 @@ test('an input outside the table is refused before the backend, and says which',
   assert.deepEqual(await readState('access.audit', { query: { from: 'yesterday' } }, identity, admin), { state: 'invalid', status: 400, message: 'from must be a date and time with its time zone.' })
   assert.deepEqual(calls, [])
   await readState('tickers.requests', { query: { status: ['active', 'suspended'] } }, identity, admin)
-  assert.deepEqual(calls, ['/v1/admin/tickers/requests'])
+  assert.deepEqual(calls, ['/v1/admin/tickers/requests?status=active&status=suspended'])
   // Without the key the backend would apply its own filter.
   const empty = await readState('tickers.requests', { query: { status: [] } }, identity, admin)
   assert.deepEqual([empty.state, calls.length], ['invalid', 1])

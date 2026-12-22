@@ -1,7 +1,7 @@
 import { REPAIR_MODES, REPAIR_SCOPES, REPAIRABLE_DOMAINS, scopeRefusal } from '../data-ops-jobs'
 import { REGIONS } from '../ops/names'
 import {
-  AdminInputError, choice, date, exchange, flag, identifier, instant, integer, list, listedTicker, month, number, object, oneOf,
+  AdminInputError, choice, date, exchange, flag, identifier, instant, integer, list, listedTicker, month, object, oneOf,
   onlyTrue, prose, region, registryTicker, repeated, requestRegion, required, string, symbol, text, uuid, type BodyOf, type Param, type Shape,
 } from './input'
 
@@ -14,6 +14,9 @@ type Params = Record<string, Param>
 
 export type Operation = {
   access: 'read' | 'write'
+  // Whether /api/admin answers it. An answer goes to the browser as the backend wrote it, free
+  // text included, so a read that a page makes with `readState` stays on the server.
+  browser: boolean
   method: 'GET' | 'POST'
   // Template exactly as in the backend contract.
   path: `/v1/${string}`
@@ -32,22 +35,22 @@ export type Operation = {
 const DEFAULTS = { params: {}, query: {}, fixed: {}, body: {}, maxBodyBytes: 0, stream: false }
 type Empty = Record<never, never>
 
-function read<const P extends Params = Empty, const Q extends Params = Empty>(path: Operation['path'],
-  options: { params?: P; query?: Q; fixed?: Record<string, string>; permissions?: string[] } = {}) {
-  return { ...DEFAULTS, access: 'read' as const, method: 'GET' as const, path, permissions: [`GET ${path}`], ...options } as unknown as
-    Omit<Operation, 'access' | 'params' | 'query' | 'body'> & { access: 'read'; params: P; query: Q; body: Empty }
+function read<const P extends Params = Empty, const Q extends Params = Empty, const B extends boolean = false>(path: Operation['path'],
+  options: { browser?: B; params?: P; query?: Q; fixed?: Record<string, string>; permissions?: string[] } = {}) {
+  return { ...DEFAULTS, access: 'read' as const, browser: false, method: 'GET' as const, path, permissions: [`GET ${path}`], ...options } as unknown as
+    Omit<Operation, 'access' | 'browser' | 'params' | 'query' | 'body'> & { access: 'read'; browser: B; params: P; query: Q; body: Empty }
 }
 
 function write<const P extends Params = Empty, const B extends Shape = Empty>(path: Operation['path'],
   options: { params?: P; body?: B; maxBodyBytes?: number; permissions?: string[]; stream?: boolean } = {}) {
-  return { ...DEFAULTS, access: 'write' as const, method: 'POST' as const, path, permissions: [`POST ${path}`], maxBodyBytes: 8192, ...options } as unknown as
+  return { ...DEFAULTS, access: 'write' as const, browser: true, method: 'POST' as const, path, permissions: [`POST ${path}`], maxBodyBytes: 8192, ...options } as unknown as
     Omit<Operation, 'access' | 'params' | 'query' | 'body'> & { access: 'write'; params: P; query: Empty; body: B }
 }
 
 // Market reads have no administrative permission and count against the market data
 // limits of the administrator's own account.
 const market = <const Q extends Params = Empty>(resource: string, query?: Q) =>
-  read<{ ticker: Param<true> }, Q>(`/v1/tickers/{ticker}/${resource}`, { params: { ticker: required(symbol) }, query: query ?? {} as Q, permissions: [] })
+  read<{ ticker: Param<true> }, Q, true>(`/v1/tickers/{ticker}/${resource}`, { browser: true, params: { ticker: required(symbol) }, query: query ?? {} as Q, permissions: [] })
 
 // The same reads for administrators: no market data limits, and the backend records each
 // one. It refuses `page`, `startDate` and `endDate` here.
@@ -61,10 +64,12 @@ const period = { period_days: integer(0, 25000), startDate: date, endDate: date,
 const jobId = { job_id: required(identifier) }
 // Without a region the backend would write in `us`.
 const listing = { region: required(string(region)), exchange: string(exchange) }
+// A new ticker goes to a region that has a daily run. A removal names the region of an entry
+// that exists, whatever it is.
+const newListing = { ...listing, region: required(string(oneOf(...REGIONS.map(([code]) => code)))) }
 const cursor = text(2048)
 const eventStatus = oneOf('reported', 'estimated', 'scheduled', 'unknown')
 const statements = { statementType: oneOf('income_statement', 'balance_sheet', 'cash_flow'), periodType: oneOf('annual', 'quarterly'), lineItemId: text(), latestOnly: flag, limit: limit(1000) }
-const window = { start: string(date), end: string(date) }
 
 export const OPERATIONS = {
   'contracts.read': read('/v1/admin/contracts'),
@@ -84,16 +89,16 @@ export const OPERATIONS = {
   'accounts.detail': read('/v1/admin/accounts/{account_id}', { params: { account_id: required(uuid) } }),
   'usage.monthly': read('/v1/admin/usage/monthly', { query: { to_month: month, months: integer(1, 12) } }),
 
-  'data-control.coverage': read('/v1/admin/data-control/coverage', { query: { search: text(), limit: limit(1000), offset: integer(0, 1000000) } }),
-  'data-control.sources': read('/v1/admin/data-control/sources', { query: { domain: text(), limit: limit(500) } }),
-  'data-control.domains': read('/v1/admin/data-control/domains'),
-  'data-control.calendar': read('/v1/admin/data-control/calendar', { query: { startDate: date, endDate: date, symbol, asOf: date, latestOnly: flag, limit: limit(500) } }),
-  'data-control.disclosures': read('/v1/admin/data-control/disclosures', { query: { symbol, asOf: date, latestOnly: flag, limit: limit(500) } }),
+  'data-control.coverage': read('/v1/admin/data-control/coverage', { browser: true, query: { search: text(), limit: limit(1000), offset: integer(0, 1000000) } }),
+  'data-control.sources': read('/v1/admin/data-control/sources', { browser: true, query: { domain: text(), limit: limit(500) } }),
+  'data-control.domains': read('/v1/admin/data-control/domains', { browser: true }),
+  'data-control.calendar': read('/v1/admin/data-control/calendar', { browser: true, query: { startDate: date, endDate: date, symbol, asOf: date, latestOnly: flag, limit: limit(500) } }),
+  'data-control.disclosures': read('/v1/admin/data-control/disclosures', { browser: true, query: { symbol, asOf: date, latestOnly: flag, limit: limit(500) } }),
 
   'data-ops.health': read('/v1/admin/analyst/data-ops/health', { query: { domains: text(), start_date: date, end_date: date, ticker: symbol } }),
-  'data-ops.inventory': read('/v1/admin/analyst/data-ops/inventory', { query: { domains: text(), limit: limit(5000) } }),
-  'data-ops.coverage': read('/v1/admin/analyst/data-ops/coverage', { query: { domain: required(text()), entity_key: required(text()), start_date: date, end_date: date } }),
-  'data-ops.coverage-gaps': read('/v1/admin/analyst/data-ops/coverage-gaps', { query: { domain: required(text()), entity_key: required(text()) } }),
+  'data-ops.inventory': read('/v1/admin/analyst/data-ops/inventory', { browser: true, query: { domains: text(), limit: limit(5000) } }),
+  'data-ops.coverage': read('/v1/admin/analyst/data-ops/coverage', { browser: true, query: { domain: required(text()), entity_key: required(text()), start_date: date, end_date: date } }),
+  'data-ops.coverage-gaps': read('/v1/admin/analyst/data-ops/coverage-gaps', { browser: true, query: { domain: required(text()), entity_key: required(text()) } }),
   'data-ops.duplicates': read('/v1/admin/analyst/data-ops/duplicates', { query: { domain: text(), ticker: symbol, limit: limit(500) } }),
   'data-ops.jobs.list': read('/v1/admin/analyst/data-ops/rebuild-jobs', { query: { domain: text(), status: text(), limit: limit(300) } }),
   'data-ops.jobs.detail': read('/v1/admin/analyst/data-ops/rebuild-jobs/{job_id}', { params: jobId }),
@@ -112,19 +117,19 @@ export const OPERATIONS = {
   } }),
 
   'entities.resolve': read('/v1/admin/entities/resolve', { query: { symbol: required(symbol) } }),
-  'entity-layer.summary': read('/v1/admin/analyst/entity-layer/summary'),
-  'entity-layer.dedup': read('/v1/admin/analyst/entity-layer/dedup', { query: { limit: limit(1000) } }),
-  'entity-layer.tail': read('/v1/admin/analyst/entity-layer/tail', { query: { limit: limit(1000) } }),
-  'entity-layer.source-health': read('/v1/admin/analyst/entity-layer/source-health', { query: { sample_limit: limit(100) } }),
-  'entity-layer.review': read('/v1/admin/analyst/entity-layer/review', { query: { limit: limit(1000) } }),
-  'entity-layer.entities': read('/v1/admin/analyst/entity-layer/entities', { query: { symbol: text(), entityId: text(), lei: text(), q: text(), limit: limit(1000) } }),
+  'entity-layer.summary': read('/v1/admin/analyst/entity-layer/summary', { browser: true }),
+  'entity-layer.dedup': read('/v1/admin/analyst/entity-layer/dedup', { browser: true, query: { limit: limit(1000) } }),
+  'entity-layer.tail': read('/v1/admin/analyst/entity-layer/tail', { browser: true, query: { limit: limit(1000) } }),
+  'entity-layer.source-health': read('/v1/admin/analyst/entity-layer/source-health', { browser: true, query: { sample_limit: limit(100) } }),
+  'entity-layer.review': read('/v1/admin/analyst/entity-layer/review', { browser: true, query: { limit: limit(1000) } }),
+  'entity-layer.entities': read('/v1/admin/analyst/entity-layer/entities', { browser: true, query: { symbol: text(), entityId: text(), lei: text(), q: text(), limit: limit(1000) } }),
 
-  'relationship-map.source-health': read('/v1/admin/relationship-map/source-health'),
-  'relationship-map.coverage': read('/v1/admin/analyst/relationship-map/coverage'),
-  'relationship-map.frontier': read('/v1/admin/analyst/relationship-map/frontier'),
+  'relationship-map.source-health': read('/v1/admin/relationship-map/source-health', { browser: true }),
+  'relationship-map.coverage': read('/v1/admin/analyst/relationship-map/coverage', { browser: true }),
+  'relationship-map.frontier': read('/v1/admin/analyst/relationship-map/frontier', { browser: true }),
 
-  'tickers.status': read('/v1/admin/tickers/status', { query: { ticker: required(symbol), region, exchange } }),
-  'tickers.onboarding-preview': read('/v1/admin/tickers/onboarding-preview', { query: { q: required(text()), region_hint: region } }),
+  'tickers.status': read('/v1/admin/tickers/status', { browser: true, query: { ticker: required(symbol), region, exchange } }),
+  'tickers.onboarding-preview': read('/v1/admin/tickers/onboarding-preview', { browser: true, query: { q: required(text()), region_hint: region } }),
   'tickers.requests': read('/v1/admin/tickers/requests', { query: { status: repeated(oneOf('pending_validation', 'rejected', 'active', 'suspended')), region: requestRegion,
     q: text(32), cursor, limit: limit(200) } }),
   'tickers.summary': ticker('summary'),
@@ -135,19 +140,17 @@ export const OPERATIONS = {
   'tickers.corporate-actions': ticker('corporate-actions', { actionType: oneOf('dividend', 'split'), asOf: date, latestOnly: flag, limit: limit(500) }),
   'tickers.earnings-events': ticker('earnings-events', { eventStatus, fiscalPeriod: text(), latestOnly: flag, limit: limit(1000) }),
   'tickers.earnings-events.latest': ticker('earnings-events/latest', { eventStatus, fiscalPeriod: text(), limit: limit(1000) }),
-  'tickers.request': write('/v1/admin/tickers/request', { body: { ticker: required(string(registryTicker)), ...listing, ...window,
-    instrument_type_hint: string(text(64)), history_limit: number(1, 1000) } }),
-  'tickers.backfill-bulk': write('/v1/admin/tickers/backfill-bulk', { body: { tickers: required(list(registryTicker, 60)), ...listing, ...window,
-    history_limit: number(1, 1000) } }),
+  'tickers.request': write('/v1/admin/tickers/request', { body: { ticker: required(string(registryTicker)), ...newListing } }),
+  'tickers.backfill-bulk': write('/v1/admin/tickers/backfill-bulk', { body: { tickers: required(list(registryTicker, 60)), ...newListing } }),
   'tickers.remove': write('/v1/admin/tickers/remove', { body: { ticker: required(string(registryTicker)), ...listing,
     // Fixed: the reason stays in the registry and in the public list of tickers.
     reason: required(choice('removed_by_request')) } }),
 
   'models.active-pointers': read('/v1/admin/analyst/registry/active-pointers', { query: { strategy_family: text(), universe: text() }, fixed: { environment: 'production' } }),
-  'models.daily-inference': read('/v1/admin/analyst/production/daily-inference', { query: { status: text(), universe: text(), limit: limit(200), offset: integer(0, 5000) },
+  'models.daily-inference': read('/v1/admin/analyst/production/daily-inference', { browser: true, query: { status: text(), universe: text(), limit: limit(200), offset: integer(0, 5000) },
     fixed: { environment: 'production' } }),
 
-  'market.index': read('/v1/tickers/index', { permissions: [] }),
+  'market.index': read('/v1/tickers/index', { browser: true, permissions: [] }),
   'market.profile': market('profile', { currency }),
   'market.summary': market('summary', { currency }),
   'market.readings': market('readings'),
@@ -172,6 +175,7 @@ export const ADMISSION: Operation = read('/v1/admin/me', { permissions: [] })
 type Table = typeof OPERATIONS
 export type OperationId = keyof Table
 export type ReadOperationId = { [K in OperationId]: Table[K]['access'] extends 'read' ? K : never }[OperationId]
+export type BrowserReadId = { [K in ReadOperationId]: Table[K]['browser'] extends true ? K : never }[ReadOperationId]
 export type WriteOperationId = Exclude<OperationId, ReadOperationId>
 
 type Value = string | number | boolean

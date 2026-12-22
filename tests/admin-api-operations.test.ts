@@ -11,6 +11,7 @@ test('every line of the table is complete and stays inside the closed surface', 
     assert.match(operation.path, /^\/v1\/(?:admin|tickers)\/[a-z{}_/-]+$/)
     assert.doesNotMatch(operation.path, /model-lab|fund-rebalances|\/series\//)
     assert.equal(operation.method, operation.access === 'read' ? 'GET' : 'POST')
+    if (operation.access === 'write') assert.ok(operation.browser)
     assert.equal(operation.maxBodyBytes > 0, operation.access === 'write')
     assert.deepEqual(Object.keys(operation.params), [...operation.path.matchAll(/\{(\w+)\}/g)].map(match => match[1]))
     // The browser client sends path parameters in object order.
@@ -38,6 +39,13 @@ test('an operation is offered only with every permission it needs', () => {
 
 test('a job is never repeated and the restricted state is never read', () => {
   assert.deepEqual(operations.filter(([, { path, fixed }]) => path.endsWith('/retry') || fixed.level).map(([id]) => id), [])
+})
+
+test('the reads that keep free text for the server do not go to the browser', () => {
+  const open = operations.filter(([, { access, browser }]) => access === 'read' && browser).map(([id]) => id)
+  // The reads that the present screens make from the browser. A server page uses `readState`.
+  const families = /^(?:data-control|entity-layer|relationship-map|market)\./
+  assert.deepEqual(open.filter(id => !families.test(id)).sort(), ['data-ops.coverage', 'data-ops.coverage-gaps', 'data-ops.inventory', 'models.daily-inference', 'tickers.onboarding-preview', 'tickers.status'])
 })
 
 test('browser code imports only types from the table', () => {

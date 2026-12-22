@@ -17,7 +17,7 @@ async function handle(request: Request): Promise<Response> {
     const { pathname, searchParams } = new URL(request.url)
     const [id, ...params] = decodeSegments(pathname)
     const operation = findOperation(id)
-    if (!operation) throw unknownOperation()
+    if (!operation?.browser) throw unknownOperation()
     if (operation.method !== request.method) return errorResponse(new AdminApiError(405), { Allow: operation.method })
     const body = operation.access === 'write' ? await readJsonBody(request, operation.maxBodyBytes) : undefined
     const upstream = await runOperation(admin, operation, { params, query: searchParams, body }, request.signal)

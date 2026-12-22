@@ -34,7 +34,7 @@ test('a 401 renews the session once and then stops', async () => {
     const send = sendUpstream(ADMISSION, { baseUrl: BASE, getToken: async value => { options.push(value); return 'fixture' },
       fetcher: async () => options.length === 1 ? new Response(PRIVATE, { status: 401 }) : json({}, second) })
     if (second === 200) assert.equal((await send).status, 200)
-    else await assert.rejects(send, refused(401, 'Authentication required.'))
+    else await assert.rejects(send, error => refused(401, 'The backend did not accept this session.')(error) && error instanceof AdminApiError && error.code === 'SESSION_NOT_ACCEPTED')
     assert.deepEqual(options, [undefined, { expiresInSeconds: 60 }])
   }
 })
@@ -108,7 +108,7 @@ test('a refusal shows the reason the backend wrote in detail (ENG-1255)', async 
 })
 
 test('session, permission and server errors keep fixed messages', async () => {
-  for (const [status, message] of [[401, 'Authentication required.'], [403, 'Administrative permission required.'], [429, 'Administrative request was refused.'],
+  for (const [status, message] of [[401, 'The backend did not accept this session.'], [403, 'Administrative permission required.'], [429, 'Administrative request was refused.'],
     [500, 'Administrative service is unavailable.'], [502, 'Administrative service is unavailable.'], [503, 'Administrative service is unavailable.']] as const)
     await assert.rejects(answer(json({ detail: PRIVATE }, status)), refused(status, message))
   await assert.rejects(sendUpstream(ADMISSION, { baseUrl: BASE, getToken, fetcher: async () => { throw Error(PRIVATE) } }), refused(502, 'Administrative service is unavailable.'))

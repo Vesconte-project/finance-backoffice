@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { toQuery } from './input'
 // Types only: the table itself stays on the server.
-import type { OperationInput, ReadOperationId, WriteOperationId } from './operations'
+import type { BrowserReadId, OperationInput, WriteOperationId } from './operations'
 
 export type FailureState = 'unauthorized' | 'forbidden' | 'not-found' | 'rate-limited' | 'invalid' | 'unavailable' | 'malformed'
 
@@ -21,6 +21,8 @@ type Input = { params?: Record<string, string>; query?: Record<string, unknown>;
 
 function failureState(status: number, code: unknown): FailureState {
   if (code === 'MALFORMED_RESPONSE') return 'malformed'
+  // The session is alive: to sign in again would change nothing.
+  if (code === 'SESSION_NOT_ACCEPTED') return 'unavailable'
   if (status === 401) return 'unauthorized'
   if (status === 403) return 'forbidden'
   if (status === 404) return 'not-found'
@@ -62,7 +64,7 @@ async function readJson(response: Response, signal?: AbortSignal): Promise<unkno
 
 // Every failure is an AdminRequestError. A cancelled request rejects with the reason
 // of its signal instead.
-export async function readOperation<Id extends ReadOperationId>(id: Id, input: OperationInput<Id>, signal?: AbortSignal): Promise<unknown> {
+export async function readOperation<Id extends BrowserReadId>(id: Id, input: OperationInput<Id>, signal?: AbortSignal): Promise<unknown> {
   return readJson(await send('GET', id, input as Input, signal), signal)
 }
 
@@ -83,7 +85,7 @@ export async function readSidebarState(): Promise<unknown> {
 export type OperationState<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: FailureState; error: AdminRequestError }
 
 // One reading as a state. When `parse` throws, the state is malformed.
-export async function loadOperation<Id extends ReadOperationId, T>(id: Id, input: OperationInput<Id>, parse: (payload: unknown) => T, signal?: AbortSignal): Promise<OperationState<T>> {
+export async function loadOperation<Id extends BrowserReadId, T>(id: Id, input: OperationInput<Id>, parse: (payload: unknown) => T, signal?: AbortSignal): Promise<OperationState<T>> {
   try {
     const payload = await readOperation(id, input, signal)
     try { return { state: 'ok', data: parse(payload) } } catch { throw new AdminRequestError('malformed', 'The answer does not have the expected format.', 200) }
@@ -96,7 +98,7 @@ export async function loadOperation<Id extends ReadOperationId, T>(id: Id, input
 // Reads when the component mounts and when the input changes, and cancels what it
 // no longer needs. It never polls: call reload. Whether `ok` means empty is for the
 // page to say. `parse` must be a stable function.
-export function useOperation<Id extends ReadOperationId, T>(id: Id, input: OperationInput<Id>, parse: (payload: unknown) => T): OperationState<T> & { reload: () => void } {
+export function useOperation<Id extends BrowserReadId, T>(id: Id, input: OperationInput<Id>, parse: (payload: unknown) => T): OperationState<T> & { reload: () => void } {
   const [attempt, setAttempt] = useState(0)
   const [settled, setSettled] = useState<{ key: string; result: OperationState<T> } | null>(null)
   const serialized = JSON.stringify(input)

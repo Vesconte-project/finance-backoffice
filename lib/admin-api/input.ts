@@ -88,11 +88,6 @@ export const onlyTrue = field(value => {
   if (value !== true) throw new AdminInputError('must be true.')
   return true as const
 })
-export const number = (minimum: number, maximum: number) => field(value => {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < minimum || value > maximum)
-    throw new AdminInputError(`must be a whole number from ${minimum} to ${maximum}.`)
-  return value
-})
 // Repeated items are sent once.
 export const list = (rule: Param, maximum: number) => field(value => {
   if (!Array.isArray(value)) throw new AdminInputError('must be a list.')

@@ -40,5 +40,7 @@ test('a refused access says what to correct, and only a failure is called unavai
   assert.match(await text(404), /not found/)
   assert.match(await text(429), /Too many requests/)
   for (const status of [500, 502, 503]) assert.match(await text(status, 'private'), /^Exceptional access is unavailable/)
+  answer = () => Response.json({ error: 'SESSION_NOT_ACCEPTED', message: 'x' }, { status: 401 })
+  assert.match(await openResource({ resource_type: 'ai_run', resource_id: 'one', reason: 'Fixture' }).then(() => '', refusalText), /unavailable/, 'to sign in again changes nothing')
   assert.match(refusalText(new AdminRequestError('malformed', 'x', 200)), /unavailable/)
 })
