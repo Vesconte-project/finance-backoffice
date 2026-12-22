@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import AccountPage from '@/app/(admin)/customers/[id]/page'
 import * as accountRoute from '@/app/(admin)/customers/[id]/page'
-import AccountsPage from '@/app/(admin)/customers/page'
+import AccountsPage from '@/app/(admin)/customers/(list)/page'
 import UsagePage from '@/app/(admin)/customers/usage/page'
 import { billingText, internalPlanEnd, metricName, parseAccountDetail, parseAccounts, planLabel, planText, sourceText, subscriptionText, type Account } from '@/lib/customers/accounts'
 import { credits, lastClosedMonth, monthName, monthsUpTo, parseMonthlyUsage } from '@/lib/customers/usage'
@@ -210,8 +210,11 @@ test('after a wait the list is read again once, and an account never by itself',
   expect(router.refresh).toHaveBeenCalledTimes(1)
   page.rerender(await AccountsPage({ searchParams: Promise.resolve({}) }))
   expect(button().disabled).toBe(true)
+  expect(text()).toContain('Wait 40 seconds')
   act(() => { vi.advanceTimersByTime(100_000) })
   expect(router.refresh).toHaveBeenCalledTimes(1)
+  expect(text()).toContain('You can try again')
+  expect(text()).not.toContain('Wait 40 seconds')
   expect(button().disabled).toBe(false)
   cleanup()
   router.refresh.mockClear()
@@ -273,6 +276,17 @@ test('the usage asks for closed months and names what each one shows', async () 
   expect(caps.getByText('and 2 more')).toBeTruthy()
   // Reserved and consumed are never added up.
   expect(text()).not.toContain('7.3')
+})
+
+test('a second metric is named beside the plan of its line, at every width', async () => {
+  const twice = <Row extends { metric: string }>(rows: Row[]) => rows.flatMap(row => [row, { ...row, metric: 'model_minutes' }])
+  const { customer_months, customers, movements, quotas } = usage()
+  answer = () => Response.json(usage({ customer_months: twice(customer_months), customers: twice(customers), movements: twice(movements), quotas: twice(quotas) }))
+  await use({ to: '2026-12', months: '3' })
+  const plans = (name: string) => within(within(screen.getByRole('region', { name })).getAllByRole('table')[0]).getAllByRole('row').slice(1).map(row => within(row).getAllByRole('cell')[0].textContent)
+  expect(screen.queryByRole('columnheader', { name: 'Metric' })).toBeNull()
+  expect(plans('Customers')).toEqual(['No plan recorded, Research credits', 'No plan recorded, model_minutes', 'Other, Research credits', 'Other, model_minutes'])
+  for (const name of ['Company work', 'Company quotas']) expect(plans(name)).toEqual(['Internal, Admin, Research credits', 'Internal, Admin, model_minutes'])
 })
 
 test('by default the last three closed months are asked for, also in the first hour of a month', async () => {
