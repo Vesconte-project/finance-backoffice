@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import { tickerReadinessBadge } from '../lib/ticker-readiness'
 
 test('SPCX-style raw-price candidate is visible as partial data', () => {

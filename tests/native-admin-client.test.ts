@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import { nativeAdminRequest, nativeAdminJson, NativeAdminError, backendRoutePath } from '../lib/native-admin-client'
 
 test('native administration sends only session identity to the native alias', async () => {

@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test'
+import { describe, it } from 'vitest'
 import * as assert from 'node:assert'
 import { GET as coverageGet } from '../app/api/data-ops/coverage/route'
 import { GET as duplicatesGet } from '../app/api/data-ops/duplicates/route'

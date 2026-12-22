@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import { parseWeeklyHealth, parseWeeklyCoverage } from '../lib/atlas-weekly-admin'
 const health = { generatedAt: '2026-10-25T12:00:00+00:00', status: 'current', expectedWeekStart: '2026-10-19',
   expectedAsOf: '2026-10-23', latestAsOf: '2026-10-23', companyCount: 2, zoneCount: 1 }

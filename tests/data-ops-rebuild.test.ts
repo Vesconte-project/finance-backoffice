@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
-import test from 'node:test'
+import { test } from 'vitest'
 import { rebuildModeFor, rebuildModesFor } from '../lib/data-ops-rebuild'
 
 test('wipe_rebuild is not offered for macro and release-calendar (ENG-1249)', () => {

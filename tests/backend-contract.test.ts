@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import { parseBackendContract } from '../lib/backend-contract'
 
 test('accepts a complete backend contract manifest', () => {

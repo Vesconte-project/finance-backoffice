@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import type { ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, beforeEach, test, vi } from 'vitest'
+
+const scenarios = ['admin', 'denied', 'missing-permission', 'malformed', 'signed-out', 'unavailable'] as const
+type Scenario = typeof scenarios[number]
+
+const counts = { sessionReads: 0, backendCalls: 0, navigationImports: 0 }
+
+// Only Clerk, the backend and the navigation are replaced: the layout, the
+// admission and the backend client under test are the real modules.
+function arrange(scenario: Scenario) {
+  vi.stubEnv('BACKEND_BASE_URL', 'https://backend.fixture.invalid')
+  vi.doMock('@clerk/nextjs/server', () => ({ auth: async () => {
+    counts.sessionReads++
+    return { userId: scenario === 'signed-out' ? null : 'fixture-user', getToken: async () => 'fixture-token' }
+  } }))
+  vi.doMock('@clerk/nextjs', () => ({
+    SignInButton: ({ children }: { children: ReactNode }) => <div data-sign-in="">{children}</div>,
+    SignOutButton: ({ children }: { children: ReactNode }) => <div data-sign-out="">{children}</div>,
+    UserButton: () => <button type="button">Account</button>,
+  }))
+  vi.doMock('@/components/layout/Sidebar', () => {
+    counts.navigationImports++
+    return { Sidebar: () => <nav>Administrative navigation</nav> }
+  })
+  vi.stubGlobal('fetch', async (url: URL) => {
+    counts.backendCalls++
+    assert.equal(String(url), 'https://backend.fixture.invalid/v1/admin/me')
+    if (scenario === 'denied') return Response.json({}, { status: 403 })
+    if (scenario === 'unavailable') return Response.json({}, { status: 503 })
+    if (scenario === 'malformed') return Response.json({})
+    return Response.json({ user_id: randomUUID(), permissions: scenario === 'admin' ? ['backoffice.access'] : [] })
+  })
+}
+
+beforeEach(() => {
+  vi.resetModules()
+  Object.assign(counts, { sessionReads: 0, backendCalls: 0, navigationImports: 0 })
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+  for (const id of ['@clerk/nextjs/server', '@clerk/nextjs', '@/components/layout/Sidebar']) vi.doUnmock(id)
+})
+
+test.each(scenarios)('admin shell: %s', async (scenario) => {
+  arrange(scenario)
+  let panelRenders = 0
+  function PrivatePanel() { panelRenders++; return <section>Private panel</section> }
+
+  const { default: AdminLayout } = await import('@/app/(admin)/layout')
+  assert.equal(counts.navigationImports, 0, 'loading the layout must not import panel navigation')
+  const html = renderToStaticMarkup(await AdminLayout({ children: <PrivatePanel /> }))
+
+  const admitted = scenario === 'admin'
+  assert.equal(counts.sessionReads, 1)
+  assert.equal(counts.backendCalls, scenario === 'signed-out' ? 0 : 1)
+  assert.equal(counts.navigationImports, admitted ? 1 : 0, 'denial must not import panel navigation')
+  assert.equal(panelRenders, admitted ? 1 : 0)
+  if (admitted) {
+    assert.match(html, /Administrative navigation.*Private panel/)
+    return
+  }
+  assert.doesNotMatch(html, /Administrative navigation|Private panel|app-shell/)
+  assert.match(html, scenario === 'signed-out' ? /Sign in/ : /Sign out/)
+  assert.match(html, scenario === 'unavailable' || scenario === 'malformed' ? /temporarily unavailable/ : /Administrative access required/)
+})
+
+test('the layout loads nothing but the admission before the decision', () => {
+  const source = readFileSync('app/(admin)/layout.tsx', 'utf8')
+  assert.deepEqual([...source.matchAll(/^import .* from '([^']+)'$/gm)].map(match => match[1]).sort(),
+    ['@/lib/admin-access', '@/lib/sidebar-state', '@clerk/nextjs'])
+})
+
+test('server verifier distinguishes missing permission, malformed data, and no session', async () => {
+  const expectedStatus = { admin: 200, denied: 403, 'missing-permission': 403, malformed: 503, 'signed-out': 401, unavailable: 503 }
+  for (const scenario of scenarios) {
+    vi.resetModules()
+    counts.backendCalls = 0
+    arrange(scenario)
+    const { requireAdminUser } = await import('@/lib/admin-auth')
+    const { NativeAdminError } = await import('@/lib/native-admin-client')
+    if (scenario === 'admin') assert.ok((await requireAdminUser()).userId)
+    else await assert.rejects(requireAdminUser(), error => error instanceof NativeAdminError && error.status === expectedStatus[scenario])
+    assert.equal(counts.backendCalls, scenario === 'signed-out' ? 0 : 1)
+  }
+})

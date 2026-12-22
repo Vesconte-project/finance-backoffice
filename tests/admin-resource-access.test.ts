@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
-import test from 'node:test'
+import { test } from 'vitest'
 import { readResourceAccessBody, ResourceAccessInputError } from '../lib/admin-resource-access'
 
 const request = (body: string, headers: Record<string, string> = {}) =>

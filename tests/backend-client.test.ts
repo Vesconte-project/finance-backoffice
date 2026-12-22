@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import { nativeAdminJson, NativeAdminError } from '../lib/native-admin-client'
 import { BackendProxyError, toBackendProxyErrorPayload } from '../lib/backend-client'
 
