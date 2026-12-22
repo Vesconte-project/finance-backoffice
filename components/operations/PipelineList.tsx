@@ -17,9 +17,9 @@ import { PhoneReading } from './Reading'
 
 export const pipelineColumns = (now: string): Column<PipelineRow>[] => [
   { key: 'health', label: 'Health', width: 166, phone: 'badge', render: row => <StatusBadge {...statusOf(row)} /> },
-  { key: 'name', label: 'Pipeline', width: 138, strong: true, rowHeader: true, phone: 'title', render: row => pipelineName(row.key) },
+  { key: 'name', label: 'Pipeline', width: 134, strong: true, rowHeader: true, phone: 'title', render: row => pipelineName(row.key) },
   { key: 'last', label: 'Last run', width: 172, mono: true, phone: 'start', phoneLabel: '', render: row => <>{row.last_run?.started_at ? null : <PhoneWords>Last run</PhoneWords>}<LastRun row={row} now={now} /></> },
-  { key: 'date', label: 'Data date', width: 126, mono: true, phone: 'hidden', render: row => <DataDate row={row} now={now} /> },
+  { key: 'date', label: 'Data date', width: 130, mono: true, phone: 'hidden', render: row => <DataDate row={row} now={now} /> },
   { key: 'next', label: 'Next run', width: 136, mono: true, phone: 'hidden', render: row => <NextRun row={row} now={now} /> },
   { key: 'owner', label: 'Owner', width: 110, muted: true, hideBelow: 840, phone: 'hidden', render: row => row.owner === 'unknown' ? <MissingValue reason="not_known" /> : row.owner },
   { key: 'effect', label: 'If it fails', hideBelow: 1000, phone: 'start', phoneLabel: '', render: row => <>{effectLabel(row) === 'If it fails' ? <PhoneWords>If it fails:</PhoneWords> : null}{effectOnReaders(row.key)}</> },
