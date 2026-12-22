@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { requestClientJson } from '@/lib/client-json'
+import { ENTITY_QUERY_KEYS, type EntityQueryParam } from '@/lib/entity-query'
 import { asRecord, firstList, type RowRecord } from '@/lib/payload'
 
 type Props = {
@@ -53,7 +54,7 @@ export function EntityLayerWorkspace({ adminActor }: Props) {
     loading: true,
     errors: {},
   })
-  const [entityQueryKind, setEntityQueryKind] = useState('symbol')
+  const [entityQueryKind, setEntityQueryKind] = useState<EntityQueryParam>('symbol')
   const [entityQuery, setEntityQuery] = useState('SAP')
   const [entitiesPayload, setEntitiesPayload] = useState<unknown | null>(null)
   const [entitiesLoading, setEntitiesLoading] = useState(true)
@@ -172,11 +173,8 @@ export function EntityLayerWorkspace({ adminActor }: Props) {
         <form className="entity-layer-query" onSubmit={submitEntityQuery}>
           <div>
             <label htmlFor="entity-query-kind">Query key</label>
-            <select id="entity-query-kind" onChange={(event) => setEntityQueryKind(event.target.value)} value={entityQueryKind}>
-              <option value="symbol">symbol</option>
-              <option value="entity">entity</option>
-              <option value="lei">LEI</option>
-              <option value="q">q</option>
+            <select id="entity-query-kind" onChange={(event) => setEntityQueryKind(event.target.value as EntityQueryParam)} value={entityQueryKind}>
+              {ENTITY_QUERY_KEYS.map(({ param, label }) => <option key={param} value={param}>{label}</option>)}
             </select>
           </div>
           <div>
