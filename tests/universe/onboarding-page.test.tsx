@@ -283,8 +283,12 @@ test('many are followed each by its entry, in one reading after the runs', async
   expect(shown).toContain('Not known yet.')
   expect(shown).toContain('The run is in progress.')
   expect(shown).not.toContain(PRIVATE)
+  // The entry can say pending before the run of that ticker is in the list.
+  answers[RUNS] = json(overview([run('other', 'other', 'COMPLETED')]))
+  answers[REQUESTS] = json(registry([entry('ARM', 'pending_validation', { updated_at: LATER })]))
   expect(calls.map(call => call.split('?')[0])).toEqual([RUNS, REQUESTS])
   expect(calls[1]).not.toContain('q=')
+  expect(await show({ follow: keys })).toContain('ARM is still pending. The run is not listed.')
 })
 
 test('a rejected onboarding says why', async () => {

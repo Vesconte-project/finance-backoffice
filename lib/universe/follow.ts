@@ -39,7 +39,9 @@ export function followedText({ phase, lines, refusal, scorecardRefusal }: Follow
   if (phase === 'accepted') return sent(request)
   const open = phase === 'unknown' && lines.length === 1 && lines[0].startsWith('The result is not known')
   return [
-    ...(open ? [request.answered ? sent(request) : "We don't know if it was sent."] : []), ...lines,
+    ...(open ? [request.answered ? sent(request) : "We don't know if it was sent."] : []),
+    // Without its id, nothing says that the run was ever in the list: it may not have started.
+    ...lines.map(line => !request.runId && line === 'The run is no longer listed.' ? 'The run is not listed.' : line),
     ...(scorecardRefusal ? [`The ticker loaded, but its scorecard was refused: ${scorecardRefusal.code ?? scorecardRefusal.text}.`] : []),
   ].join(' ')
 }
