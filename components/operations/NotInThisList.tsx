@@ -36,7 +36,7 @@ export default function NotInThisList({ answer, now }: { answer: OpsPipelines | 
     { label: 'Research dataset', value: answer ? <Research publication={answer.research_publication} now={now} /> : null },
     { label: 'On-demand flows', value: <TextLink href="/operations/runs">See Runs</TextLink> },
     { label: 'Host timers', value: null, missing: 'not_read' }, { label: 'Alerts', value: null, missing: 'not_read' },
-    ...(answer ? newNotCovered(answer) : []).map(code => ({ key: code, label: 'Also not covered', value: code, mono: true })),
+    ...(answer ? newNotCovered(answer) : []).map(code => ({ key: code, label: 'Also not covered', value: <span className={styles.code}>{code}</span> })),
   ]
   return (
     <section className={styles.strip} aria-label="Not in this list">

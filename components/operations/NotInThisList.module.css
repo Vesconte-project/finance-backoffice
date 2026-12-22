@@ -20,3 +20,9 @@
 .muted {
   color: var(--text-muted);
 }
+
+.code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

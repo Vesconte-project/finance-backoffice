@@ -29,7 +29,7 @@ export default async function Waiting({ userId, now }: { userId: string; now: st
   return (
     <HomeSection {...sectionOf('waiting')}>
       <ShellData counts={navigationCounts({ pending, jobs: { reading: jobs, now: clock, limit: JOBS_QUERY.limit } })} sources={[answerSource('requests', 'Requests', pending), answerSource('jobs', 'Jobs', jobs)]} />
-      {everythingIsZero(readings) ? <div data-notices><PromptPanel size="line" tone="warning" title="Every source returned zero" description="Check permissions" /></div>
+      {everythingIsZero(readings) ? <div data-notices><PromptPanel size="line" tone="warning" title="Every source returned zero." description="Check permissions." /></div>
         : rows.length ? null : <p className={styles.fact}>Nothing waiting</p>}
       {rows.length ? <RowList items={rows.map(({ label, href, value }) => ({ label, href, value: valueOf(value, now), mono: value !== null }))} /> : null}
       {failures.map(([name, reading]) => reading.state === 'ok' ? null : <ReadingLine key={name} name={name} failure={reading} />)}

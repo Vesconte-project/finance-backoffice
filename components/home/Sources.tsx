@@ -39,7 +39,7 @@ export async function Coverage() {
 export async function RecoverySection({ now }: { now: string }) {
   const host = await readHostState()
   if (host.state !== 'ok') return <HomeSection {...sectionOf('recovery')}><ReadingLine name="Host state" failure={host} /></HomeSection>
-  if (!host.data) return <HomeSection {...sectionOf('recovery')}><div data-notices><PromptPanel size="line" tone="warning" title="No host state received" description="Nothing arrived since the backend started, or for 24 hours." /></div></HomeSection>
+  if (!host.data) return <HomeSection {...sectionOf('recovery')}><div data-notices><PromptPanel size="line" tone="warning" title="No host state received." description="Nothing arrived since the backend started, or for 24 hours." /></div></HomeSection>
   const { backups, fresh, generatedAt } = host.data, { time } = writtenAt(now)
   return (
     <HomeSection {...sectionOf('recovery')} note={backups.observedAt ? <>Read <Timestamp value={backups.observedAt} format="time" now={now} /></> : null}>
