@@ -13,21 +13,16 @@ This project is a Clerk-protected Next.js backoffice. Local debugging requires C
 
 ## Local Browser Debugging
 
-Start the isolated synthetic development profile with matching Clerk inputs:
+Start the isolated synthetic development profile with matching Clerk inputs. The local
+stack of the sibling `finance-frontoffice` checkout must already be running
+(`npm run dev:platform` there):
 
 ```bash
 npm run dev:platform
 ```
 
-There is no local or production authentication bypass.
-
-Use the local URL printed by Next.js. It is usually:
-
-```text
-http://localhost:3000
-```
-
-If port 3000 is busy, Next.js may choose another port. Use the printed port.
+It serves `http://localhost:3101`, the only origin the stack authorizes for the
+backoffice. There is no local or production authentication bypass.
 
 ## agent-browser
 
@@ -49,7 +44,7 @@ agent-browser install --with-deps
 Basic verification flow for the Data tab:
 
 ```bash
-agent-browser open 'http://localhost:3000/data?domain=market&entity=SPY&month=2026-06'
+agent-browser open 'http://localhost:3101/data?domain=market&entity=SPY&month=2026-06'
 agent-browser wait --load networkidle
 agent-browser screenshot --full
 agent-browser snapshot -i
@@ -85,20 +80,20 @@ canónicas `/v1/admin/*` apenas no perfil local sintético.
 
 ## Data Ops Contract
 
-The `/data` page uses the new backend contract only:
+The `/data` page reads these operations:
 
 - `GET /v1/admin/analyst/data-ops/inventory`
 - `GET /v1/admin/analyst/data-ops/coverage`
+- `GET /v1/admin/analyst/data-ops/coverage-gaps`
 
-There is intentionally no fallback to `/v1/admin/analyst/data-ops/health`. If either new endpoint is missing, returns non-JSON, or returns an upstream error, the UI must show `Data Ops contract unavailable` instead of fabricated coverage.
+It sends only repair dry runs, to `POST /v1/admin/analyst/data-ops/rebuild-jobs`. The
+backend refuses every repair of `macro` and `release-calendar` with 410, so the page does
+not offer it.
 
-When the live backend has not deployed these routes yet, verify the page with a temporary local mock backend that implements only the new endpoints, then start Next.js against it:
-
-```bash
-npm run dev:platform
-```
-
-Do not commit mock fallback behavior into the app.
+There is intentionally no fallback to `/v1/admin/analyst/data-ops/health`. If an operation
+is missing, returns non-JSON or returns an upstream error, the UI must show
+`Data Ops contract unavailable` instead of fabricated coverage. Do not commit mock
+fallback behavior into the app.
 
 ## Before Finishing
 
@@ -106,8 +101,14 @@ Run:
 
 ```bash
 npm run lint
+npm run typecheck
+npm test
 npm run build
 ```
+
+`npm test` discovers every file under `tests/`; never list test files by hand. After
+changing a route in `app/api`, also run the backend contract check described in
+`README.md`: it needs a `finance-backend` checkout, so the CI does not run it.
 
 If a dev server was started for verification, leave it running only when the user needs it. Otherwise stop it cleanly.
 
