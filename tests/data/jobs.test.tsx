@@ -8,6 +8,7 @@ import JobPage from '@/app/(admin)/data/jobs/[id]/page'
 import { AdminPermissionsProvider } from '@/components/admin/AdminPermissions'
 import { DRY_RUN_PERMISSION } from '@/components/data/DryRunLink'
 import { locate } from '@/components/shell/navigation'
+import { writeWaits } from '@/components/ui/ConfirmDialog'
 import { OPERATIONS, permittedOperations } from '@/lib/admin-api/operations'
 import { parseDataOpsJob } from '@/lib/data-ops-jobs'
 import { copyJob, DOMAIN_OPTIONS, dryRunBody, dryRunErrors, dryRunHref, readDryRun } from '@/lib/data/dry-run'
@@ -81,7 +82,7 @@ beforeEach(() => {
     vi.spyOn(window.history, name).mockImplementation(function (this: History, ...args) { native.apply(window.history, args); for (const listener of listeners) listener() })
   }
 })
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); writeWaits.clear(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks() })
 
 const Permitted = ({ children }: { children: ReactNode }) => <AdminPermissionsProvider operations={permittedOperations(permissions)}>{children}</AdminPermissionsProvider>
 const show = async (page: Promise<ReactElement>) => render(await page, { wrapper: Permitted })
@@ -385,7 +386,7 @@ test.each<[string, () => Promise<Response>]>([
   await showJobs(FULL)
   await userEvent.click(button('Start dry run'))
   const dialog = screen.getByRole('dialog')
-  await vi.waitFor(() => expect(dialog.textContent).toContain('We don\'t know if it was sent'))
+  await vi.waitFor(() => expect(dialog.textContent).toContain('We don\'t know if it was sentCheck the list before starting another.'))
   expect(within(dialog).queryByRole('button', { name: 'Start dry run' })).toBeNull()
   expect(within(dialog).getByRole('link', { name: 'See repair jobs' }).getAttribute('href')).toBe('/data/jobs')
   await userEvent.click(button('Close', within(dialog)))
@@ -419,7 +420,33 @@ test('a 429 waits before another click can send', async () => {
   await userEvent.click(button('Review dry run'))
   await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Wait 15 seconds.'))
   expect(button('Start dry run').disabled).toBe(true)
+  // Nor of one ticker: without it the form has nothing to confirm.
+  await userEvent.click(button('Cancel'))
+  await userEvent.clear(screen.getByRole('textbox', { name: 'Ticker' }))
+  await userEvent.type(screen.getByRole('textbox', { name: 'Ticker' }), 'NVDA')
+  await userEvent.click(button('Review dry run'))
+  expect([button('Start dry run').disabled, screen.getByRole('alert').textContent]).toEqual([true, 'The request was refusedWait 15 seconds.'])
+  // Nor of one opening of the panel.
+  cleanup()
+  await showJobs(FULL)
+  expect(button('Start dry run').disabled).toBe(true)
   expect(sent).toHaveLength(1)
+  cleanup()
+  vi.setSystemTime('2026-12-22T09:02:21Z')
+  await showJobs(FULL)
+  expect(button('Start dry run').disabled).toBe(false)
+})
+
+test('a 429 that does not say how long waits a minute', async () => {
+  write = answer(429)
+  await showJobs(FULL)
+  await userEvent.click(button('Start dry run'))
+  await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Wait a minute.'))
+  expect(button('Start dry run').disabled).toBe(true)
+  await userEvent.click(button('Cancel'))
+  vi.setSystemTime('2026-12-22T09:02:05Z')
+  await userEvent.click(button('Review dry run'))
+  expect([button('Start dry run').disabled, screen.getByRole('alert').textContent]).toEqual([true, 'The request was refusedWait 55 seconds.'])
 })
 
 test('without the permission every way in is off and names it', async () => {

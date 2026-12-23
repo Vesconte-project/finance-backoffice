@@ -121,7 +121,7 @@ function Fields({ initial, copiedFromFailed, environment, now }: Omit<FormProps,
           result="The tickers, dates and number of parts" environment={environment}
           unknowns={copiedFromFailed ? [{ title: 'The first attempt may still be running.' }] : []}
           alternatives={values.target === 'ticker' ? [] : [{ title: 'Fewer tickers', description: 'Choose one ticker instead.', actionLabel: 'New dry run', onSelect: oneTicker }]}
-          note="Repairs that write are not offered here." confirmLabel="Start dry run" onConfirm={send} onClose={close} check={LIST} lostText={LOST}
+          note="Repairs that write are not offered here." confirmLabel="Start dry run" onConfirm={send} onClose={close} check={LIST} lostText={LOST} waitName="data-ops.jobs.create"
           // Longer than the two calls of the server, of 35 s at most each.
           timeoutSeconds={75}
         />

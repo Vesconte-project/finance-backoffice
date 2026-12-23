@@ -63,6 +63,8 @@ type ConfirmDialogProps = {
   check: { href: string; label: string }
   /** What to do then, when the general sentence does not serve. */
   lostText?: string
+  /** The same for every dialog of one write. With it, the wait after too many requests lasts also when this component is removed. */
+  waitName?: string
   /** After this long without an answer the outcome is `unknown`. */
   timeoutSeconds?: number
 }
@@ -71,19 +73,33 @@ type Phase = { name: 'ready' } | { name: 'sending' } | { name: 'lost' } | { name
 
 type Hold = { seconds: number; until: number }
 
+/** When each wait ends, by `waitName`. Only in the browser, and until the page is loaded again. */
+export const writeWaits = new Map<string, number>()
+
+function heldFor(name: string | undefined): Hold | null {
+  const until = name === undefined ? undefined : writeWaits.get(name), left = until === undefined ? 0 : until - Date.now()
+  return until === undefined || left <= 0 ? null : { seconds: left / 1000, until }
+}
+
 /** Confirms one write. Closed, it renders nothing, so each opening starts clean. */
-export default function ConfirmDialog({ open, ...props }: ConfirmDialogProps) {
+export default function ConfirmDialog({ open, waitName, ...props }: ConfirmDialogProps) {
   // Here, because it lasts longer than one opening.
-  const [hold, setHold] = useState<Hold | null>(null)
+  const [hold, setHold] = useState(() => heldFor(waitName))
   const waiting = useWait(hold?.seconds ?? 0, hold)
-  return open ? <OpenDialog {...props} hold={hold} waiting={waiting} onHold={setHold} /> : null
+  function keep(next: Hold | null) {
+    setHold(next)
+    if (waitName === undefined) return
+    if (next) writeWaits.set(waitName, next.until)
+    else writeWaits.delete(waitName)
+  }
+  return open ? <OpenDialog {...props} hold={hold} waiting={waiting} onHold={keep} /> : null
 }
 
 function OpenDialog({
   title, target, effect, effectLabel = 'Effect', details = [], result, environment, unknowns = [], warnings = [],
   alternatives = [], typed, note, confirmLabel, onConfirm, onClose, check,
   lostText = 'Check the list before you send it again.', timeoutSeconds = 60, hold, waiting, onHold,
-}: Omit<ConfirmDialogProps, 'open'> & { hold: Hold | null; waiting: boolean; /** Null forgets it: another request goes out. */ onHold: (hold: Hold | null) => void }) {
+}: Omit<ConfirmDialogProps, 'open' | 'waitName'> & { hold: Hold | null; waiting: boolean; /** Null forgets it: another request goes out. */ onHold: (hold: Hold | null) => void }) {
   const titleId = useId()
   const reasonId = useId()
   const cancel = useRef<HTMLButtonElement>(null)
@@ -114,11 +130,12 @@ function OpenDialog({
 
   function settle(outcome: ConfirmOutcome) {
     clearTimeout(timer.current)
+    // Also when the dialog is gone: the wait is of the backend.
+    if (outcome.outcome === 'refused' && outcome.retryAfter) onHold({ seconds: outcome.retryAfter, until: Date.now() + outcome.retryAfter * 1000 })
     if (!mounted.current) return
     if (outcome.outcome === 'accepted') return onClose('accepted')
     if (outcome.outcome === 'failed' || outcome.outcome === 'refused') {
       inFlight.current = false
-      if (outcome.outcome === 'refused' && outcome.retryAfter) onHold({ seconds: outcome.retryAfter, until: Date.now() + outcome.retryAfter * 1000 })
       setPhase({ name: outcome.outcome, message: outcome.message, code: outcome.code })
       return
     }
