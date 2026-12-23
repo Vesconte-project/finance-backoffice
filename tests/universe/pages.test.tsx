@@ -134,7 +134,8 @@ test('the reason of a request is one of the known codes or is only not recognise
   const markup = await html(RequestsPage)
   expect(markup).not.toContain(PRIVATE)
   expect(text(markup)).toContain('Not recognised')
-  expect(text(markup)).toContain('market_failed:market_daily_error')
+  // Whole, and with a place to break after each part, so that two long codes do not end up looking the same.
+  expect(markup).toContain('market_<wbr/>failed:<wbr/>market_<wbr/>daily_<wbr/>error')
 })
 
 test('a backend that does not judge the reviews does not pass for one that does', async () => {

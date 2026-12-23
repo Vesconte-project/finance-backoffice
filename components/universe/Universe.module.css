@@ -90,7 +90,7 @@
     display: none;
   }
 
-  tr[data-row-key] > th[data-phone='title']:has(.whole.whole) {
+  tr[data-row-key] > [data-phone]:has(.whole.whole) {
     height: auto;
   }
 

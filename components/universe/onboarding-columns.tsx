@@ -1,13 +1,10 @@
-import { Fragment } from 'react'
 import MissingValue from '@/components/ui/MissingValue'
 import StatusBadge from '@/components/ui/StatusBadge'
 import type { Column } from '@/components/ui/table-view'
 import type { Candidate } from '@/lib/universe/onboarding'
+import { wordsOf } from './NameText'
 import { SelectTicker } from './OnboardingSelection'
 import styles from './Universe.module.css'
-
-// A long code takes another line between its words.
-const wordsOf = (code: string) => code.split(/(?<=[_:])/).map((part, index) => <Fragment key={index}>{index ? <wbr /> : null}{part}</Fragment>)
 
 export function CandidateState({ state }: { state: Candidate['state'] }) {
   if (typeof state === 'object' && 'registry' in state) return state.registry
