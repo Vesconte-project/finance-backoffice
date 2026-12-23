@@ -30,6 +30,8 @@ export type Candidate = {
   state: 'ready' | 'tracked' | 'no_region' | { blocked: string | null } | { registry: string }
   /** Only when it can be asked for. */
   target: Target | null
+  /** The entry it has or would have in the registry. */
+  entryKey: string | null
 }
 export type Search = { found: number; candidates: Candidate[] }
 export type Theme = { theme: string; tracked: number; total: number; onboardable: number }
@@ -69,7 +71,7 @@ function candidate(key: string, source: Source): Candidate {
   const { shown, onboard, onboardExchange, sourceExchange, tracked, onboardable, reason, region, themes, etfs, name, country, isin, resolvedBy, confidence, registry } = source
   const target = targetOf(source)
   const state = tracked ? 'tracked' : !onboardable ? { blocked: reason === 'unknown' ? null : reason } : !region ? 'no_region' : !target ? { blocked: null } : registry && HELD.includes(registry) ? { registry } : 'ready'
-  return { key, symbol: onboard ?? shown, name, exchange: onboardExchange ?? sourceExchange, country, region, isin, themes, etfs, resolvedBy, confidence, registry, state,
+  return { key, symbol: onboard ?? shown, name, exchange: onboardExchange ?? sourceExchange, country, region, isin, themes, etfs, resolvedBy, confidence, registry, state, entryKey: target?.key ?? null,
     // One that was rejected can be asked for again.
     target: state === 'ready' || (registry === REJECTED && typeof state === 'object' && 'registry' in state) ? target : null }
 }

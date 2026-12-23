@@ -9,6 +9,7 @@ import Timestamp from '@/components/ui/Timestamp'
 import CandidatePanel from '@/components/universe/CandidatePanel'
 import FollowedBatch from '@/components/universe/FollowedBatch'
 import FollowedRequest from '@/components/universe/FollowedRequest'
+import FollowPlace from '@/components/universe/FollowPlace'
 import OnboardBar from '@/components/universe/OnboardBar'
 import { candidateColumns } from '@/components/universe/onboarding-columns'
 import OnboardingSelection, { SourceChoice, SourceWarning } from '@/components/universe/OnboardingSelection'
@@ -59,14 +60,15 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
           : candidates.length ? <PromptPanel tone="empty" label="No match" title="Nothing matches these filters" action={<LinkButton href={without({ exchange: null, theme: null, can: null })}>Clear filters</LinkButton>} />
             : <PromptPanel tone="empty" label="No match" title="No match found" description="The search also returns nothing when its source can't be read." action={<ReadAgain />} />
   const closeHref = without({ follow: null })
-  return <OnboardingSelection now={now}>
+  const one = followed && follow.length === 1 ? { registryKey: follow[0], reading: followed, closeHref, now } : null
+  return <OnboardingSelection now={now}><FollowPlace>
     {reading ? <ShellData sources={[answerSource('candidates', source === 'search' ? 'Search' : 'Frontier', reading)]} /> : null}
     <div className={styles.overBar} data-bar={allowed || undefined}><ListPage
       mode={source === 'search' ? 'server' : 'browser'} caption="Companies that can be added" columns={candidateColumns(allowed)} rows={rows} rowKey={({ key }) => key} facets={facetsOf}
       openFirst={rows[0]?.key} filters={spec} toolbarActions={<SourceChoice source={source} />} failed={failed}
-      panel={item => <CandidatePanel candidate={item} />}
+      panel={item => <CandidatePanel candidate={item} followed={one && item.entryKey === one.registryKey ? one : undefined} />}
       notices={<>
-        {followed && follow.length === 1 ? <FollowedRequest registryKey={follow[0]} reading={followed} closeHref={closeHref} now={now} /> : null}
+        {one ? <FollowedRequest place="list" {...one} /> : null}
         {followed && follow.length > 1 ? <FollowedBatch keys={follow} reading={followed} closeHref={closeHref} now={now} /> : null}
         <SourceWarning />
         {allowed ? <OnboardBar check={check} permissions={PERMISSIONS} environment={environmentName()} now={now} />
@@ -76,7 +78,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
       footer={frontier?.state === 'ok' ? <FrontierEnd frontier={frontier.data} now={now} /> : undefined}
       empty={<PromptPanel tone="empty" label="Empty" title="No candidates" description="The relationship map has no untracked company to propose." />}
     /></div>
-  </OnboardingSelection>
+  </FollowPlace></OnboardingSelection>
 }
 
 /** What comes after the candidates: how many there are, and the themes with companies to add. */

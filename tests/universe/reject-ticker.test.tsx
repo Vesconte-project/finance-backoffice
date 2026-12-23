@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { AdminPermissionsProvider } from '@/components/admin/AdminPermissions'
 import RejectTicker from '@/components/universe/RejectTicker'
 import { parseTickerRequests } from '@/lib/answers/tickers-requests'
-import { keptRequest, parseRequest } from '@/lib/universe/follow'
+import { keepRequest, keptRequest, parseRequest, type SentRequest } from '@/lib/universe/follow'
 import { rejection } from '@/lib/universe/requests'
 
 // Synthetic answers of the backend.
@@ -36,10 +36,10 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 // The page as the server makes it at `now`.
-function Page({ allowed = true, now = '2026-12-22T08:30:00Z', entry = {} }: { allowed?: boolean; now?: string; entry?: Row }) {
+function Page({ allowed = true, followed = false, now = '2026-12-22T08:30:00Z', entry = {} }: { allowed?: boolean; followed?: boolean; now?: string; entry?: Row }) {
   const item = parseTickerRequests(requests([requested('ARM', entry)])).items[0], given = rejection(item)
   return <AdminPermissionsProvider operations={allowed ? ['tickers.remove'] : []}>
-    {given ? <RejectTicker rejection={given} updatedAt={item.updated_at} readAt={now} now={now} permission="POST /v1/admin/tickers/remove" environment={null} /> : null}
+    {given ? <RejectTicker rejection={given} updatedAt={item.updated_at} readAt={now} now={now} permission="POST /v1/admin/tickers/remove" environment={null} followed={followed} /> : null}
   </AdminPermissionsProvider>
 }
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
@@ -84,7 +84,7 @@ test('the entry of the last reading is the one that is compared, and one that is
   await user.click(button('Reject ARM'))
   await waitFor(() => expect(push).toHaveBeenCalled())
   expect(parseRequest(keptRequest(KEY), KEY)?.updatedAt).toBe('2026-12-22T08:50:00Z')
-  cleanup(); refresh.mockClear()
+  cleanup(); refresh.mockClear(); sessionStorage.clear()
   await confirm({ status: 'active' })
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.queryByRole('button')).toBeNull()
@@ -102,7 +102,15 @@ test('a lost answer is not a failure, is not sent again and can still be followe
     expect(parseRequest(keptRequest(KEY), KEY)?.answered).toBe(false)
     await user.click(button('Close'))
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('link', { name: 'Read the registry' }).getAttribute('href')).toContain('follow=ARM')
+    const link = screen.getByRole('link', { name: 'Read the registry' })
+    expect(link.getAttribute('href')).toContain('follow=ARM')
+    expect(document.activeElement).toBe(link)
+    expect(button('Reject ticker').disabled).toBe(true)
+    // Another row was opened, and then this one again.
+    cleanup()
+    render(<Page now="2026-12-22T09:05:00Z" />)
+    expect(button('Reject ticker').disabled).toBe(true)
+    expect(document.body.textContent).toContain("We don't know if it was sent. Read the registry")
     cleanup(); calls = []; refresh.mockClear(); sessionStorage.clear()
   }
 })
@@ -113,4 +121,37 @@ test('a run service that does not answer started nothing', async () => {
   await user.click(button('Reject ARM'))
   await screen.findByText("Nothing was started. The run service can't be reached.")
   expect(sessionStorage.length).toBe(0)
+})
+
+const kept = (overrides: Partial<SentRequest> = {}): SentRequest => ({ action: 'reject', registryKey: KEY, updatedAt: '2026-12-22T08:00:00Z', readAt: '2026-12-22T08:10:00Z', runId: 'run-1', answered: true, ...overrides })
+
+test('a rejection without a known end is not sent again, and the way to it stays until it is followed here', () => {
+  keepRequest(kept())
+  const { rerender } = render(<Page />)
+  expect(button('Reject ticker').disabled).toBe(true)
+  expect(document.body.textContent).toContain('Rejection scheduled. Read the registry')
+  rerender(<Page followed />)
+  expect(button('Reject ticker').disabled).toBe(true)
+  expect(screen.queryByRole('link')).toBeNull()
+  expect(document.body.textContent).toContain('The result of this rejection is not known yet.')
+})
+
+test('a rejection that ended, or an onboarding, does not turn it off', () => {
+  for (const request of [kept({ settled: true }), kept({ action: 'onboard' })]) {
+    keepRequest(request)
+    render(<Page />)
+    expect(button('Reject ticker').disabled).toBe(false)
+    expect(document.body.textContent).toBe('Reject ticker')
+    cleanup()
+  }
+})
+
+test('sent again while the one before is followed, the page is read again', async () => {
+  const user = userEvent.setup(), { rerender } = render(<Page followed />)
+  await user.click(button('Reject ticker'))
+  rerender(<Page followed now="2026-12-22T09:00:00Z" />)
+  refresh.mockClear()
+  await user.click(button('Reject ARM'))
+  await waitFor(() => expect(refresh).toHaveBeenCalledOnce())
+  expect(push).not.toHaveBeenCalled()
 })

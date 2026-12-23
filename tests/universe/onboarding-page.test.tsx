@@ -281,6 +281,7 @@ test('the page that is read again does not take away the question or a lost answ
   expect(screen.getByRole('link', { name: 'Read the registry' }).getAttribute('href')).toContain('follow=ARM')
   await user.click(button('Close'))
   expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Read the registry' }))
   expect(document.body.textContent).toContain('0 of 60 selected')
   expect(button('Onboard').disabled).toBe(true)
   expect(document.body.textContent).toContain("We don't know if the request for ARM was sent.")
@@ -290,6 +291,15 @@ test('the page that is read again does not take away the question or a lost answ
   window.history.replaceState(null, '', '/universe/onboarding?q=a&follow=ARM%7Cus%7CNASDAQ')
   await again()
   expect(document.body.textContent).not.toContain('the request for ARM')
+  expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Selection' }))
+})
+
+test('a detail that opened while the registry was read closes under the question, which it does not cover', async () => {
+  await ask('ARM')
+  window.history.replaceState(null, '', '/universe/onboarding?q=a&selected=ARM%7Cus%7CNASDAQ')
+  await again()
+  await waitFor(() => expect(window.location.search).toBe('?q=a'))
+  expect(screen.getByRole('dialog').closest('[data-work]')).toBeNull()
 })
 
 test('an answer that is not known is not taken for a request that was accepted', async () => {

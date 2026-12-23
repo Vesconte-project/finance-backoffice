@@ -5,6 +5,7 @@ import ListPage from '@/components/ui/ListPage'
 import Pagination from '@/components/ui/Pagination'
 import PromptPanel from '@/components/ui/PromptPanel'
 import FollowedRequest from '@/components/universe/FollowedRequest'
+import FollowPlace from '@/components/universe/FollowPlace'
 import ReadFailurePanel from '@/components/universe/ReadFailurePanel'
 import { requestColumns } from '@/components/universe/request-columns'
 import RequestPanel from '@/components/universe/RequestPanel'
@@ -44,20 +45,21 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   const failed = tooLong ? <PromptPanel tone="warning" label="Too long" title={`Use up to ${SEARCH_MAX} characters.`} />
     : reading && reading.state !== 'ok' ? failure(reading, without({ [CURSOR_PARAM]: null, selected: null }))
       : rows.length || asked.cursor ? undefined : nothing(asked, judged)
-  return <>
+  const following = followed && asked.follow ? { reading: followed, closeHref: without({ follow: null }) } : null
+  return <FollowPlace>
     {reading ? <ShellData sources={[answerSource('requests', 'Requests', reading)]} /> : null}
     <ListPage
       mode="server" caption="Ticker requests, last change first" columns={requestColumns(view, now)} rows={rows} rowKey={entry => entry.registry_key} rowHref={({ normalized_symbol }) => normalized_symbol ? `/tickers/${encodeURIComponent(normalized_symbol)}` : undefined}
       openFirst={rows[0]?.registry_key} filters={requestFilters({ view, review: judged })} failed={failed}
-      panel={entry => <RequestPanel entry={entry} permission={OPERATIONS['tickers.remove'].permissions.join(', ')} environment={environmentName()} readAt={page?.evaluated_at ?? before} now={now} />}
-      notices={followed || (view === 'suspended' && !judged) ? <>
-        {followed && asked.follow ? <FollowedRequest registryKey={asked.follow} reading={followed} closeHref={without({ follow: null })} now={now} /> : null}
+      panel={entry => <RequestPanel entry={entry} permission={OPERATIONS['tickers.remove'].permissions.join(', ')} environment={environmentName()} readAt={page?.evaluated_at ?? before} now={now} followed={following && entry.registry_key === asked.follow ? following : undefined} />}
+      notices={following || (view === 'suspended' && !judged) ? <>
+        {following && asked.follow ? <FollowedRequest registryKey={asked.follow} place="list" {...following} now={now} /> : null}
         {view === 'suspended' && !judged ? <PromptPanel size="line" tone="empty" title="The Review overdue filter is not on this backend yet." description={overdue ? 'Every suspended ticker is listed.' : undefined} /> : null}
       </> : undefined}
       footer={<Pagination mode="cursor" nextCursor={page?.next_cursor ?? null} note={<>A request that failed before reaching the registry is not listed. See <TextLink href="/operations/runs">Runs</TextLink>.</>} />}
       empty={<PromptPanel tone="empty" label="Empty" title="No open requests" description="No ticker in the registry is pending or rejected." />}
     />
-  </>
+  </FollowPlace>
 }
 
 const cleanSearch = (params: Params) => changedSearch('', Object.fromEntries(Object.entries(params).map(([name, value]) => [name, value ?? null])))

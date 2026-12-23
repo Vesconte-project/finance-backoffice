@@ -1,20 +1,32 @@
 import type { Followed, FollowRequest } from '../ops/follow'
+import { isFinalPhase } from '../ui/action'
 
 // A write this browser made and still follows. It is kept in the session of the tab, because
 // the backend does not say which request changed an entry.
 
-// `answered`: the backend said that it accepted the request.
-export type SentRequest = FollowRequest & { answered: boolean }
+// `answered`: the backend said that it accepted the request. `settled`: its end was read, so
+// another one can be sent.
+export type SentRequest = FollowRequest & { answered: boolean; settled?: true }
 
 const keyOf = (registryKey: string) => `vesconte:follow:${registryKey}`
 const isInstant = (value: unknown): value is string => typeof value === 'string' && !Number.isNaN(Date.parse(value))
 
+// The storage does not tell the tab that writes it.
+const watchers = new Set<() => void>()
+const changed = () => watchers.forEach(watcher => watcher())
+export function watchRequests(watcher: () => void): () => void {
+  watchers.add(watcher)
+  return () => { watchers.delete(watcher) }
+}
+
 export function keepRequest(request: SentRequest): void {
   // Without storage the page shows the entry and does not say who changed it.
   try { sessionStorage.setItem(keyOf(request.registryKey), JSON.stringify(request)) } catch { /* see above */ }
+  changed()
 }
 export function forgetRequest(registryKey: string): void {
   try { sessionStorage.removeItem(keyOf(registryKey)) } catch { /* nothing was kept */ }
+  changed()
 }
 /** The text as it was kept, which is the same value until it changes. */
 export function keptRequest(registryKey: string): string | null {
@@ -23,11 +35,14 @@ export function keptRequest(registryKey: string): string | null {
 
 export function parseRequest(kept: string | null, registryKey: string): SentRequest | null {
   try {
-    const { action, registryKey: key, updatedAt, readAt, runId, answered } = JSON.parse(kept ?? 'null') as Record<string, unknown>
+    const { action, registryKey: key, updatedAt, readAt, runId, answered, settled } = JSON.parse(kept ?? 'null') as Record<string, unknown>
     if ((action !== 'onboard' && action !== 'reject') || key !== registryKey || !isInstant(readAt) || !(updatedAt === null || isInstant(updatedAt)) || !(runId === null || typeof runId === 'string')) return null
-    return { action, registryKey, updatedAt, readAt, runId, answered: answered === true }
+    return { action, registryKey, updatedAt, readAt, runId, answered: answered === true, ...(settled === true ? { settled } : {}) }
   } catch { return null }
 }
+
+/** The run is over, whatever it did. */
+export const isSettled = ({ phase, lines }: Followed): boolean => isFinalPhase(phase) || lines[0] === 'The run was cancelled.'
 
 const sent = ({ action, registryKey }: SentRequest) => action === 'reject' ? 'Rejection scheduled.' : `Request sent for ${registryKey.split('|')[0]}.`
 

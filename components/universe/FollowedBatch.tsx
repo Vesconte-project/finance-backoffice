@@ -8,9 +8,10 @@ import Timestamp from '@/components/ui/Timestamp'
 import { follow, type Followed } from '@/lib/ops/follow'
 import { validationReason } from '@/lib/ops/names'
 import { describeAction } from '@/lib/ui/action'
-import { followedText, keptRequest, parseRequest, type SentRequest } from '@/lib/universe/follow'
+import { followedText, keptRequest, parseRequest, watchRequests, type SentRequest } from '@/lib/universe/follow'
 import type { FollowReading } from '@/lib/universe/registry'
 import { tickerHref } from '@/lib/universe/tickers'
+import KeepFocus from './KeepFocus'
 import NameText from './NameText'
 import ReadAgain from './ReadAgain'
 import { UnreadText } from './Unread'
@@ -18,12 +19,10 @@ import styles from './Universe.module.css'
 
 type Line = { id: string; ticker: string; href: string; request: SentRequest | null; followed: Followed; absent: boolean }
 
-const never = () => () => {}
-
 /** Follows the tickers of one request, each by its own entry. It is read again only when asked. */
 export default function FollowedBatch({ keys, reading: { runs, entries, entryReadAt, failure }, closeHref, now }: { keys: string[]; reading: FollowReading; closeHref: string; now: string }) {
   // One text, because a new list at each reading would never settle. Undefined on the server.
-  const kept = useSyncExternalStore<string | undefined>(never, () => JSON.stringify(keys.map(keptRequest)), () => undefined)
+  const kept = useSyncExternalStore<string | undefined>(watchRequests, () => JSON.stringify(keys.map(keptRequest)), () => undefined)
   if (kept === undefined) return null
   const requests = (JSON.parse(kept) as (string | null)[]).map((text, index) => parseRequest(text, keys[index]))
   const lines = keys.map((key, index): Line => {
@@ -37,6 +36,7 @@ export default function FollowedBatch({ keys, reading: { runs, entries, entryRea
   ]
   const known = requests.filter(request => request !== null)
   return <section className={styles.followed} aria-label="Onboarding request">
+    <KeepFocus />
     <div className={styles.batch}>
       <div role="status">
         <p className={styles.strong}>{known.length === 0 ? `${keys.length} tickers` : known.every(({ answered }) => answered) ? `Request sent for ${keys.length} tickers. Follow each ticker for its result.` : "We don't know if it was sent."}</p>

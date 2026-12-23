@@ -1,39 +1,49 @@
 'use client'
 
-import { useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import ActionStatus from '@/components/ui/ActionStatus'
 import LinkButton from '@/components/ui/LinkButton'
 import { follow } from '@/lib/ops/follow'
 import { validationReason } from '@/lib/ops/names'
-import { followedText, keptRequest, parseRequest } from '@/lib/universe/follow'
+import { followedText, isSettled, keepRequest, keptRequest, parseRequest, watchRequests } from '@/lib/universe/follow'
 import type { FollowReading } from '@/lib/universe/registry'
 import { tickerHref } from '@/lib/universe/tickers'
+import { useFollowPlace } from './FollowPlace'
+import KeepFocus from './KeepFocus'
 import NameText from './NameText'
 import ReadAgain from './ReadAgain'
 import { UnreadText } from './Unread'
 import styles from './Universe.module.css'
 
-type FollowedRequestProps = { registryKey: string; reading: FollowReading; /** The same page without this block. */ closeHref: string; now: string }
-
-const never = () => () => {}
+export type FollowedRequestProps = { registryKey: string; /** `panel`: at the top of the detail of this entry. The list does not repeat it. */ place: 'list' | 'panel'; reading: FollowReading; /** The same page without this block. */ closeHref: string; now: string }
 
 /** Follows one onboarding or rejection by the registry. It is read again only when asked. */
-export default function FollowedRequest({ registryKey, reading: { runs, entries: [entry], entryReadAt, failure }, closeHref, now }: FollowedRequestProps) {
+export default function FollowedRequest({ registryKey, place, reading: { runs, entries: [entry], entryReadAt, failure }, closeHref, now }: FollowedRequestProps) {
   // Only the browser that sent the request knows it. Undefined on the server.
-  const kept = useSyncExternalStore<string | null | undefined>(never, () => keptRequest(registryKey), () => undefined)
-  if (kept === undefined) return null
-  const request = parseRequest(kept, registryKey)
+  const kept = useSyncExternalStore<string | null | undefined>(watchRequests, () => keptRequest(registryKey), () => undefined)
+  const block = useRef<HTMLDivElement>(null)
+  const shown = useFollowPlace(place) && kept !== undefined
+  const request = parseRequest(kept ?? null, registryKey)
   const followed = follow({ registryKey, request, entry, entryReadAt, runs })
+  const settled = isSettled(followed)
+  // It comes above what was being read in the detail.
+  useLayoutEffect(() => { if (shown) block.current?.closest('aside')?.scrollTo?.(0, 0) }, [shown])
+  useEffect(() => {
+    const sent = parseRequest(kept ?? null, registryKey)
+    if (settled && sent && !sent.settled) keepRequest({ ...sent, settled: true })
+  }, [kept, registryKey, settled])
+  if (!shown) return null
   const ticker = registryKey.split('|')[0]
   const unread = [failure && { name: 'Registry', failure }, runs.state !== 'ok' && { name: 'Runs', failure: runs }].filter(item => item !== false && item !== null)
-  return <div className={styles.followed}>
+  return <div ref={block} className={styles.followed}>
+    <KeepFocus />
     <ActionStatus
       subject={request ? `${request.action === 'reject' ? 'Reject' : 'Onboard'} ${ticker}` : ticker} phase={followed.phase} message={followedText(followed, request)}
       code={followed.refusal ? followed.refusal.code : undefined} startedAt={followed.startedAt ?? undefined} readAt={failure ? null : entryReadAt} now={now}
       details={[...(followed.reason ? [{ label: 'Reason', value: <NameText name={validationReason(followed.reason)} /> }] : []), ...(unread.length ? [{ label: 'Not read', value: unread.map(item => <span key={item.name} className={styles.entry}><UnreadText {...item} /></span>) }] : [])]}
       action={<div className={styles.buttons}>
         <ReadAgain label="Read again" />
-        {followed.checkTicker ? <LinkButton href={tickerHref(entry?.normalized_symbol ?? ticker)}>Open ticker</LinkButton> : null}
+        {followed.checkTicker && !(place === 'panel' && entry?.normalized_symbol) ? <LinkButton href={tickerHref(entry?.normalized_symbol ?? ticker)}>Open ticker</LinkButton> : null}
         <LinkButton href={closeHref}>Close</LinkButton>
       </div>}
     />

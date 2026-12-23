@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCan } from '@/components/admin/AdminPermissions'
 import Button from '@/components/ui/Button'
@@ -13,8 +14,10 @@ import { forgetRequest, keepRequest, type SentRequest } from '@/lib/universe/fol
 import { CHECK_PARAM, FOLLOW_PARAM, isOneListing, judge, MOST, onboardingQuestion, PATH, type Target, type Verdict } from '@/lib/universe/onboarding'
 import type { RegistryCheck } from '@/lib/universe/registry'
 import { writeFailure } from '@/lib/universe/write'
+import KeepFocus from './KeepFocus'
 import { useSelection } from './OnboardingSelection'
 import { UnreadText } from './Unread'
+import { useReadPage } from './useReadPage'
 import styles from './Universe.module.css'
 
 const ONE = 'tickers.request', MANY = 'tickers.backfill-bulk'
@@ -63,6 +66,7 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
   const { targets, select, reading, asked, ask } = useSelection()
   const can = useCan(), router = useRouter(), search = useSearchParams()
   const { change, written } = useUrlParams()
+  const [, readPage] = useReadPage()
   const [nothing, setNothing] = useState<string | null>(null)
   // The open question. The page can be read again under it, and that one has no check.
   const [open, setOpen] = useState<Asked | null>(null)
@@ -70,11 +74,22 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
   const [lost, setLost] = useState<readonly Target[] | null>(null)
   // Read when the dialog closes, which is before this renders again.
   const unsent = useRef<string | null>(null)
+  // The question was closed after sending, and the button that opened it is off.
+  const answered = useRef(false)
+  const bar = useRef<HTMLDivElement>(null), lostLine = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (!answered.current || open) return
+    answered.current = false
+    const next = lostLine.current?.querySelector('a') ?? bar.current
+    next?.focus()
+  })
   const keys = keysOf(targets)
 
   // It is in the address only for the page that was asked for, or each search would read the registry again.
   const left = !reading && written(CHECK_PARAM) !== null
-  useEffect(() => { if (left) change({ [CHECK_PARAM]: null }, { mode: 'browser' }) }, [change, left])
+  // The detail closes under the question, or on a phone it would cover what is said here after it.
+  const covered = open !== null && written('selected') !== null
+  useEffect(() => { if (left || covered) change({ [CHECK_PARAM]: null, ...(covered ? { selected: null } : {}) }, { mode: 'browser' }) }, [change, covered, left])
 
   // What was read for other tickers says nothing of these.
   const answer = asked && !reading && check && same(check.keys, keys) ? check : null
@@ -82,20 +97,20 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
   const judged: Checked | null = answer?.read ? { ...answer, verdict: judge(targets, answer.entries) } : null
   const question = judged && !judged.verdict.blocked.length ? onboardingQuestion(judged.verdict, now) : null
   if (!open && judged && question) {
-    setOpen({ judged, question, followHref: `${PATH}${changedSearch(search.toString(), { [FOLLOW_PARAM]: keysOf(judged.verdict.send), [CHECK_PARAM]: null })}` })
+    setOpen({ judged, question, followHref: `${PATH}${changedSearch(search.toString(), { [FOLLOW_PARAM]: keysOf(judged.verdict.send), [CHECK_PARAM]: null, selected: null })}` })
   }
   if (lost && same(search.getAll(FOLLOW_PARAM), keysOf(lost))) setLost(null)
   const many = targets.length > 1, mixed = !isOneListing(targets)
   const missing = targets.length && !can(many ? MANY : ONE) ? (many ? permissions.many : permissions.one) : null
 
   return <>
-    <div className={styles.bar} role="group" aria-label="Selection">
+    <div ref={bar} className={styles.bar} tabIndex={-1} data-keeps-focus role="group" aria-label="Selection">
       <p className={styles.count}><strong>{`${targets.length} of ${MOST} selected`}</strong></p>
       <div className={styles.said} role="status">
         {mixed ? <p>Choose one exchange at a time</p> : null}
         {missing ? <p>Needs <span className={styles.mono}>{missing}</span></p> : null}
         {nothing ? <p>{nothing}</p> : null}
-        {lost ? <p>{`We don't know if the request for ${lost.length > 1 ? `${lost.length} tickers` : lost[0].ticker} was sent.`} <TextLink href={`${PATH}${changedSearch(search.toString(), { [FOLLOW_PARAM]: keysOf(lost), [CHECK_PARAM]: null })}`}>Read the registry</TextLink></p> : null}
+        {lost ? <p ref={lostLine}>{`We don't know if the request for ${lost.length > 1 ? `${lost.length} tickers` : lost[0].ticker} was sent.`} <TextLink href={`${PATH}${changedSearch(search.toString(), { [FOLLOW_PARAM]: keysOf(lost), [CHECK_PARAM]: null, selected: null })}`}>Read the registry</TextLink><KeepFocus /></p> : null}
         {failed ? <p><UnreadText name="The registry" failure={failed.failure ?? { state: 'unavailable' }} /></p> : null}
         {judged?.verdict.blocked.length ? <ul className={styles.blocked}>
           {judged.verdict.active.length ? <li>{`${judged.verdict.active.length} already active, not included.`}</li> : null}
@@ -108,11 +123,12 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
           setNothing(null); ask(now)
           // Asked again for the same tickers, a navigation to the same address would read nothing.
           change({ [CHECK_PARAM]: keys }, { mode: 'browser' })
-          router.refresh()
+          readPage()
         }}>{failed ? 'Try again' : many ? `Onboard ${targets.length} tickers` : targets.length ? `Onboard ${targets[0].ticker}` : 'Onboard'}</Button>
       </div>
     </div>
-    {open ? <ConfirmDialog
+    {/* Outside the list: an open detail turns off the controls of the list that it covers. */}
+    {open ? createPortal(<ConfirmDialog
       open {...open.question} environment={environment} onConfirm={async () => {
         const { outcome, nothing: text } = await onboard(open.judged)
         unsent.current = text ?? null
@@ -123,10 +139,13 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
         if (reason === 'cancelled') return select(targets.filter(target => !open.judged.verdict.active.includes(target)))
         // They may be on their way, so they are not left ready to be sent again.
         select([])
+        answered.current = true
         if (reason !== 'accepted') return setLost(open.judged.verdict.send)
         if (unsent.current) setNothing(unsent.current)
+        // The address is already the one that follows it, so going there would read nothing.
+        else if (same(search.getAll(FOLLOW_PARAM), keysOf(open.judged.verdict.send))) readPage()
         else router.push(open.followHref)
       }}
-    /> : null}
+    />, document.body) : null}
   </>
 }
