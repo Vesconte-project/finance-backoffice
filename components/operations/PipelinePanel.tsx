@@ -74,14 +74,15 @@ function RunSection({ row, now, linked }: Pick<PanelProps, 'row' | 'now'> & { li
 function Rows({ row }: { row: PipelineRow }) {
   const rows = rowsReturned(row)
   if (rows.state === 'count') return <span className={styles.mono}>{rows.count.toLocaleString('en-US')}</span>
-  if (rows.state === 'builds') return 'See the builds in Evidence'
+  if (rows.state === 'builds') return 'See the builds below'
   return rows.state === 'not_measured' ? <QuietFact fact="Not measured" /> : <MissingValue reason="not_known" />
 }
 
 function EvidenceSection({ row, answer, now }: PanelProps) {
   const lines = evidenceLines(row), session = newestSession(answer.settled_sessions ?? [], row.key)
-  const quality = { COMPLETE: 'Complete', PARTIAL: 'Partial' }[row.evidence_quality]
   const unread = pipelineSources({ state: 'ok', data: answer }).filter(({ state }) => state !== 'read').map(({ label, state }) => `${label} ${state === 'partial' ? 'partly read' : 'not read'}`)
+  // The backend says it of this pipeline. It is not complete above a source of the page that was not read.
+  const quality = unread.length ? 'Partial' : { COMPLETE: 'Complete', PARTIAL: 'Partial' }[row.evidence_quality]
   return (
     <PanelSection title="Evidence">
       <FactList items={[

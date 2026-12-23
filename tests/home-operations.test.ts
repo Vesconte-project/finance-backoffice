@@ -369,6 +369,28 @@ describe('the two pages', { timeout: 30_000 }, () => {
     hasNot(home, 'Nothing needs attention', '0 pipeline', 'Nothing else today')
   })
 
+  test('with Prefect down and nothing verified, Home says neither that there is no problem nor that nothing needs attention', async () => {
+    const unread = { last_run: null }
+    answers[PIPELINES] = json(payload(['fx-daily', 'macro-daily'].map(key => pipeline(key, 'run_source_unavailable', unread)), { sources: sources({ prefect: { status: 'unavailable' } }) }))
+    const home = await html('home')
+    assert.match(home, /<h1[^>]*>Pipelines not verified<\/h1>/)
+    answers[PIPELINES] = json(payload([pipeline('fx-daily', 'run_source_unavailable', { ...unread, critical: false })], { sources: sources({ prefect: { status: 'unavailable' } }) }))
+    hasNot(await html('home'), 'Nothing needs attention', 'No known pipeline problems')
+    answers[PIPELINES] = json(payload([pipeline('fx-daily', 'run_source_unavailable', unread), pipeline('macro-daily', 'run_returned_rows')]))
+    has(await html('home'), 'No known pipeline problems, 1 not verified')
+  })
+
+  test('the readings of a pipeline are not complete above a source that was not read', async () => {
+    const readings = async (changed: Json) => {
+      answers[PIPELINES] = json(payload([pipeline('feature-build-daily', 'run_returned_rows', { evidence_quality: 'COMPLETE', evidence: [proof('feature_builds', 'build:rankings', 'success')] })], { sources: sources(changed) }))
+      const words = (await html('operations', 'feature-build-daily')).replace(/<[^>]+>/g, '')
+      has(words, 'See the builds below')
+      return [/Readings(Complete|Partial)/.exec(words)?.[1], words.includes('Host not read')]
+    }
+    assert.deepEqual(await readings({}), ['Complete', false])
+    assert.deepEqual(await readings({ host_monitor: { status: 'unavailable' } }), ['Partial', true])
+  })
+
   test('the days that an access has left are the ones between the two dates', async () => {
     // 25 days and 23 hours.
     const grant = { id: '5b1e0c3a-2f4d-4c6b-8e7a-1a2b3c4d5e6f', user_id: USER, user_status: 'active', role_key: 'admin', state: 'active', effective: true, valid_from: '2026-07-21T08:00:00Z', valid_until: '2027-01-17T08:00:00Z', revoked_at: null }
@@ -403,10 +425,10 @@ describe('the two pages', { timeout: 30_000 }, () => {
   })
 
   test('on the phone the effect of a run that went well is not said as a problem', async () => {
-    const page = await html('operations'), before = (words: string) => page.slice(0, page.indexOf(words)).slice(-40)
-    assert.match(before('Converted figures may use an older rate</'), /If it fails: <\/span>$/)
+    const page = await html('operations'), before = (words: string) => page.slice(0, page.indexOf(words)).slice(-200)
+    assert.match(before('Converted figures may use an older rate</'), /If it fails: <\/span><span [^>]*>$/)
     // This one failed.
-    assert.doesNotMatch(before('Last night’s source data may be incomplete</td'), /If it fails/)
+    assert.doesNotMatch(before('Last night’s source data may be incomplete</span'), /If it fails/)
   })
 
   test('a server that sent nothing, or an old reading, never says that nothing failed', async () => {

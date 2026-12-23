@@ -5,10 +5,10 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import type { Column } from '@/components/ui/table-view'
 import type { OpsPipelines, PipelineRow } from '@/lib/answers/ops-pipelines'
 import { classify, order, statusOf } from '@/lib/ops/health'
-import { effectLabel, effectOnReaders, pipelineName } from '@/lib/ops/pipelines'
+import { effectLabel, pipelineName } from '@/lib/ops/pipelines'
 import { listGroups, listOrder } from '@/lib/operations/list'
 import type { FilterSpec } from '@/lib/ui/filters'
-import { DataDate, LastRun, NextRun, PhoneWords } from './cells'
+import { DataDate, Effect, LastRun, NextRun, PhoneWords } from './cells'
 import ForgetSelected from './ForgetSelected'
 import NotInThisList from './NotInThisList'
 import { SourceLines, StuckLines } from './Notices'
@@ -22,7 +22,7 @@ export const pipelineColumns = (now: string): Column<PipelineRow>[] => [
   { key: 'date', label: 'Data date', width: 130, mono: true, phone: 'hidden', render: row => <DataDate row={row} now={now} /> },
   { key: 'next', label: 'Next run', width: 136, mono: true, phone: 'hidden', render: row => <NextRun row={row} now={now} /> },
   { key: 'owner', label: 'Owner', width: 110, muted: true, hideBelow: 840, phone: 'hidden', render: row => row.owner === 'unknown' ? <MissingValue reason="not_known" /> : row.owner },
-  { key: 'effect', label: 'If it fails', hideBelow: 1000, phone: 'start', phoneLabel: '', render: row => <>{effectLabel(row) === 'If it fails' ? <PhoneWords>If it fails:</PhoneWords> : null}{effectOnReaders(row.key)}</> },
+  { key: 'effect', label: 'If it fails', hideBelow: 1000, phone: 'start', phoneLabel: '', render: row => <>{effectLabel(row) === 'If it fails' ? <PhoneWords>If it fails:</PhoneWords> : null}<Effect pipeline={row.key} /></> },
 ]
 
 function filtersOf(rows: readonly PipelineRow[]): FilterSpec {
