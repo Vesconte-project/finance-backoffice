@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import TickersPage from '@/app/(admin)/universe/page'
 import RequestsPage from '@/app/(admin)/universe/requests/page'
 import ReadWhenOpen from '@/components/universe/ReadWhenOpen'
+import TickerIdentity from '@/components/universe/TickerIdentity'
 import type { Params } from '@/lib/universe/address'
 
 // Synthetic answers of the backend.
@@ -210,6 +211,19 @@ test('the registry and the entity are read only for the open row', async () => {
   expect(one).toHaveLength(2)
   expect(one[0]).toBe(`${entity}?symbol=AAA`)
   expect(one[1]).toContain('q=AAA')
+})
+
+test('a row that is closed reads nothing, even when the server makes its panel', async () => {
+  const { renderToReadableStream } = await import('react-dom/server.edge')
+  const shown = async (open: boolean) => {
+    const stream = await renderToReadableStream(<TickerIdentity symbol="AAA" readiness="Ready" open={open} />)
+    await stream.allReady
+    return text(await new Response(stream).text())
+  }
+  expect(await shown(false)).toMatch(/Registry Reading Entity id Reading/)
+  expect(calls).toEqual([])
+  await shown(true)
+  expect(calls).toHaveLength(2)
 })
 
 test('the open row tells what is not there from what was not read', async () => {
