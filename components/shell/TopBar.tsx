@@ -5,7 +5,7 @@ import Icon from '@/components/ui/Icon'
 import Kbd from '@/components/ui/Kbd'
 import MissingValue from '@/components/ui/MissingValue'
 import { formatTimestamp } from '@/lib/ui/format'
-import { ACCOUNT_ROUTE, type Location } from './navigation'
+import { ACCOUNT_ROUTE, OLD_PAGES, type Location } from './navigation'
 import styles from './TopBar.module.css'
 
 type TopBarProps = {
@@ -54,7 +54,7 @@ function Breadcrumb({ pathname, location: { group, entry, object } }: Pick<TopBa
     ...(entry && object !== null ? [<Link key="list" href={entry.href}>{entry.label}</Link>] : []),
   ]
   const isAccount = pathname === ACCOUNT_ROUTE
-  const last = object ?? entry?.label ?? (isAccount ? 'Account' : 'Backoffice')
+  const last = object ?? entry?.label ?? (isAccount ? 'Account' : OLD_PAGES[pathname] ?? 'Backoffice')
   const Last = isAccount || (entry && object === null && entry.href !== '/') ? 'h1' : 'span'
   return (
     <nav className={styles.breadcrumb} data-object={object === null ? undefined : ''} aria-label="Breadcrumb">

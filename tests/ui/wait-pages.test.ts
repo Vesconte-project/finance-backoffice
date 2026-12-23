@@ -28,7 +28,7 @@ const waiting = (node: ReactNode): Waiting[] => Children.toArray(node).flatMap(c
 })
 
 // The account page has its own test: there it is inside another component.
-test.each(['(home)', 'operations/(pipelines)', 'operations/runs', 'operations/system', 'data/(domains)', 'data/entities', 'data/atlas', 'data/jobs/(list)', 'data/jobs/[id]', 'customers/(list)', 'customers/usage', 'access/audit', 'access/admins', 'models', 'universe', 'universe/requests', 'universe/onboarding'])(
+test.each(['(home)', 'operations/(pipelines)', 'operations/runs', 'operations/system', 'data/(domains)', 'data/entities', 'data/atlas', 'data/jobs/(list)', 'data/jobs/[id]', 'customers/(list)', 'customers/usage', 'access/audit', 'access/admins', 'universe', 'universe/requests', 'universe/onboarding'])(
   '%s reads again by itself after too many requests', async page => {
     const found = waiting(await load(page))
     expect(found).toHaveLength(1)

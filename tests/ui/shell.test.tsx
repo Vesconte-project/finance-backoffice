@@ -78,7 +78,6 @@ test('the navigation is the closed list of the plan', () => {
     'Universe: /universe /universe/requests /universe/onboarding',
     'Data: /data /data/entities /data/atlas /data/jobs',
     'Operations: /operations /operations/runs /operations/system',
-    'Models: /models',
     'Customers: /customers /customers/usage',
     'Access: /access/audit /access/admins /access/private',
   ])
@@ -177,8 +176,8 @@ test('a count that is not a whole number was not read', () => {
 })
 
 test.each([
-  ['/operations', 'Operations/Pipelines', 'Pipelines'], ['/models', 'Models', 'Models'], ['/account', 'Account', 'Account'],
-  ['/', 'Home', null], ['/tickers/MC.PA', 'Universe/Tickers/MC.PA', null], ['/nothing', 'Backoffice', null],
+  ['/operations', 'Operations/Pipelines', 'Pipelines'], ['/account', 'Account', 'Account'],
+  ['/', 'Home', null], ['/tickers/MC.PA', 'Universe/Tickers/MC.PA', null], ['/nothing', 'Backoffice', null], ['/filings', 'Filings', null],
 ])('the breadcrumb of %s', (pathname, text, heading) => {
   route.pathname = pathname
   render(shell())
@@ -448,7 +447,7 @@ test('More is where you are on the pages that have no place of their own in the 
     render(shell())
     return [...document.querySelectorAll('[aria-label="Sections"] [aria-current]')].map(node => `${node.textContent} ${node.getAttribute('aria-current')}`)
   }
-  for (const pathname of ['/access/audit', '/customers/1', '/models']) expect(marked(pathname)).toEqual(['More true'])
+  for (const pathname of ['/access/audit', '/customers/1']) expect(marked(pathname)).toEqual(['More true'])
   expect(marked('/operations')).toEqual(['Operations page'])
   expect(marked('/account')).toEqual([])
 })

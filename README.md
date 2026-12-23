@@ -1,7 +1,7 @@
 # Vesconte Backoffice
 
 Administrative console of Vesconte: data coverage and repair, ticker onboarding,
-published models, Prefect operations and audited exceptional access. It is a Next.js
+Prefect operations, customer accounts and audited exceptional access. It is a Next.js
 application, separate from the public site, and talks only to `finance-backend`.
 
 ## Pages
@@ -20,7 +20,6 @@ application, separate from the public site, and talks only to `finance-backend`.
 | `/operations` | Health of each pipeline, with its evidence and next step (read-only) |
 | `/operations/runs` | The latest Prefect runs, failures and refusals (read-only) |
 | `/operations/system` | State of the server, backups, releases, backend contract and configuration (read-only) |
-| `/models` | Published model of each strategy and universe (read-only) |
 | `/customers`, `/customers/[id]` | Accounts, and the plan, credits and usage of one of them (read-only) |
 | `/customers/usage` | Usage of each month, by plan and customer, and what was settled after the month (read-only) |
 | `/access/audit` | The audit log of the backend, with the target of each write that was requested (read-only) |

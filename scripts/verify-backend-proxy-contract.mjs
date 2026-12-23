@@ -43,13 +43,13 @@ console.log(`${unused} operations declared for the backoffice are not in the tab
 
 // Every parameter we send must exist, every required one must be required here too,
 // and no numeric range may be wider than the backend's.
-function queryProblems(id, { query, fixed }, backend) {
+function queryProblems(id, { query }, backend) {
   if (!backend) return [`${id}: the operation is not in openapi.json.`]
   const parameters = new Map((backend.parameters ?? []).filter(parameter => parameter.in === 'query').map(parameter => [parameter.name, parameter]))
   const found = []
-  for (const name of [...Object.keys(query), ...Object.keys(fixed)]) if (!parameters.has(name)) found.push(`${id}: the backend has no query parameter ${name}.`)
+  for (const name of Object.keys(query)) if (!parameters.has(name)) found.push(`${id}: the backend has no query parameter ${name}.`)
   for (const [name, { required, schema }] of parameters) {
-    if (required && !query[name]?.required && !(name in fixed)) found.push(`${id}: the backend requires ${name}.`)
+    if (required && !query[name]?.required) found.push(`${id}: the backend requires ${name}.`)
     for (const beyond of [schema?.maximum + 1, schema?.minimum - 1]) {
       if (!query[name] || !Number.isFinite(beyond)) continue
       try { query[name].parse(String(beyond)); found.push(`${id}: ${name} accepts ${beyond}, which the backend refuses.`) } catch { /* refused, as it should be */ }

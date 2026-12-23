@@ -1,5 +1,5 @@
 import {
-  Activity, ArrowDown, ArrowUp, Box, Check, ChevronDown, ChevronLeft, ChevronRight, Contrast, Copy, Database,
+  Activity, ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Contrast, Copy, Database,
   Ellipsis, ExternalLink, Hourglass, House, Inbox, Lock, Menu, Minus, PanelLeft, Plus, Search, ShieldCheck,
   TextAlignStart, TriangleAlert, Users, X, type LucideIcon,
 } from 'lucide-react'
@@ -11,7 +11,6 @@ const ICONS = {
   universe: TextAlignStart,
   data: Database,
   operations: Activity,
-  models: Box,
   customers: Users,
   access: ShieldCheck,
   search: Search,

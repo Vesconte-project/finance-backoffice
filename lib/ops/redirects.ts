@@ -15,8 +15,6 @@ export const REDIRECTS: Redirect[] = [
   moved('/diagnostics', '/operations/system'),
   moved('/contracts', '/operations/system#contract'),
   moved('/research', '/access/private'),
-  moved('/production/daily-inference', '/models'),
-  moved('/production', '/models'),
 ]
 
 // Not in `next.config.ts`. Only when the backend in production serves the administrative reads of

@@ -91,7 +91,6 @@ function operationUrl(baseUrl: string, operation: Operation, params: Record<stri
     // The parser must not have rewritten the path, as it does with dot segments.
     if (url.pathname !== path) throw Error()
     for (const [key, value] of query ?? []) url.searchParams.append(key, value)
-    for (const [key, value] of Object.entries(operation.fixed)) url.searchParams.set(key, value)
     return url
   } catch { throw new AdminApiError(503) }
 }

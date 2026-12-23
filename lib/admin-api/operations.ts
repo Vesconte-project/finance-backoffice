@@ -24,8 +24,6 @@ export type Operation = {
   permissions: readonly string[]
   params: Params
   query: Params
-  // Sent on every call; the caller cannot name them.
-  fixed: Readonly<Record<string, string>>
   body: Shape
   maxBodyBytes: number
   // The answer goes through as it comes, with its audit headers.
@@ -35,11 +33,11 @@ export type Operation = {
   answer: readonly string[]
 }
 
-const DEFAULTS = { params: {}, query: {}, fixed: {}, body: {}, maxBodyBytes: 0, stream: false, answer: [] }
+const DEFAULTS = { params: {}, query: {}, body: {}, maxBodyBytes: 0, stream: false, answer: [] }
 type Empty = Record<never, never>
 
 function read<const P extends Params = Empty, const Q extends Params = Empty, const B extends boolean = false>(path: Operation['path'],
-  options: { browser?: B; params?: P; query?: Q; fixed?: Record<string, string>; permissions?: string[] } = {}) {
+  options: { browser?: B; params?: P; query?: Q; permissions?: string[] } = {}) {
   return { ...DEFAULTS, access: 'read' as const, browser: false, method: 'GET' as const, path, permissions: [`GET ${path}`], ...options } as unknown as
     Omit<Operation, 'access' | 'browser' | 'params' | 'query' | 'body'> & { access: 'read'; browser: B; params: P; query: Q; body: Empty }
 }
@@ -146,8 +144,6 @@ export const OPERATIONS = {
   'tickers.remove': write('/v1/admin/tickers/remove', { answer: [...entryAnswer, 'removal_flow_run_id'], body: { ticker: required(string(registryTicker)), ...listing,
     // Fixed: the reason stays in the registry and in the public list of tickers.
     reason: required(choice('removed_by_request')) } }),
-
-  'models.active-pointers': read('/v1/admin/analyst/registry/active-pointers', { query: { strategy_family: text(), universe: text() }, fixed: { environment: 'production' } }),
 
   'market.index': read('/v1/tickers/index', { browser: true, permissions: [] }),
   'market.profile': market('profile', { currency }),

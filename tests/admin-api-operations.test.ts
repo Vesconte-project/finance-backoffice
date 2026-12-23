@@ -20,13 +20,12 @@ test('every line of the table is complete and stays inside the closed surface', 
     assert.ok(Object.keys(operation.params).length <= 1)
     // Only market reads have no permission of their own.
     assert.equal(operation.permissions.length === 0, operation.path.startsWith('/v1/tickers/'))
-    for (const name of Object.keys(operation.fixed)) assert.ok(!(name in operation.query), `${id} ${name}`)
     if (operation.path.startsWith('/v1/admin/') && id !== 'resource-access') assert.ok(operation.permissions.includes(`${operation.method} ${operation.path}`))
   }
 })
 
 test('no two lines are the same call', () => {
-  const calls = operations.map(([, { method, path, fixed }]) => `${method} ${path} ${JSON.stringify(fixed)}`)
+  const calls = operations.map(([, { method, path }]) => `${method} ${path}`)
   assert.equal(new Set(calls).size, calls.length)
 })
 
@@ -39,8 +38,8 @@ test('an operation is offered only with every permission it needs', () => {
   assert.equal(isPermitted('tickers.summary', ['backoffice.access', 'GET /v1/admin/tickers/{ticker}/ohlc']), false)
 })
 
-test('a job is never repeated and the restricted state is never read', () => {
-  assert.deepEqual(operations.filter(([, { path, fixed }]) => path.endsWith('/retry') || fixed.level).map(([id]) => id), [])
+test('a job is never repeated', () => {
+  assert.deepEqual(operations.filter(([, { path }]) => path.endsWith('/retry')).map(([id]) => id), [])
 })
 
 test('the reads that keep free text for the server do not go to the browser', () => {

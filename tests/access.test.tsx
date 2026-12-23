@@ -542,8 +542,8 @@ test('without the permission there is no form', async () => {
 })
 
 test('no page of this group exports, and only a private resource can be saved', () => {
-  const files = ['customers', 'access', 'models', 'account'].flatMap(name => [`app/(admin)/${name}`, `components/${name}`]).flatMap(folder => readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.tsx')).map(name => join(folder, name)))
-  expect(files.filter(name => name.endsWith('page.tsx'))).toHaveLength(8)
+  const files = ['customers', 'access', 'account'].flatMap(name => [`app/(admin)/${name}`, `components/${name}`]).flatMap(folder => readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.tsx')).map(name => join(folder, name)))
+  expect(files.filter(name => name.endsWith('page.tsx'))).toHaveLength(7)
   for (const file of files) expect(readFileSync(file, 'utf8'), file).not.toMatch(/\b(?:Export|Download|CSV)\b/)
   expect(files.filter(file => readFileSync(file, 'utf8').includes('Save file'))).toEqual(['components/access/PrivateAccess.tsx'])
 })

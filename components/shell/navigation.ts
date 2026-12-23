@@ -48,9 +48,6 @@ export const NAVIGATION: readonly NavigationGroup[] = [
     { label: 'Runs', href: '/operations/runs', opensWith: ['GET /v1/admin/ops/prefect/overview'] },
     { label: 'System', href: '/operations/system', opensWith: ['GET /v1/admin/operational-state', 'GET /v1/admin/contracts', 'GET /v1/admin/ops/configuration', 'GET /v1/admin/ops/prefect/overview'] },
   ] },
-  { label: 'Models', icon: 'models', direct: true, entries: [
-    { label: 'Models', href: '/models', opensWith: ['GET /v1/admin/analyst/registry/active-pointers'] },
-  ] },
   { label: 'Customers', icon: 'customers', entries: [
     { label: 'Accounts', href: '/customers', objects: '/customers', opensWith: ['GET /v1/admin/accounts'] },
     { label: 'Usage', href: '/customers/usage', opensWith: ['GET /v1/admin/usage/monthly'] },
@@ -64,6 +61,12 @@ export const NAVIGATION: readonly NavigationGroup[] = [
 
 /** Reached from the name at the foot of the sidebar. The only page that signs out. */
 export const ACCOUNT_ROUTE = '/account'
+
+/** The old pages of one ticker. They are reached from a tab of `/tickers/[symbol]`. */
+export const OLD_PAGES: Readonly<Record<string, string>> = {
+  '/market-metrics': 'Market metrics', '/financial-statements': 'Financial statements', '/filings': 'Filings',
+  '/earnings-events': 'Earnings events', '/corporate-actions': 'Corporate actions',
+}
 
 export function visibleNavigation(permissions: readonly string[]): NavigationGroup[] {
   return NAVIGATION

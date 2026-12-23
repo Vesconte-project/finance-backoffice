@@ -125,7 +125,7 @@ const TICKER_PAGES = ['/market-metrics', '/financial-statements', '/filings', '/
 
 test('the app sends each old page to its new one with a 308', async () => {
   const moved = [['/relationship-map?tab=frontier', '/universe/onboarding?tab=frontier&source=frontier'], ['/relationship-map', '/data/atlas'], ['/data-control', '/universe'], ['/entity-layer', '/data/entities'], ['/data-ops', '/data/jobs'],
-    ['/diagnostics', '/operations/system'], ['/contracts', '/operations/system#contract'], ['/research', '/access/private'], ['/production/daily-inference', '/models'], ['/production', '/models']]
+    ['/diagnostics', '/operations/system'], ['/contracts', '/operations/system#contract'], ['/research', '/access/private']]
   assert.equal(moved.length, REDIRECTS.length)
   for (const [from, to] of moved) assert.deepEqual(await go(from), [308, to], from)
 })
@@ -141,7 +141,7 @@ const pages = readdirSync('app/(admin)', { recursive: true, encoding: 'utf8' }).
 test('a redirect ends in a page that exists, and hides none', async () => {
   for (const { source, destination } of [...REDIRECTS, ...TICKER_REDIRECTS]) assert.ok(pages.includes(destination.replace(/[?#].*/, '')), `${source} goes to ${destination}`)
   for (const { source } of REDIRECTS) assert.ok(!pages.includes(source), source)
-  for (const path of ['/production/other', '/research/x', ...pages.filter(page => !page.includes('['))]) assert.deepEqual(await go(path), [200, null], path)
+  for (const path of ['/production', '/research/x', ...pages.filter(page => !page.includes('['))]) assert.deepEqual(await go(path), [200, null], path)
 })
 
 test('the old pages of one ticker stay until their own step', async () => {

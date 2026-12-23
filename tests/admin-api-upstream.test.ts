@@ -62,11 +62,6 @@ test('a path parameter can never leave its segment', async () => {
   assert.equal(seen.length, 1)
 })
 
-test('fixed parameters win over any other value', async () => {
-  await sendUpstream(OPERATIONS['models.active-pointers'], { baseUrl: BASE, getToken, query: new URLSearchParams({ environment: 'staging', universe: 'us' }),
-    fetcher: async url => { assert.equal(new URL(String(url)).search, '?environment=production&universe=us'); return json({}) } })
-})
-
 test('a repeated parameter reaches the backend with every value', async () => {
   await sendUpstream(OPERATIONS['tickers.requests'], { baseUrl: BASE, getToken, query: new URLSearchParams('status=active&status=suspended'),
     fetcher: async url => { assert.equal(new URL(String(url)).search, '?status=active&status=suspended'); return json({}) } })

@@ -106,7 +106,6 @@ const TARGETS: Record<OperationId, string> = {
   'tickers.request': 'POST /v1/admin/tickers/request',
   'tickers.backfill-bulk': 'POST /v1/admin/tickers/backfill-bulk',
   'tickers.remove': 'POST /v1/admin/tickers/remove',
-  'models.active-pointers': 'GET /v1/admin/analyst/registry/active-pointers?environment=production',
   'market.index': 'GET /v1/tickers/index',
   'market.profile': 'GET /v1/tickers/SPY/profile',
   'market.summary': 'GET /v1/tickers/SPY/summary',
@@ -203,7 +202,6 @@ test('a query outside the table is refused and names the accepted parameters', a
     assert.equal((await response.json()).error, 'INVALID_REQUEST')
   }
   assert.match((await (await get('market.filings/SPY?unknown=1')).json()).message, /accepts only: formType, asOf/)
-  assert.equal((await onServer('models.active-pointers?environment=staging')).status, 400, 'a fixed parameter is not a choice')
   assert.equal((await onServer('operational-state.read?level=restricted')).status, 400, 'no page reads the restricted level')
   assert.equal((await onServer('data-ops.coverage?domain=market')).status, 400, 'a required parameter is missing')
   assert.ok(calls.every(entry => entry === 'GET /v1/admin/me'))
