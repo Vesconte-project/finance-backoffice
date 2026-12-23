@@ -55,6 +55,23 @@ test('the reason of a read has one form, and any other text is withheld', () => 
   assert.deepEqual(['administrative_rbac', 'agent_token:abc', 'For the lab review'].map(reason => reasonText(item('grant.created', { reason }))), ['Permission check', 'Agent token check', 'For the lab review'])
 })
 
+const JOB = 'dataops-9c41e07b-5d4e-4f60-8a7b-9c0d1e2f3a4b'
+const target = (changes: object = {}) => ({ job_id: null, ticker: null, region: null, exchange: null, domain: null, mode: null, scope: null, dry_run: null, tickers: null, ...changes })
+
+test('a write says what it was about, and never that it was done', () => {
+  const read = (changes: object | null | undefined, permission = 'POST /x') => { const line = item('write.requested', { permission, reason: PRIVATE, target: changes }), said = targetOf(line); return [said.kind === 'text' ? said.text : said.kind, reasonText(line)] }
+  assert.equal(eventName('write.requested'), 'Write requested')
+  assert.deepEqual([
+    read(target({ ticker: 'MC.PA', region: 'eu', exchange: 'XPAR' }), 'POST /v1/admin/tickers/remove'), read(target({ tickers: 3, region: 'eu' }), 'POST /v1/admin/tickers/backfill-bulk'),
+    read(target({ domain: 'market', scope: 'region', region: 'eu', dry_run: true }), 'POST /v1/admin/analyst/data-ops/rebuild-jobs'), read(target({ domain: 'market', scope: 'whole_domain', dry_run: false })), read(target({ job_id: JOB })),
+    read(target()), read(null), read(undefined), read(target({ ticker: PRIVATE })), read(target({ dry_run: 'yes' })), read({ tickers: 1 }),
+  ], [
+    ['MC.PA', 'Ticker removal'], ['3 tickers', 'Onboarding'], ['Prices, Europe, dry run', 'Data job'], ['Prices, every active ticker', 'Administrative write'], ['job 9c41e07b…3a4b', 'Administrative write'],
+    ['not_recorded', 'Administrative write'], ...Array(4).fill(['not_readable', 'Administrative write']), ['1 ticker', 'Administrative write'],
+  ])
+  assert.equal(item('access.denied').target, null)
+})
+
 test('a line that cannot be read makes the whole answer malformed', () => {
   for (const changes of [{ id: 'x' }, { created_at: 'today' }, { event: null }, { actor: null }, { actor: actor({ kind: 'robot' }) }, { reason: null }, { permission: undefined }]) assert.throws(() => item('access.denied', changes), JSON.stringify(changes))
   // Text in the place of a word does not go on.
@@ -228,6 +245,21 @@ test('the log names people by their identifier and only the reader is You', asyn
   for (const words of ['Dec 22, Tuesday', 'Dec 21, Monday', 'Person 7be1920a', 'login', 'data-viewer to 7be1920a', 'For the lab review', 'Agent Not recorded', 'Permission check', 'Allowed reads are hidden. Refusals of accounts that never had a role are hidden.']) expect(text()).toContain(words)
   // A refusal is not a failure.
   expect(document.querySelector('[data-mark="failed"], [data-status="failed"]')).toBeNull()
+})
+
+test('an open write leads to its job and its ticker', async () => {
+  answer = () => Response.json(audit([event('write.requested', { permission: 'POST /v1/admin/analyst/data-ops/rebuild-jobs', reason: `note=${PRIVATE}`, target: target({ job_id: JOB, ticker: 'MC.PA', domain: 'market', dry_run: true }) }),
+    event('write.requested', { id: id(2), reason: PRIVATE, target: target({ ticker: PRIVATE }) })]))
+  await log({ selected: id(1) })
+  expect(panel().getByRole('link', { name: 'MC.PA' }).getAttribute('href')).toBe('/tickers/MC.PA')
+  expect(panel().getByRole('link', { name: '9c41e07b…3a4b' }).getAttribute('href')).toBe(`/data/jobs/${JOB}`)
+  expect(panel().getByText('This shows that the write was requested, not that it was done.')).toBeTruthy()
+  expect(screen.getAllByRole('row').find(row => row.textContent!.includes('MC.PA'))!.textContent).toContain('Write requestedPerson 0d3f3c1e YouPrices, MC.PA, dry runData job')
+  expect(text()).not.toContain(PRIVATE)
+  cleanup()
+  await log({ selected: id(2) })
+  expect(panel().getByText('Not readable')).toBeTruthy()
+  expect(text()).not.toContain(PRIVATE)
 })
 
 test('an open line has the whole values, and a read of an account leads to it', async () => {

@@ -195,6 +195,15 @@ test('the header does not say that there is no price while the page shows one', 
   expect(without).not.toContain('No prices stored')
 })
 
+test('after the end of the published calendar no session is expected', async () => {
+  const end = `The published calendar of this exchange ends on ${ago(4)}.`
+  answers[SESSIONS] = json({ expected_calendar: 'xnys_trading_sessions_v1', days: [{ date: ago(4), status: 'ok', reason: null }, { date: ago(3), status: 'unknown', reason: end }, { date: ago(2), status: 'unknown', reason: end }] })
+  const page = await shown()
+  expect(page).toMatch(/Expected sessions not known after \w+ \d+ \. The published calendar of this exchange ends there\./)
+  expect(page).toContain('Sessions not verified')
+  expect(page).toContain('Adjusted prices, 1 session')
+})
+
 test('a value is not asked why it is empty', async () => {
   answers[at('financial-statements')] = json(section([{ lineItemId: 'revenue', periodType: 'annual', value: 5 }, { lineItemId: 'debt', periodType: 'annual', value: null, emptyReason: 'not_reported' }]))
   const markup = await html({ tab: 'statements' })

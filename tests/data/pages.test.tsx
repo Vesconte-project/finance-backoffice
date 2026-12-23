@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import AtlasPage from '@/app/(admin)/data/atlas/page'
 import EntitiesPage from '@/app/(admin)/data/entities/page'
 import DomainsPage from '@/app/(admin)/data/(domains)/page'
+import JobsPage from '@/app/(admin)/data/jobs/(list)/page'
 import { AdminPermissionsProvider } from '@/components/admin/AdminPermissions'
 import { OPERATIONS, permittedOperations } from '@/lib/admin-api/operations'
 
@@ -218,8 +219,8 @@ test('a 429 reads the page again once', async () => {
 
 test('no button reads the page before the end of the wait', async () => {
   const limited = refused(429, 'x', { 'retry-after': '30' })
-  for (const path of Object.keys(answers)) if (path !== '/v1/admin/me') answers[path] = limited
-  for (const page of [() => DomainsPage(NO_SEARCH), () => EntitiesPage(NO_SEARCH), AtlasPage]) {
+  for (const path of [...Object.keys(answers), `${ANALYST}/data-ops/rebuild-jobs`]) if (path !== '/v1/admin/me') answers[path] = limited
+  for (const page of [() => DomainsPage(NO_SEARCH), () => EntitiesPage(NO_SEARCH), AtlasPage, () => JobsPage({ searchParams: Promise.resolve({}) })]) {
     vi.useFakeTimers({ now: new Date('2026-12-22T09:02:00Z') })
     await show(page())
     const off = () => screen.getAllByRole<HTMLButtonElement>('button', { name: /^(?:Read|Try) again$/ }).map(({ disabled }) => disabled)
@@ -385,15 +386,16 @@ test('a search reads every company, and one matched listing does not resolve it'
 
 test('the review queue is read only and invents no value', async () => {
   await showEntities({ view: 'review' })
-  expect(screen.getByText('PRX.AS').closest('tr')!.textContent).toMatch(/Prosus N\.V\.LEI Not recordedconflicting_leiConfidence Not knownConflict/)
+  expect(screen.getByText('PRX.AS').closest('tr')!.textContent).toMatch(/Prosus N\.V\.LEI Not recordedconflicting_leiConflict/)
   await userEvent.click(screen.getByText('PRX.AS'))
-  expect(screen.getByRole('complementary', { name: 'Detail' }).textContent).toMatch(/CandidateProsus N\.V\.LEINot recordedReasonconflicting_leiConfidenceNot knownStateConflict$/)
+  expect(screen.getByRole('complementary', { name: 'Detail' }).textContent).toMatch(/CandidateProsus N\.V\.LEINot recordedReasonconflicting_leiStateConflict$/)
   cleanup()
   window.history.replaceState(null, '', '/data/entities?view=review')
-  // The backend does not find these three in the queue as it is stored.
+  // An older backend does not find these in the queue as it is stored.
   answers[`${ANALYST}/entity-layer/review`] = sample.reviews([{ symbol: 'PRX.AS', candidateLei: '724500', candidateLegalName: null, reason: 'conflicting_lei', confidence: null, reviewState: null, evidence: null }])
   await showEntities({ view: 'review' })
-  expect(screen.getByText('PRX.AS').closest('tr')!.textContent).toBe('PRX.ASNot knownLEI 724500conflicting_leiConfidence Not knownNot known')
+  expect(screen.getByText('PRX.AS').closest('tr')!.textContent).toBe('PRX.ASNot knownLEI 724500conflicting_leiNot known')
+  expect(document.body.textContent).not.toContain('Confidence')
   expect(screen.getByText('Decisions are not made here.')).toBeTruthy()
   cleanup()
   answers[`${ANALYST}/entity-layer/review`] = { ...sample.reviews([]), queueAvailable: false }

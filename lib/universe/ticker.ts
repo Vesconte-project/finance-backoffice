@@ -97,8 +97,8 @@ export function tickerName(symbol: string, { index, entity }: Pick<TickerReading
 const US = ['XNYS', 'XNAS', 'XASE', 'ARCX', 'BATS', 'XNGS', 'XNMS', 'XNCM', 'OTCM', 'XOTC', 'IEXG']
 const SAME_CALENDAR = new Map([...US.map(mic => [mic, 'XNYS'] as const), ['XNSE', 'XBOM'], ['XSHE', 'XSHG']])
 
-// The backend uses the calendar of New York for the suffixes it does not know, where a holiday
-// of another country would look like a gap.
+// The backend says `unknown_exchange_calendar` when it does not know the calendar. An older one
+// uses the calendar of New York there, where a holiday of another country would look like a gap.
 export function isCalendarProven(calendar: string, mic: string | null): boolean {
   if (!mic) return false
   const own = SAME_CALENDAR.get(mic) ?? mic
@@ -110,16 +110,20 @@ export type SessionsView = {
   /** From the first stored session, at most 60. Empty: none is stored in the window. */
   days: SessionDay[]
   proven: boolean
+  /** The last published session, when the window goes past it. */
+  end: string | null
   missing: string[]
 }
 
 /** Each expected session with its close. Null when neither answer was read. */
 export function sessionsView({ sessions, closes, mic, firstPrice, now }: { sessions: Sessions | null; closes: readonly Close[] | null; mic: string | null; firstPrice: string | null; now: string }): SessionsView | null {
   if (!sessions && !closes) return null
-  const proven = sessions !== null && isCalendarProven(sessions.calendar, mic), today = now.slice(0, 10)
+  const proven = sessions !== null && isCalendarProven(sessions.calendar, mic), today = now.slice(0, 10), end = sessions?.end ?? null
+  // Nothing says that these days were sessions. One with a close comes back below.
+  const isUnplaced = (date: string, status: string) => status === 'unknown' && (sessions?.calendar === 'unknown_exchange_calendar' || (end !== null && date > end))
   const days = new Map<string, SessionDay>()
   for (const { date, status } of sessions?.days ?? []) {
-    if (status === 'not_expected') continue
+    if (status === 'not_expected' || isUnplaced(date, status)) continue
     days.set(date, { date, state: status === 'ok' ? 'stored' : status === 'missing' && proven && date < today ? 'missing' : 'unknown', close: null })
   }
   // A close is a stored session, whatever the calendar expects. Without the calendar nothing says where the gaps are.
@@ -129,7 +133,7 @@ export function sessionsView({ sessions, closes, mic, firstPrice, now }: { sessi
   // Before the first price the ticker may not have been listed.
   const from = first >= 0 && firstPrice && firstPrice < all[0].date ? 0 : first
   const shown = first < 0 ? [] : all.slice(from).slice(-SHOWN_SESSIONS)
-  return { days: shown, proven, missing: shown.filter(({ state }) => state === 'missing').map(({ date }) => date) }
+  return { days: shown, proven, end, missing: shown.filter(({ state }) => state === 'missing').map(({ date }) => date) }
 }
 
 /** The sentence at the right of the chart. */
@@ -171,7 +175,7 @@ export function tickerStatuses(readings: TickerReadings, now: string): { statuse
   if (!view) unread.push('Sessions not known')
   else if (view.missing.length) statuses.push({ status: 'missing', label: view.missing.length === 1 ? `${dayText(view.missing[0], now)} price missing` : `${view.missing.length} prices missing` })
   else if (!view.days.length) unread.push(isWithoutPrices(readings, now) ? `No price stored in ${WINDOW_DAYS} days` : 'Sessions not known')
-  else if (!view.proven) unread.push('Sessions not verified')
+  else if (!view.proven || view.end !== null) unread.push('Sessions not verified')
   return { statuses, unread }
 }
 

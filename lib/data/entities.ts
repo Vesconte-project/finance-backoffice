@@ -1,4 +1,4 @@
-import { absent, code, count, flag, isCode, list, MalformedAnswer, nullable, row, text, UnavailableAnswer, type Reader } from '../answers/shape'
+import { absent, code, count, flag, isCode, list, MalformedAnswer, row, text, UnavailableAnswer, type Reader } from '../answers/shape'
 import type { RowRecord } from '../payload'
 
 // GET /v1/admin/analyst/entity-layer/*. The contract gives these answers no schema. `metadata`,
@@ -67,14 +67,14 @@ const readListing: Reader<Listing> = value => {
   return { symbol: symbolOf(item.symbol), exchange: absent(text)(item.exchange), country: absent(text)(item.country), method: absent(code)(item.attachMethod), confidence: absent(amount)(item.confidence), status: absent(code)(item.resolutionStatus) }
 }
 
-export type ReviewRow = { symbol: string; name: string | null; lei: string | null; reason: string | null; confidence: number | null; state: string | null }
+export type ReviewRow = { symbol: string; name: string | null; lei: string | null; reason: string | null; state: string | null }
 export type Reviews = { total: number; rows: ReviewRow[] }
 
 export const parseReviews = published((answer): Reviews => {
   if (!flag(answer.queueAvailable)) throw new UnavailableAnswer('The review queue could not be read.')
   return { total: count(answer.count), rows: list((value): ReviewRow => {
     const item = row(value)
-    return { symbol: symbolOf(item.symbol), name: absent(text)(item.candidateLegalName), lei: absent(text)(item.candidateLei), reason: absent(text)(item.reason), confidence: nullable(amount)(item.confidence ?? null), state: absent(code)(item.reviewState) }
+    return { symbol: symbolOf(item.symbol), name: absent(text)(item.candidateLegalName), lei: absent(text)(item.candidateLei), reason: absent(text)(item.reason), state: absent(code)(item.reviewState) }
   })(answer.rows) }
 })
 

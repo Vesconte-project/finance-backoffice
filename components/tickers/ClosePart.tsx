@@ -28,6 +28,7 @@ export default async function ClosePart({ symbol, readings, now }: { symbol: str
         {!days.length ? null : closes ? <PriceLine label={title} days={days} now={now} decimals={highest < 1 ? 4 : 2} />
           : <div><SessionStrip sessions={days} now={now} /><SessionKey sessions={days} /></div>}
         {sessions.state !== 'ok' ? <Unread form="line" name="Sessions" reading={sessions} />
+          : view?.end ? <p className={styles.quiet}>Expected sessions not known after {dayText(view.end, now)}. The published calendar of this exchange ends there.</p>
           : days.length && !view?.proven ? <p className={styles.quiet}>Sessions could not be checked. The exchange calendar is not known.</p> : null}
       </div>
     </PageSection>

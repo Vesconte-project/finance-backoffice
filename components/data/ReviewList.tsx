@@ -17,8 +17,7 @@ import styles from './Data.module.css'
 type ListProps = { filters: FilterSpec; actions: ReactNode; offset: number }
 const orNotRecorded = (value: ReactNode) => value ?? <MissingValue reason="not_recorded" />
 
-// The backend looks for the candidate, the confidence and the state where this queue does not keep
-// them, and a confidence of 0 arrives as null too. A null here does not say that nothing was recorded.
+// The backend does not say why the candidate or the state is null, so a null is not known.
 const reviewState = (state: string | null) => state === null ? null : stateName(state) ?? <StatusBadge status="unknown" />
 
 const REVIEW: Column<ReviewRow>[] = [
@@ -26,7 +25,6 @@ const REVIEW: Column<ReviewRow>[] = [
   { key: 'candidate', label: 'Candidate', phone: 'start', render: ({ name }) => name },
   { key: 'lei', label: 'LEI', width: 170, mono: true, phone: 'start', phoneLabel: 'LEI', hideBelow: 1000, render: ({ lei }) => orNotRecorded(lei) },
   { key: 'reason', label: 'Reason', width: 224, mono: true, phone: 'start', render: ({ reason }) => orNotRecorded(reason) },
-  { key: 'confidence', label: 'Confidence', width: 132, align: 'end', mono: true, phone: 'start', phoneLabel: 'Confidence', hideBelow: 840, render: ({ confidence }) => confidence },
   { key: 'state', label: 'State', width: 140, phone: 'badge', render: ({ state }) => reviewState(state) },
 ]
 
@@ -51,12 +49,12 @@ export function ReviewList({ review, filters, actions, offset }: ListProps & { r
 }
 
 /** The whole of what the table cuts or leaves out. */
-const ReviewPanel = ({ row: { symbol, name, lei, reason, confidence, state } }: { row: ReviewRow }) => (
+const ReviewPanel = ({ row: { symbol, name, lei, reason, state } }: { row: ReviewRow }) => (
   <SidePanel title={symbol}>
     <PanelSection title="Review">
       <FactList items={[
         { label: 'Candidate', value: name }, { label: 'LEI', value: lei, copy: lei ?? undefined, mono: true, missing: 'not_recorded' },
-        { label: 'Reason', value: reason, mono: true, missing: 'not_recorded' }, { label: 'Confidence', value: confidence, mono: true }, { label: 'State', value: reviewState(state) },
+        { label: 'Reason', value: reason, mono: true, missing: 'not_recorded' }, { label: 'State', value: reviewState(state) },
         ...(state !== null && !stateName(state) ? [{ label: 'State served', value: state, mono: true }] : []),
       ]} />
     </PanelSection>

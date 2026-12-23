@@ -1,11 +1,13 @@
-import { code, count, flag, list, MalformedAnswer, nullable, oneOf, optional, row, text, type Reader } from '../answers/shape'
+import { code, count, flag, instant, list, MalformedAnswer, nullable, oneOf, optional, row, text, type Reader } from '../answers/shape'
 import { month as monthRule, uuid } from '../admin-api/input'
 
 // GET /v1/admin/usage/monthly. The backend groups the customers, so that a small group is
 // never shown; nothing here adds up, splits or compares.
 
 export type CustomerUse = { month: string; metric: string; group: 'named' | 'other'; plan_key: string | null; plan_source: string | null; account_count: number; consumed_milli: number }
-export type CustomerMonth = { month: string; metric: string; status: 'available' | 'not_closed' | 'too_few_accounts' }
+export type CustomerMonth = { month: string; metric: string; status: 'available' | 'not_closed' | 'too_few_accounts'
+  /** Settled after the month, so in none of its rows. Null: not counted yet. Undefined on a backend that does not send it. */
+  late_consumed_milli?: number | null }
 export type CompanyWork = { month: string; metric: string; plan_key: string | null; plan_source: string | null; origin: 'customer' | 'internal' | 'platform'
   account_count: number; reserved_milli: number; consumed_milli: number; returned_milli: number; job_count: number }
 export type CompanyQuota = { month: string; metric: string; plan_key: string | null; plan_source: string | null; account_count: number; quota_milli: number; reserved_milli: number; consumed_milli: number }
@@ -16,7 +18,9 @@ export type MonthlyUsage = {
   provisional: boolean; environment_separated: boolean
   // Null on a backend that does not group the customers: its movements and quotas hold rows
   // of customers, so none of them goes on.
-  grouped: { threshold: number; customers: CustomerUse[]; months: CustomerMonth[]; work: CompanyWork[]; quotas: CompanyQuota[] } | null
+  grouped: { threshold: number; customers: CustomerUse[]; months: CustomerMonth[]; work: CompanyWork[]; quotas: CompanyQuota[]
+    /** The late work is counted up to here. Undefined on a backend that does not send it. */
+    lateUntil?: string } | null
   caps: InternalCap[]
 }
 
@@ -33,7 +37,7 @@ const readCustomer: Reader<CustomerUse> = value => {
 }
 const readCustomerMonth: Reader<CustomerMonth> = value => {
   const { item, common } = rowOf(value)
-  return { ...common, status: oneOf('available', 'not_closed', 'too_few_accounts')(item.status) }
+  return { ...common, status: oneOf('available', 'not_closed', 'too_few_accounts')(item.status), late_consumed_milli: optional(nullable(count))(item.late_consumed_milli) }
 }
 const readWork: Reader<CompanyWork> = value => {
   const { item, common } = rowOf(value)
@@ -60,7 +64,7 @@ export function parseMonthlyUsage(payload: unknown, asked: readonly string[]): M
   const threshold = answer.small_group_threshold
   const grouped = answer.customers === undefined || answer.customer_months === undefined || !Number.isSafeInteger(threshold) ? null : {
     threshold: count(threshold), customers: newestFirst(list(readCustomer)(answer.customers)), months: newestFirst(list(readCustomerMonth)(answer.customer_months)),
-    work: newestFirst(list(readWork)(answer.movements)), quotas: newestFirst(list(readQuota)(answer.quotas)),
+    work: newestFirst(list(readWork)(answer.movements)), quotas: newestFirst(list(readQuota)(answer.quotas)), lateUntil: optional(instant)(answer.late_counted_until),
   }
   if (grouped) {
     const key = ({ month, metric }: { month: string; metric: string }) => `${month} ${metric}`

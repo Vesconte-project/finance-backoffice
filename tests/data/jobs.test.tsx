@@ -12,7 +12,7 @@ import { writeWaits } from '@/components/ui/ConfirmDialog'
 import { OPERATIONS, permittedOperations } from '@/lib/admin-api/operations'
 import { parseDataOpsJob } from '@/lib/data-ops-jobs'
 import { copyJob, DOMAIN_OPTIONS, dryRunBody, dryRunErrors, dryRunHref, readDryRun } from '@/lib/data/dry-run'
-import { canDryRun, failureLines, hasError, jobParts, jobSentence, jobTitle, jobView, modeOf, targetOf, tookSeconds, withoutDataText, workerNote } from '@/lib/data/jobs'
+import { canDryRun, failureLines, hasError, jobParts, jobSentence, jobTitle, jobView, mayStillRun, modeOf, targetOf, tookSeconds, withoutDataText, workerNote } from '@/lib/data/jobs'
 
 const SENTINEL = 'SENTINEL-FREE-TEXT', NOW = '2026-12-22T09:02:00Z'
 const LIST = '/v1/admin/analyst/data-ops/rebuild-jobs', WRITE = '/api/admin/data-ops.jobs.create'
@@ -128,6 +128,23 @@ test('each state has its sentence, and a stale queued job is completed', () => {
   const stale = read({ status: 'queued', params: null, result: ended({ dry_run: true, preview }) })
   expect([jobView(stale).label, jobSentence(stale)]).toEqual(['Completed', 'A dry run does not count rows.'])
   expect(jobSentence(read())).toBe('Completed. The number of rows is not known.')
+})
+
+test('a failed job that received no data has ended, and one of unknown state may start', () => {
+  const none = read({ status: 'failed', error_message: `no_data: ${SENTINEL}` })
+  expect([jobSentence(none), mayStillRun(none), mayStillRun(read({ status: 'failed' })), mayStillRun(read())]).toEqual(['See what this job covers.', false, true, false])
+  expect(workerNote(read({ status: 'odd', error_message: SILENT }))).toBe('The worker did not answer in time. The job may still start.')
+})
+
+test('who asked is an internal id, and nothing else goes on', async () => {
+  const id = '3f0c2b1a-5d4e-4f60-8a7b-9c0d1e2f3a4b'
+  for (const [requested_by, words] of [[id, 'Requested by3f0c2b1a…3a4b'], [null, 'Requested byNot recorded'], [undefined, 'Requested byNot on this backend yet'], ['person@example.com', 'Requested byNot readable']]) {
+    for (const text of await bothTexts(job('one', { requested_by }))) {
+      expect(text).toContain(words)
+      expect(text).not.toContain('person@')
+    }
+    cleanup()
+  }
 })
 
 test('the parts are the ones of an ended write', () => {
@@ -405,11 +422,31 @@ test.each<[number, Sample, string]>([
   [401, { error: 'SESSION_NOT_ACCEPTED' }, 'The backend did not accept your session. Nothing was sent.'],
   [403, {}, `Ask the owner for this permission.${DRY_RUN_PERMISSION}`], [410, { message: 'gone' }, 'This domain can’t be repaired here.'],
   [422, { message: 'end_date is too old' }, 'The backend refused these settings.end_date is too old'], [400, { message: 'Administrative request was refused.' }, 'The backend refused these settings.'],
+  [422, { message: `scope_filter_required: ${SENTINEL}` }, 'The target needs a ticker, a region or dates that were not sent.'], [422, { message: `scope_filter_ignored: ${SENTINEL}` }, 'One of these settings does not go with this target.'],
+  [422, { message: `scope_not_supported: ${SENTINEL}` }, 'The backend does not take this target.'], [422, { message: `scope_date_invalid: ${SENTINEL}` }, 'One of the dates is not valid.'],
+  [422, { message: `scope_dates_reversed: ${SENTINEL}` }, 'The first day is after the last day.'], [409, { message: `retry_job_not_over: ${SENTINEL}` }, 'That job has not finished.'],
+  [422, { message: `new_code: ${SENTINEL}` }, 'The backend refused these settings.'],
 ])('a %i is a refusal that says why', async (status, body, text) => {
   write = answer(status, body)
   await showJobs(FULL)
   await userEvent.click(button('Start dry run'))
   await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe(`The request was refused${status === 403 ? 'You can’t start a dry run. ' : ''}${text}`))
+})
+
+test('a job that is already repeated leads to the other one', async () => {
+  const other = 'dataops-9c41e07b-5d4e-4f60-8a7b-9c0d1e2f3a4b'
+  write = answer(409, { message: `retry_already_requested: ${other} repeats this job. Retry that one or create a new job.` })
+  await showJobs(FULL)
+  await userEvent.click(button('Start dry run'))
+  await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe('The request was refusedAnother job already repeats this one.'))
+  expect(within(screen.getByRole('dialog')).getByRole('link', { name: 'Open job' }).getAttribute('href')).toBe(`/data/jobs/${other}`)
+})
+
+test('a second Enter opens the page of the job', async () => {
+  await showJobs('?selected=dry-1')
+  rows().find(row => row.textContent!.includes('MC.PA'))!.focus()
+  await userEvent.keyboard('{Enter}')
+  expect(router.push.mock.calls).toEqual([['/data/jobs/dry-1']])
 })
 
 test('a 429 waits before another click can send', async () => {

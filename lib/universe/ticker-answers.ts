@@ -77,10 +77,17 @@ export const parseCloses = (payload: unknown): Close[] =>
 
 // GET /v1/admin/analyst/data-ops/coverage
 
-export type Sessions = { calendar: string; days: { date: string; status: string }[] }
+/** `end`: the last session the exchange has published, when the days go past it. Nobody knows the ones after it. */
+export type Sessions = { calendar: string; days: { date: string; status: string }[]; end?: string | null }
+// The only reason that is read. Any other one is text, and does not go on.
+const CALENDAR_END = /^The published calendar of this exchange ends on (\d{4}-\d{2}-\d{2})\.$/
 export function parseSessions(payload: unknown): Sessions {
   const answer = row(payload)
-  return { calendar: code(answer.expected_calendar), days: list(value => ({ date: day(row(value).date), status: code(row(value).status) }))(answer.days) }
+  const days = list(value => {
+    const { date, status, reason } = row(value)
+    return { date: day(date), status: code(status), end: status === 'unknown' && typeof reason === 'string' ? CALENDAR_END.exec(reason)?.[1] ?? null : null }
+  })(answer.days)
+  return { calendar: code(answer.expected_calendar), days: days.map(({ date, status }) => ({ date, status })), end: days.find(({ end }) => end !== null)?.end ?? null }
 }
 
 // GET /v1/admin/tickers/lifecycle

@@ -4,6 +4,7 @@ import FactList from '@/components/ui/FactList'
 import MissingValue, { QuietFact } from '@/components/ui/MissingValue'
 import PageSection from '@/components/ui/PageSection'
 import PromptPanel from '@/components/ui/PromptPanel'
+import Timestamp from '@/components/ui/Timestamp'
 import type { Column } from '@/components/ui/table-view'
 import { metricName, planLabel, usualMetric } from '@/lib/customers/accounts'
 import { credits, monthName, type CompanyQuota, type CompanyWork, type CustomerMonth, type CustomerUse, type InternalCap, type MonthlyUsage } from '@/lib/customers/usage'
@@ -73,7 +74,7 @@ function adminRows({ month, per_admin_milli: most, by_admin: admins, by_admin_om
 const rowKey = (row: UsageRow & { plan_key: string | null; plan_source: string | null; group?: string; origin?: string }) => [row.month, row.metric, row.group ?? row.origin ?? '', row.plan_key, row.plan_source].join(' ')
 
 /** The four parts of the usage. `asked`: the months of the request, newest first. */
-export default function UsageSections({ usage, asked }: { usage: MonthlyUsage; asked: readonly string[] }) {
+export default function UsageSections({ usage, asked, now }: { usage: MonthlyUsage; asked: readonly string[]; now: string }) {
   const { grouped, caps } = usage
   const mixed = usage.environment_separated ? null : ' Test and live usage are not separated.'
   const capRows = asked.map(month => ({ month, cap: caps.find(cap => cap.month === month) }))
@@ -83,7 +84,9 @@ export default function UsageSections({ usage, asked }: { usage: MonthlyUsage; a
       {grouped ? <>
         <Customers rows={grouped.customers} months={grouped.months} threshold={grouped.threshold} />
         <p className={styles.notes}>
-          Use of the quota periods that end in the month, not of its calendar days. Work settled after the month ends is not included.
+          Use of the quota periods that end in the month, not of its calendar days. {grouped.months.some(({ late_consumed_milli: late }) => late !== undefined)
+            ? <>Work settled after the month ends is in no plan above{grouped.lateUntil ? <>, and is counted up to <Timestamp value={grouped.lateUntil} format="day" now={now} withYear /></> : null}.</>
+            : 'Work settled after the month ends is not included.'}
           {' '}Plans under {grouped.threshold} accounts are added up in Other, which can also include a larger plan.{mixed}
         </p>
       </> : <NotServed />}
@@ -127,13 +130,17 @@ function NotServed() {
 }
 
 function Customers({ rows, months, threshold }: { rows: readonly CustomerUse[]; months: readonly CustomerMonth[]; threshold: number }) {
-  const withheld = months.filter(({ status }) => status !== 'available')
+  const withheld = months.filter(({ status }) => status !== 'available'), late = months.filter(({ status, late_consumed_milli: late }) => status === 'available' && late !== undefined)
   const several = new Set(months.map(({ metric }) => metric)).size > 1
+  const label = (month: string, metric: string) => several ? `${monthName(month)}, ${metricName(metric).text}` : monthName(month)
+  const order = months.map(({ month, metric }) => label(month, metric))
   return <>
     {rows.length ? <DataTable embedded caption="Customer use by month, in credits. Accounts are the ones with a quota period that ends in the month." rows={rows} rowKey={rowKey} columns={customerColumns(rows)} /> : null}
-    {withheld.length ? <div className={rows.length ? styles.gap : undefined}><FactList labelWidth={96} items={withheld.map(({ month, metric, status }) => ({
-      label: several ? `${monthName(month)}, ${metricName(metric).text}` : monthName(month),
+    {late.length || withheld.length ? <div className={rows.length ? styles.gap : undefined}><FactList labelWidth={96} items={[...late.map(({ month, metric, late_consumed_milli: milli }) => ({
+      label: label(month, metric), value: <>Settled later: {milli === null || milli === undefined ? <MissingValue reason="not_known" label="Not counted yet" /> : <span className={styles.mono}>{credits(milli)}</span>}</>,
+    })), ...withheld.map(({ month, metric, status }) => ({
+      label: label(month, metric),
       value: status === 'not_closed' ? 'Not closed yet. Customer use is shown after the month ends.' : `Fewer than ${threshold} customer accounts. Not shown.`,
-    }))} /></div> : null}
+    }))].sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label))} /></div> : null}
   </>
 }

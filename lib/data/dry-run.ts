@@ -81,3 +81,23 @@ export function dryRunBody(values: DryRunValues, now: Clock): OperationInput<'da
         : { scope_type: 'whole_domain', ...dates },
   }
 }
+
+const REFUSALS = new Map([
+  ['scope_filter_required', 'The target needs a ticker, a region or dates that were not sent.'],
+  ['scope_filter_ignored', 'One of these settings does not go with this target.'],
+  ['scope_not_supported', 'The backend does not take this target.'],
+  ['scope_date_invalid', 'One of the dates is not valid.'],
+  ['scope_dates_reversed', 'The first day is after the last day.'],
+  ['retry_job_not_over', 'That job has not finished.'],
+  ['retry_already_requested', 'Another job already repeats this one.'],
+])
+
+/** The words for a refusal of 400, 409 or 422. The backend starts some with a code, which is not shown. Any other text is the detail. */
+export function refusedSettings(message: string): { words: string; detail?: string } {
+  const words = 'The backend refused these settings.', code = /^([a-z]+(?:_[a-z]+)+):/.exec(message)?.[1]
+  if (code) return { words: REFUSALS.get(code) ?? words }
+  // The fixed sentence of the server says nothing more than ours.
+  return /^Administrative request (?:was refused|failed)\.$/.test(message) ? { words } : { words, detail: message }
+}
+
+export const repeatingJob = (message: string): string | null => /^retry_already_requested: (dataops-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\b/.exec(message)?.[1] ?? null
