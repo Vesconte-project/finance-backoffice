@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
-import { useState } from 'react'
+import { Suspense, use, useEffect, useState } from 'react'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import userEvent from '@testing-library/user-event'
@@ -197,6 +197,16 @@ test('the server writes the whole shell, with the environment it was given', () 
   expect(html).not.toContain('Production')
 })
 
+test('the name of a page is whole, and only the one of an object can be cut', () => {
+  route.pathname = '/data/jobs'
+  const { rerender } = render(shell())
+  const path = () => screen.getByRole('navigation', { name: 'Breadcrumb' })
+  expect(path().hasAttribute('data-object')).toBe(false)
+  route.pathname = '/data/jobs/0d95ea94'
+  rerender(shell({ children: <h1>Prices</h1> }))
+  expect(path().hasAttribute('data-object')).toBe(true)
+})
+
 test('an environment that was not read is not known', () => {
   render(shell({ environment: null }))
   expect(within(screen.getByRole('banner')).getByText('Environment not known')).toBeTruthy()
@@ -344,6 +354,27 @@ test('Ctrl+K works from a field, and choosing a page goes there', async () => {
   expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Filter' }))
 })
 
+test('the page chosen in the search is marked in the navigation until it arrives', async () => {
+  // A transition of React lasts as long as what it suspends on, as the one of the router does.
+  let arrive!: () => void
+  const page = new Promise<string>(resolve => { arrive = () => resolve('System') })
+  let go!: (href: string) => void
+  function Page() {
+    const [read, setRead] = useState<Promise<string> | null>(null)
+    useEffect(() => { go = () => setRead(page) }, [])
+    return <p>{read ? use(read) : 'Home'}</p>
+  }
+  route.push.mockImplementation((href: string) => go(href))
+  render(<Suspense>{shell({ children: <Page /> })}</Suspense>)
+  const marked = () => [...document.querySelectorAll('[data-pending]')].map(node => node.parentElement!.textContent)
+  await userEvent.keyboard('{Control>}k{/Control}system')
+  await act(async () => { fireEvent.keyDown(document.activeElement!, { key: 'Enter' }) })
+  expect(marked()).toEqual(['System', 'Operations', 'Operations'])
+  await act(async () => arrive())
+  await vi.waitFor(() => expect(marked()).toEqual([]))
+  route.push.mockReset()
+})
+
 test('below 1200 px the button opens the drawer; Esc, a click outside and a link close it', async () => {
   narrow = true
   route.pathname = '/operations'
@@ -361,6 +392,11 @@ test('below 1200 px the button opens the drawer; Esc, a click outside and a link
   await user.click(document.querySelector('[data-drawer] > [aria-hidden="true"]')!)
   expect(isOpen()).toBe(false)
   await user.click(toggle)
+  // The link that was followed is marked in the drawer, so it stays until the page arrives.
+  const followed = document.querySelector('[data-form="full"] a[href="/data"]')!
+  followed.addEventListener('click', event => event.preventDefault())
+  await user.click(followed)
+  expect(isOpen()).toBe(true)
   route.pathname = '/data'
   rerender(shell())
   expect(isOpen()).toBe(false)

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, useTransition, type MouseEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { BrandLogo, BrandSymbol } from '@/components/brand/Brand'
@@ -13,7 +13,7 @@ import { storeSidebarCollapsed } from '@/lib/ui/sidebar'
 import { chooseTheme, currentTheme } from '@/lib/ui/theme'
 import { ACCOUNT_ROUTE, locate, visibleNavigation, type NavigationCounts } from './navigation'
 import ShellProvider, { newestCounts, newestSources, useShellState } from './ShellContext'
-import SidebarNav, { TabBar } from './SidebarNav'
+import SidebarNav, { Pending, TabBar } from './SidebarNav'
 import StatusBar, { type SourceReading } from './StatusBar'
 import TopBar from './TopBar'
 import { useClock } from './useClock'
@@ -67,6 +67,8 @@ function Shell({
   const drawerOpener = useRef<Element | null>(null)
   const [collapsed, setCollapsed] = useState(initialCollapsed)
   const [searching, setSearching] = useState(false)
+  const [found, setFound] = useState<string | null>(null)
+  const [opening, startOpening] = useTransition()
   // The drawer belongs to the page it was opened on, so going to another one closes it.
   const [drawerPath, setDrawerPath] = useState<string | null>(null)
   const narrow = useSyncExternalStore(subscribeToWidth, isNarrow, () => false)
@@ -75,6 +77,8 @@ function Shell({
   const drawerOpen = narrow && drawerPath === pathname
 
   const location = locate(pathname)
+  const goingTo = opening && found !== null ? found.split(/[?#]/)[0] : null
+  const going = goingTo === null ? null : locate(goingTo)
   const groups = useMemo(() => visibleNavigation(permissions), [permissions])
   const layout = page.layout ?? { counts: layoutCounts, sources: layoutSources, at: serverNow }
   const counts = newestCounts(layout, page.counts)
@@ -90,9 +94,15 @@ function Shell({
     setDrawerPath(null)
   }
 
-  // Also for the link of the page on screen, which changes no route.
-  function closeAfterLink(event: MouseEvent) {
-    if (event.target instanceof Element && event.target.closest('a')) closeDrawer()
+  // Another page closes it when it arrives, and until then its link is marked. This one changes no route.
+  function closeOnThisPage(event: MouseEvent) {
+    const link = event.target instanceof Element ? event.target.closest('a') : null
+    if (link?.getAttribute('href') === pathname) closeDrawer()
+  }
+
+  function openFound(href: string) {
+    setFound(href)
+    startOpening(() => router.push(href))
   }
 
   function toggleSidebar() {
@@ -152,19 +162,21 @@ function Shell({
     <>
       <a className={styles.skip} href="#content" inert={drawerOpen}>Skip to content</a>
       <div className={styles.shell} data-collapsed={collapsed || undefined} data-drawer={drawerOpen || undefined}>
-        <aside ref={drawer} id={drawerId} className={styles.sidebar} aria-label="Navigation" onClick={closeAfterLink}>
+        <aside ref={drawer} id={drawerId} className={styles.sidebar} aria-label="Navigation" onClick={closeOnThisPage}>
           <div className={styles.brand}>
             <Link href="/" className={styles.home} aria-label="Vesconte Backoffice, home">
               <span className={styles.logo}><BrandLogo decorative /></span>
               <span className={styles.symbol}><BrandSymbol decorative /></span>
               <span className={styles.product}>Backoffice</span>
+              <Pending />
             </Link>
             <IconButton icon="close" label="Close navigation" className={styles.close} onClick={closeDrawer} />
           </div>
-          <SidebarNav groups={groups} counts={counts} location={location} />
+          <SidebarNav groups={groups} counts={counts} location={location} going={going} />
           <Link href={ACCOUNT_ROUTE} className={styles.account} aria-label={accountName ? `${accountName}, your account` : 'Your account'} aria-current={pathname === ACCOUNT_ROUTE ? 'page' : undefined}>
             <span className={styles.initials}>{initialsOf(accountName) ?? <Icon name="customers" size={13} />}</span>
             <span className={styles.name}>{accountName ?? 'Your account'}</span>
+            <Pending going={goingTo === ACCOUNT_ROUTE} />
           </Link>
         </aside>
         {drawerOpen ? <div className={styles.scrim} aria-hidden="true" onClick={closeDrawer} /> : null}
@@ -179,10 +191,10 @@ function Shell({
         <div className={styles.bottom} inert={drawerOpen}>
           <StatusBar sources={sources} now={now} shortcuts={[...page.shortcuts, { keys: ['['], label: 'sidebar' }, { keys: ['Ctrl K'], label: 'search' }]} />
         </div>
-        <TabBar groups={groups} counts={counts} location={location} drawerOpen={drawerOpen} drawerId={drawerId} onMore={toggleSidebar} />
+        <TabBar groups={groups} counts={counts} location={location} going={going} drawerOpen={drawerOpen} drawerId={drawerId} onMore={toggleSidebar} />
       </div>
       <CommandPalette
-        open={searching} onClose={() => setSearching(false)} onNavigate={href => router.push(href)}
+        open={searching} onClose={() => setSearching(false)} onNavigate={openFound}
         pages={palettePages} loadIndex={loadIndex} placeholder={searchLabel}
       />
     </>

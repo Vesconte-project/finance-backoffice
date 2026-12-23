@@ -92,6 +92,13 @@
   background: color-mix(in srgb, var(--surface) 60%, var(--bg));
 }
 
+/* As in the list of pages: followed, and its page is on its way. */
+:is(.home, .account):has([data-pending]) {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 2px 0 var(--line-control);
+}
+
 .account[aria-current] {
   background: var(--surface);
   color: var(--text);

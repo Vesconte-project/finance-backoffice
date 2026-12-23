@@ -11,6 +11,8 @@ type NavigationProps = {
   groups: readonly NavigationGroup[]
   counts: NavigationCounts
   location: Location
+  /** Where the search is taking the person, until that page arrives. */
+  going?: Location | null
 }
 
 const problemWord = (entry: Pick<NavigationEntry, 'problem'>, count: number) =>
@@ -47,13 +49,13 @@ function Badge({ group, counts }: { group: NavigationGroup; counts: NavigationCo
   )
 }
 
-/** Inside a link that was followed, until its page arrives: the styles mark that link. */
-function Pending() {
-  return useLinkStatus().pending ? <span hidden data-pending="" /> : null
+/** Inside a link that was followed, until its page arrives: the styles mark that link. `going`: the search leads there. */
+export function Pending({ going = false }: { going?: boolean }) {
+  return useLinkStatus().pending || going ? <span hidden data-pending="" /> : null
 }
 
 /** Both forms are in the page and CSS shows one, because the server does not know the width. */
-export default function SidebarNav({ groups, counts, location }: NavigationProps) {
+export default function SidebarNav({ groups, counts, location, going }: NavigationProps) {
   return (
     <nav className={styles.nav} aria-label="Main">
       <div className={styles.full} data-form="full">
@@ -61,7 +63,7 @@ export default function SidebarNav({ groups, counts, location }: NavigationProps
           <section key={group.label} className={styles.group}>
             {group.direct ? (
               <Link href={group.entries[0].href} className={styles.direct} aria-current={current(group.entries[0], location)}>
-                <Icon name={group.icon} />{group.label}<Counts entry={group.entries[0]} count={counts[group.entries[0].href]} /><Pending />
+                <Icon name={group.icon} />{group.label}<Counts entry={group.entries[0]} count={counts[group.entries[0].href]} /><Pending going={going?.entry?.href === group.entries[0].href} />
               </Link>
             ) : (
               <>
@@ -70,7 +72,7 @@ export default function SidebarNav({ groups, counts, location }: NavigationProps
                   {group.entries.map(entry => (
                     <li key={entry.href}>
                       <Link href={entry.href} className={styles.link} aria-current={current(entry, location)}>
-                        <span>{entry.label}</span><Counts entry={entry} count={counts[entry.href]} /><Pending />
+                        <span>{entry.label}</span><Counts entry={entry} count={counts[entry.href]} /><Pending going={going?.entry?.href === entry.href} />
                       </Link>
                     </li>
                   ))}
@@ -84,7 +86,7 @@ export default function SidebarNav({ groups, counts, location }: NavigationProps
         {groups.map(group => (
           <li key={group.label}>
             <Link href={group.entries[0].href} className={styles.icon} title={group.label} aria-current={currentGroup(group, location)}>
-              <Icon name={group.icon} /><VisuallyHidden>{group.label}</VisuallyHidden><Badge group={group} counts={counts} /><Pending />
+              <Icon name={group.icon} /><VisuallyHidden>{group.label}</VisuallyHidden><Badge group={group} counts={counts} /><Pending going={going?.group?.label === group.label} />
             </Link>
           </li>
         ))}
@@ -94,18 +96,18 @@ export default function SidebarNav({ groups, counts, location }: NavigationProps
 }
 
 /** The bottom bar of a phone. */
-export function TabBar({ groups, counts, location, drawerOpen, drawerId, onMore }:
+export function TabBar({ groups, counts, location, going, drawerOpen, drawerId, onMore }:
   NavigationProps & { drawerOpen: boolean; drawerId: string; onMore: () => void }) {
   return (
     <nav className={styles.tabs} aria-label="Sections">
       {groups.filter(group => group.tab).map(group => (
         <Link key={group.label} href={group.entries[0].href} className={styles.tab} aria-current={currentGroup(group, location)}>
-          <Icon name={group.icon} size={19} />{group.label}<Badge group={group} counts={counts} /><Pending />
+          <Icon name={group.icon} size={19} />{group.label}<Badge group={group} counts={counts} /><Pending going={going?.group?.label === group.label} />
         </Link>
       ))}
       {/* The groups without a tab are behind it. */}
       <button type="button" className={styles.tab} aria-current={location.group && !location.group.tab ? 'true' : undefined} aria-expanded={drawerOpen} aria-controls={drawerId} onClick={onMore}>
-        <Icon name="menu" size={19} />More
+        <Icon name="menu" size={19} />More{going?.group && !going.group.tab ? <span hidden data-pending="" /> : null}
       </button>
     </nav>
   )

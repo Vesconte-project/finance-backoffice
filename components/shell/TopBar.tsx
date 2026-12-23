@@ -33,7 +33,12 @@ export default function TopBar({
         <Icon name="search" /><span className={styles.searchLabel}>{searchLabel}</span><Kbd>Ctrl K</Kbd>
       </button>
       <Hours now={now} />
-      <span className={styles.environment}>{environment?.trim() ? environment : <MissingValue reason="not_known" label="Environment not known" />}</span>
+      <span className={styles.environment}>
+        {environment?.trim() ? environment : <>
+          <span className={styles.long}><MissingValue reason="not_known" label="Environment not known" /></span>
+          <span className={styles.short} aria-hidden="true"><MissingValue reason="not_known" label="Env. not known" /></span>
+        </>}
+      </span>
       <IconButton icon="theme" label="Switch theme" className={styles.theme} onClick={onToggleTheme} />
     </header>
   )
@@ -52,7 +57,7 @@ function Breadcrumb({ pathname, location: { group, entry, object } }: Pick<TopBa
   const last = object ?? entry?.label ?? (isAccount ? 'Account' : 'Backoffice')
   const Last = isAccount || (entry && object === null && entry.href !== '/') ? 'h1' : 'span'
   return (
-    <nav className={styles.breadcrumb} aria-label="Breadcrumb">
+    <nav className={styles.breadcrumb} data-object={object === null ? undefined : ''} aria-label="Breadcrumb">
       {steps.map(step => <span key={step.key} className={styles.step}>{step}<span className={styles.slash} aria-hidden="true">/</span></span>)}
       <Last className={styles.last} aria-current="page">{last}</Last>
     </nav>

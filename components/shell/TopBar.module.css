@@ -12,13 +12,19 @@
   display: none;
 }
 
+/* The name of a page is never cut. The one of an object can be, after the search gave its room. */
 .breadcrumb {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 7px;
   min-width: 0;
   color: var(--text-muted);
   white-space: nowrap;
+}
+
+.breadcrumb[data-object] {
+  flex: 0 1 auto;
 }
 
 .step {
@@ -44,10 +50,11 @@
 
 .search {
   display: flex;
-  flex: 0 1 320px;
+  flex: 0 1000 320px;
   align-items: center;
   gap: 8px;
   width: auto;
+  min-width: 72px;
   height: 30px;
   margin-left: auto;
   padding: 0 6px 0 10px;
@@ -84,7 +91,8 @@
 }
 
 .environment {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 180px;
   overflow: hidden;
   padding: 1px 7px;
@@ -97,8 +105,13 @@
 }
 
 .environment:has([data-missing]) {
+  flex: none;
   padding: 0;
   border: 0;
+}
+
+.short {
+  display: none;
 }
 
 @media (max-width: 1199px) {
@@ -141,6 +154,7 @@
     flex: none;
     justify-content: center;
     width: 44px;
+    min-width: 0;
     height: 44px;
     padding: 0;
     border: 0;
@@ -154,5 +168,18 @@
 
   .environment {
     max-width: 40vw;
+  }
+
+  .short {
+    display: inline;
+  }
+
+  /* Still read aloud in full. */
+  .long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
