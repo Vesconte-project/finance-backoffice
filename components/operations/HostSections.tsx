@@ -39,7 +39,7 @@ function HostPart<T>({ part, section, now, children }: { part: SystemPart; secti
 // On a phone the names are long, so nothing goes beside them.
 const unitColumns = (now: string): Column<FailedUnit>[] => [
   { key: 'state', label: 'State', width: 110, phone: 'start', phoneLabel: '', render: () => <StatusBadge status="failed" /> },
-  { key: 'unit', label: 'Unit', mono: true, rowHeader: true, phone: 'title', render: ({ unit }) => unit === 'unknown' ? <MissingValue reason="not_known" /> : unit },
+  { key: 'unit', label: 'Unit', mono: true, rowHeader: true, wrap: true, phone: 'title', render: ({ unit }) => unit === 'unknown' ? <MissingValue reason="not_known" /> : unit },
   { key: 'since', label: 'Since', width: 140, mono: true, phone: 'start', phoneLabel: 'Since', render: ({ since }) => <Timestamp value={since} format="time" now={now} missing="not_recorded" /> },
 ]
 
@@ -86,7 +86,7 @@ function Expected({ release, now }: { release: Release; now: string }) {
 
 const releaseColumns = (now: string): Column<Release>[] => [
   { key: 'state', label: 'State', width: 174, phone: 'badge', render: ({ status }) => <State state={releaseState(status)} /> },
-  { key: 'component', label: 'Component', strong: true, rowHeader: true, phone: 'title', render: ({ component }) => component },
+  { key: 'component', label: 'Component', strong: true, rowHeader: true, wrap: true, phone: 'title', render: ({ component }) => component },
   { key: 'commit', label: 'Commit', width: 108, phone: 'start', phoneLabel: 'Commit', render: ({ component, commit, generation }) => <Commit sha={commit} subject={`Commit of ${component}, generation ${generation}`} /> },
   { key: 'generation', label: 'Generation', width: 100, hideBelow: 720, mono: true, phone: 'start', phoneLabel: 'Generation', render: ({ generation }) => generation },
   { key: 'at', label: 'Reported', width: 96, mono: true, phone: 'start', phoneLabel: 'Reported', render: ({ at }) => <Timestamp value={at} format="time" now={now} /> },
@@ -95,7 +95,7 @@ const releaseColumns = (now: string): Column<Release>[] => [
 
 const componentColumns: Column<Component>[] = [
   { key: 'state', label: 'State', width: 206, phone: 'start', phoneLabel: '', render: component => <State state={matchState(component)} /> },
-  { key: 'component', label: 'Component', strong: true, rowHeader: true, phone: 'title', render: ({ component }) => component },
+  { key: 'component', label: 'Component', strong: true, rowHeader: true, wrap: true, phone: 'title', render: ({ component }) => component },
   { key: 'active', label: 'Active', width: 104, phone: 'start', phoneLabel: 'Active', render: ({ component, active }) => <Commit sha={active} subject={`Active commit of ${component}`} /> },
   { key: 'receipt', label: 'Receipt', width: 104, phone: 'start', phoneLabel: 'Receipt', render: ({ component, receipt }) => <Commit sha={receipt} subject={`Receipt commit of ${component}`} /> },
   { key: 'result', label: 'Receipt says', width: 154, render: ({ receiptStatus }) => receiptStatus ? <State state={releaseState(receiptStatus)} /> : <MissingValue reason="not_recorded" /> },

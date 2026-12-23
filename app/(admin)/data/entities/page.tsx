@@ -4,7 +4,6 @@ import ReadAgain from '@/components/data/ReadAgain'
 import { ReviewList, SourceList } from '@/components/data/ReviewList'
 import { FoundList, UnresolvedList } from '@/components/data/UnresolvedList'
 import { WaitAndRead } from '@/components/data/Unread'
-import styles from '@/components/data/Data.module.css'
 import { requireAdminUser } from '@/lib/admin-auth'
 import { parseEntities, parseEntitySources, parseReviews, parseTail } from '@/lib/data/entities'
 import { readState, type ReadState } from '@/lib/ops/read'
@@ -26,11 +25,11 @@ export default async function EntitiesPage({ searchParams }: { searchParams: Pro
     const count = tail.state === 'ok' && tail.data.published ? tail.data.unresolved : null
     const segments = { param: 'view', label: 'View', options: [{ value: 'unresolved', label: 'Unresolved', count }, { value: 'review', label: 'Review queue' }, { value: 'sources', label: 'Sources' }] }
     return (
-      <div className={styles.entities}>
+      <>
         <ShellData sources={[answerSource('unresolved', 'Unresolved', tail), answerSource(label.toLowerCase(), label, other)]} />
         <WaitAndRead readings={[tail, other]} />
         {list(other, segments, tail)}
-      </div>
+      </>
     )
   }
 

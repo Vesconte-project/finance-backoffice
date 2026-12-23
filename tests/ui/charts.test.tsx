@@ -64,8 +64,8 @@ test('a night with unknown states, times or window never looks complete', () => 
   expect(text('New state')).toBe('New stateNot verified')
   expect(container.querySelector('[data-state="unverified"]')).toBeNull()
   expect(text('No end')).toBe('No endNot known')
-  expect(text('No start')).toBe('No startTime not knownFailed')
-  expect(text('Yesterday')).toBe('YesterdayOutside this windowMon 11:52')
+  expect(text('No start')).toBe('No startTime not knownNot knownFailed')
+  expect(text('Yesterday')).toBe('YesterdayOutside this windowOutsideMon 11:52')
   expect(text('No runs')).toBe('No runsNot known')
   expect(screen.getByRole('img', { name: 'Last run not known' })).toBeTruthy()
   expect(screen.queryByRole('img', { name: 'No runs' })).toBeNull()
@@ -80,6 +80,17 @@ test('a run in progress and a closer word keep their own text', () => {
     { key: 'c', label: 'Sources', runs: [{ state: 'failed', start: '2026-12-21T23:10:00Z', end: '2026-12-21T23:32:00Z' }] },
   ])
   expect(screen.getAllByRole('listitem').map(row => row.textContent)).toEqual(['SourcesFailed 23:32', 'EarningsRunning', 'FXCancelled'])
+})
+
+test('an hour leaves by halves, so the ones that stay are evenly apart', () => {
+  const { container } = night([])
+  const hours = [...container.querySelectorAll<HTMLElement>('[style*="--share-width"]')]
+  const share = (text: string) => Number(hours.find(node => node.textContent === text)!.style.getPropertyValue('--share-width'))
+  expect(hours.map(node => node.textContent)).toEqual(['18:00', '21:00', '00:00', '03:00', '06:00', '09:00'])
+  expect([share('21:00'), share('03:00'), share('09:00')]).toEqual([share('21:00'), share('21:00'), share('21:00')])
+  expect([share('00:00') / share('21:00'), share('06:00') / share('21:00')].map(Math.round)).toEqual([2, 4])
+  // The first one stays at any width.
+  expect(share('18:00')).toBeGreaterThan(100)
 })
 
 test('a run that has only a word draws nothing', () => {

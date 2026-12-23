@@ -38,7 +38,7 @@ export default async function Lead({ now, columns }: { now: string; columns: Col
 
 function Problems({ answer, now }: { answer: OpsPipelines; now: string }) {
   const problems = homeProblems(answer, new Date(now))
-  if (!problems.length) return <div className={styles.band}><PromptPanel tone="empty" label="Pipelines" title="Nothing needs attention here" description="This covers pipelines only. The rest is below." /></div>
+  if (!problems.length) return <div className={styles.band}><PromptPanel size="short" tone="empty" label="Pipelines" title="Nothing needs attention here" description="This covers pipelines only. The rest is below." /></div>
   return (
     <ProblemList items={problems.map(({ since: { at, served }, step: { label, href }, ...problem }) => ({
       ...problem,

@@ -79,6 +79,7 @@ export default function ListFrame({
   const focusNext = useRef<{ to: 'panel' } | { to: 'row'; key: string | null; opener: Element | null } | { to: 'list' } | null>(null)
   const opener = useRef<Element | null>(null)
 
+  const hasToolbar = Boolean(spec.search || spec.selects?.length || spec.checks?.length || spec.segments || toolbarActions)
   const values = readFilters(spec, { get })
   const filtered = activeFilters(spec, values).length > 0
   // Rows from the server belong to the address, not to a change still on its way.
@@ -177,6 +178,15 @@ export default function ListFrame({
     target?.scrollIntoView?.({ block: 'nearest' })
   })
 
+  // The filters take a second line where they do not fit, and the header of the table stays below them.
+  useEffect(() => {
+    const list = root.current, toolbar = list?.querySelector<HTMLElement>('[data-work] > [role="search"]')
+    if (!list || !toolbar || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => list.style.setProperty('--toolbar-size', `${toolbar.offsetHeight}px`))
+    observer.observe(toolbar)
+    return () => observer.disconnect()
+  }, [hasToolbar])
+
   // Over the table, the panel hides controls that Tab would still reach. It hides others after each
   // change of the list, so they are measured again.
   useEffect(() => {
@@ -217,7 +227,6 @@ export default function ListFrame({
     ...(open ? [{ keys: ['Escape'], label: 'close detail' }] : []),
   ])
 
-  const hasToolbar = Boolean(spec.search || spec.selects?.length || spec.checks?.length || spec.segments || toolbarActions)
   const shownValues = spec.search ? { ...values, [spec.search.param]: get(spec.search.param) ?? '' } : values
 
   // The button that was pressed leaves with the message.

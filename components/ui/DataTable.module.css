@@ -37,7 +37,18 @@
 }
 
 .table[data-embedded] {
-  --edge: 0;
+  --edge: 0px;
+}
+
+/* Room for the mark of the open row. The words stay in line with the title of the section. */
+@media (min-width: 768px) {
+  .frame[data-selectable] {
+    margin-inline: -16px;
+  }
+
+  .frame[data-selectable] .table {
+    --edge: 16px;
+  }
 }
 
 /* The width asked for, or a share of what the name of the row leaves. A percentage here would count as no width. */
@@ -45,6 +56,13 @@
   --width: 0;
 
   width: min(var(--width) * 1px, (100cqi - var(--keep) * 1px) * var(--width) / var(--sum));
+}
+
+/* The room at the end is not taken from the last column. */
+@media (min-width: 768px) {
+  .frame[data-selectable] .table col[data-shrinks]:last-child {
+    width: calc(16px + min(var(--width) * 1px, (100cqi - 32px - var(--keep) * 1px) * var(--width) / var(--sum)));
+  }
 }
 
 .table caption {
@@ -84,6 +102,14 @@
 /* Its label is whole: an ellipsis after it would say that a value was cut. */
 .table :is(th, td):has([data-missing]) {
   text-overflow: clip;
+}
+
+/* No panel has the whole value, so it takes more lines instead of being cut. */
+.table .row > [data-wrap] {
+  padding-block: 4px;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .table thead th {
@@ -356,10 +382,12 @@
 
   .table:not([data-layout='table']) .group th {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    height: 32px;
-    padding: 0 16px;
-    overflow: hidden;
+    height: auto;
+    min-height: 32px;
+    padding: 6px var(--edge);
+    white-space: normal;
   }
 
   .table:not([data-layout='table']) .row {
@@ -368,11 +396,20 @@
     border-bottom: 1px solid var(--line-soft);
   }
 
+  /* Nothing is cut here: what does not fit takes another line. */
   .table:not([data-layout='table']) .row > * {
-    height: 22px;
+    height: auto;
+    min-height: 22px;
     padding: 0;
+    overflow: visible;
     border: 0;
     line-height: 22px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .table:not([data-layout='table']) .row [data-status] {
+    white-space: normal;
   }
 
   .table .row > [data-phone='hidden'] {
@@ -409,7 +446,7 @@
 
   .table[data-layout='card'] .row {
     grid-auto-flow: row dense;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) fit-content(60%);
     column-gap: 12px;
   }
 
@@ -445,12 +482,9 @@
 
   .table[data-layout='rail'] .row > * {
     grid-column: 2;
-    height: auto;
     min-height: 21px;
     line-height: 21px;
-    overflow-wrap: anywhere;
     text-align: left;
-    white-space: normal;
   }
 
   .table[data-layout='rail'] .row > [data-phone='rail'] {
@@ -536,8 +570,8 @@
   }
 
   .table[data-layout='strip'] .row > [data-phone='strip'] {
-    overflow: visible;
     font-size: 11.5px;
+    white-space: nowrap;
   }
 
   .table[data-layout='strip'] [data-phone='strip'] [data-status] {

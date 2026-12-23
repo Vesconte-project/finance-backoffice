@@ -120,6 +120,7 @@ export default function DataTableView({
     'data-hide': column.hideBelow,
     'data-phone': column.phone,
     'data-align': column.align,
+    'data-wrap': column.wrap || undefined,
   })
 
   const header = (column: ColumnView) => {
@@ -180,7 +181,7 @@ export default function DataTableView({
   )
 
   return (
-    <div className={styles.frame} data-embedded={embedded || undefined}>
+    <div className={styles.frame} data-embedded={embedded || undefined} data-selectable={(embedded && onSelect !== undefined) || undefined}>
       <table
         className={styles.table}
         role={interactive ? 'grid' : 'table'}

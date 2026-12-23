@@ -21,14 +21,14 @@ function planColumns<Row extends UsageRow>(rows: readonly Row[], label: (row: Ro
   const several = !rows.every(row => usualMetric(row.metric))
   return [
     ...(several ? [] : [{ key: 'metric', label: 'Metric', width: 124, hideBelow: 1000, phone: 'hidden', render: row => <MetricName metric={row.metric} /> } satisfies Column<Row>]),
-    { key: 'plan', label: several ? 'Plan, metric' : 'Plan', phone: 'badge', render: row => <span className={styles.beside}>{label(row)}{several ? <>, <MetricName metric={row.metric} /></> : null}</span> },
+    { key: 'plan', label: several ? 'Plan, metric' : 'Plan', wrap: true, phone: 'badge', render: row => <>{label(row)}{several ? <>, <MetricName metric={row.metric} /></> : null}</> },
   ]
 }
 /** Whole up to 9,999,999.999. The last column of a table has less space after it. */
 const AMOUNT = 134, LAST_AMOUNT = 104
 const recordedPlan = (row: { plan_key: string | null; plan_source: string | null }) => planLabel(row.plan_key, row.plan_source)
 const amount = <Row,>(key: string, label: string, milli: (row: Row) => number, phone?: (row: Row) => string): Column<Row> => ({ key, label, width: AMOUNT, align: 'end', mono: true,
-  ...(phone ? { phone: 'start', phoneLabel: '' } : { phone: 'hidden' }), render: row => phone ? <><span className={styles.wide}>{credits(milli(row))}</span><span className={`${styles.phone} ${styles.whole}`}>{phone(row)}</span></> : credits(milli(row)) })
+  ...(phone ? { phone: 'start', phoneLabel: '' } : { phone: 'hidden' }), render: row => phone ? <><span className={styles.wide}>{credits(milli(row))}</span><span className={styles.phone}>{phone(row)}</span></> : credits(milli(row)) })
 
 const customerColumns = (rows: readonly CustomerUse[]): Column<CustomerUse>[] => [
   month, ...planColumns(rows, row => row.group === 'other' ? 'Other' : recordedPlan(row)),

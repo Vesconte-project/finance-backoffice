@@ -26,8 +26,8 @@ export default function FactList({ items, labelWidth = 112 }: FactListProps) {
         <div key={label} className={styles.row}>
           <dt className={styles.label}>{label}</dt>
           <dd className={styles.value}>
-            {isMissing(value) ? <MissingValue reason={missing} /> : <span className={cn(styles.text, mono && styles.mono)}>{value}</span>}
-            {copy && !isMissing(value) ? <CopyButton text={copy} subject={label} /> : null}
+            {isMissing(value) ? <span className={styles.text}><MissingValue reason={missing} /></span> : <span className={cn(styles.text, mono && styles.mono)}>{value}</span>}
+            {copy && !isMissing(value) ? <span className={styles.copy}><CopyButton text={copy} subject={label} /></span> : null}
           </dd>
         </div>
       ))}

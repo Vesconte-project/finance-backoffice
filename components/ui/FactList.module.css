@@ -1,36 +1,45 @@
 .list {
   --fact-label: 112px;
-  --fact-row: 26px;
+  --fact-space: 4px;
 
   margin: 0;
 }
 
 .list[data-label-width='96'] {
   --fact-label: 96px;
-  --fact-row: 28px;
+  --fact-space: 5px;
 }
 
 .row {
   display: grid;
   grid-template-columns: var(--fact-label) minmax(0, 1fr);
+  /* The label goes with the first line of the value. */
+  align-items: baseline;
 }
 
 .label,
 .value {
-  display: flex;
-  align-items: center;
-  min-height: var(--fact-row);
   margin: 0;
+  padding-block: var(--fact-space);
 }
 
 .label {
+  padding-right: 8px;
   color: var(--text-muted);
 }
 
 .value {
-  flex-wrap: wrap;
-  gap: 2px 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   min-width: 0;
+}
+
+/* The button is taller than a line: its middle goes with the first one. */
+.copy {
+  display: flex;
+  flex: none;
+  margin-block: -4px;
 }
 
 .text {
@@ -38,7 +47,7 @@
   overflow-wrap: anywhere;
 }
 
-.text:has(> [data-status], > time) {
+.text:has(> [data-status], > [data-missing], > time) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -48,4 +57,14 @@
 .mono {
   font-family: var(--font-mono);
   font-size: 12px;
+}
+
+@media (max-width: 767px) {
+  .row:has(.copy) {
+    padding-block: 9px;
+  }
+
+  .copy {
+    margin-block: -12px;
+  }
 }

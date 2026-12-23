@@ -81,27 +81,3 @@
   align-items: center;
   gap: 2px 8px;
 }
-
-/* The page has no panel, so the name of a row is whole. */
-.page tbody th[scope='row'] {
-  height: auto;
-  padding-block: 4px;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-
-/* A line of a card is lower than a button that a finger can press. */
-@media (max-width: 767px) {
-  tr > td:has(> .commit) {
-    height: 44px !important;
-    line-height: 44px !important;
-  }
-
-  .page tbody th[scope='row'] {
-    height: auto !important;
-  }
-
-  .commit {
-    vertical-align: middle;
-  }
-}

@@ -20,11 +20,11 @@ export default function Queues({ quality, now }: { quality: Quality; now: string
     <>
       <PartNotice name="The price queue" section={queue} date={prices?.observedAt ? dayText(now)(prices.observedAt) : null} />
       <PartNotice name="The yearly history" section={history} />
-      <div className={styles.facts}><FactList items={[
+      <FactList items={[
         ...queueFacts(prices, queue.state, now),
         { label: 'Years failing twice', value: history.state === 'read' ? <Years history={history.data} /> : <Unknown state={history.state} /> },
         { label: 'Groups not judged', value: groups ? <Groups groups={groups} /> : <Unknown state={coverage.state} /> },
-      ]} /></div>
+      ]} />
     </>
   )
 }

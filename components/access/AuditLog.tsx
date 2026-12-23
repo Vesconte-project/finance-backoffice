@@ -60,7 +60,7 @@ const columns = (me: string): Column<AuditItem>[] => [
 const list = { caption: 'Audit log, newest first', mode: 'server', rowKey: (item: AuditItem) => item.id } as const
 
 export function AuditLoading() {
-  return <div className={styles.audit}><ListPage {...list} state="loading" filters={auditFilters({})} rows={[]} columns={columns('')} empty={null} /></div>
+  return <ListPage {...list} state="loading" filters={auditFilters({})} rows={[]} columns={columns('')} empty={null} />
 }
 
 function Strip({ asked, dates }: { asked: AuditSearch; dates: AuditRequest['dates'] }) {
@@ -93,14 +93,14 @@ export default function AuditLog({ asked, request, now, me, page, prompt }: Audi
   // The window of the first page goes on to the next ones.
   const window = page ?? { from: String(asked.from ?? ''), to: String(asked.to ?? '') }
   return (
-    <div className={styles.audit}><ListPage
+    <ListPage
       {...list} filters={auditFilters(asked)} rows={items} columns={columns(me)} panel={item => <Detail item={item} asked={asked} now={now} me={me} />}
       groupOf={item => utcDay(item.created_at)} groups={[...new Set(items.map(item => utcDay(item.created_at)))].map(day => ({ key: day, label: dayLabel(day, now), count: false }))}
       notices={<Strip asked={asked} dates={request.dates} />}
       // The words of this list, in the place of the general ones.
       failed={prompt ?? (items.length === 0 && !request.deep ? nothing : undefined)} empty={nothing}
       footer={<Pagination mode="cursor" nextCursor={page?.next_cursor ?? null} pinned={{ from: window.from, to: window.to }} note={page ? <span className={styles.hidden}>{hiddenNotes(page).join(' ')}</span> : null} />}
-    /></div>
+    />
   )
 }
 

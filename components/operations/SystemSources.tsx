@@ -42,7 +42,7 @@ export async function Readings({ now }: { now: string }) {
 
 const poolColumns: Column<WorkPool>[] = [
   { key: 'state', label: 'State', width: 150, phone: 'badge', render: ({ isPaused, status }) => isPaused ? <StatusBadge status="unknown" label="Paused" /> : status && status !== 'unknown' ? <span className={styles.mono}>{status}</span> : <MissingValue reason="not_known" /> },
-  { key: 'name', label: 'Work pool', strong: true, rowHeader: true, phone: 'title', render: ({ name }) => name },
+  { key: 'name', label: 'Work pool', strong: true, rowHeader: true, wrap: true, phone: 'title', render: ({ name }) => name },
   { key: 'type', label: 'Type', width: 150, mono: true, phone: 'start', render: ({ type }) => type },
 ]
 

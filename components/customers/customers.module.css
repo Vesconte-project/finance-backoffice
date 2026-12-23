@@ -81,29 +81,9 @@
   color: var(--text-muted);
 }
 
-/* There is no panel here with the whole value, so a long plan takes more lines. */
-tr[data-row-key] > :has(> :is(.beside, .whole)) {
-  padding-block: 4px;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-
 @media (max-width: 767px) {
   .phone {
     display: inline;
-  }
-
-  /* Beside the month, a long plan takes more lines. */
-  .beside {
-    display: block;
-    margin-left: auto;
-    max-width: calc(100vw - 120px);
-  }
-
-  /* Numbers are never cut: they take another line. */
-  tr[data-row-key] > td[data-phone]:has(> :is(.beside, .whole)) {
-    height: auto;
-    padding-block: 0;
   }
 
   .wide {

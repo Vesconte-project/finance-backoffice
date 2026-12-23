@@ -1,4 +1,6 @@
 .list {
+  --toolbar-size: var(--toolbar-height);
+
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
@@ -21,7 +23,8 @@
 }
 
 .work[data-toolbar] {
-  --table-top: var(--toolbar-height);
+  /* The list measures it: the filters can take two lines. */
+  --table-top: var(--toolbar-size);
 }
 
 .work[data-footer] {
@@ -65,5 +68,10 @@
 
   .work {
     overflow: visible;
+  }
+
+  /* The filters scroll away. */
+  .work[data-toolbar] {
+    --table-top: 0px;
   }
 }

@@ -28,6 +28,8 @@ export type ColumnView = {
   mono?: boolean
   muted?: boolean
   strong?: boolean
+  /** A long value takes more lines. For a table without a panel that has it whole. */
+  wrap?: boolean
   /** The column that names the row. The first one when none says so. */
   rowHeader?: boolean
   sortable?: boolean

@@ -119,16 +119,10 @@
   display: grid;
   justify-items: start;
   gap: 1px;
-  padding-block: 4px;
 }
 
-.lines .lines {
-  padding-block: 0 3px;
-}
-
-.facts dt {
-  align-items: flex-start;
-  padding: 4px 8px 4px 0;
+.lines .lines:not(:last-child) {
+  padding-bottom: 3px;
 }
 
 .lines small {
@@ -199,23 +193,6 @@
   justify-self: start;
 }
 
-.choice {
-  display: grid;
-  min-width: 0;
-}
-
-.choice select {
-  max-width: none;
-}
-
-.choice p {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin: 4px 0 0;
-  font-size: 12px;
-}
-
 .dates {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -234,47 +211,6 @@
 
 .onPhone {
   display: none;
-}
-
-.entities [role='search'] > :has(select) {
-  flex-shrink: 1;
-  min-width: 112px;
-}
-
-/* Room for the mark of the open row, in the margin of the section. */
-@media (min-width: 768px) {
-  .selectable {
-    margin-left: -8px;
-  }
-
-  .selectable table :is(th, td):first-child {
-    padding-left: 8px;
-  }
-}
-
-/* Five controls: the choices give way before the search, and where they still do not fit there are two lines. */
-@media (min-width: 768px) {
-  .entities {
-    height: 100%;
-    min-height: 0;
-    container: data-entities / inline-size;
-  }
-
-  .entities [role='search'] > :has(input) {
-    flex-shrink: 0;
-    min-width: 168px;
-  }
-}
-
-@container data-entities (max-width: 840px) {
-  .entities > :has([role='search'] select) {
-    --toolbar-height: 84px;
-  }
-
-  .entities [role='search']:has(select) {
-    flex-wrap: wrap;
-    align-content: center;
-  }
 }
 
 @media (min-width: 1440px) {

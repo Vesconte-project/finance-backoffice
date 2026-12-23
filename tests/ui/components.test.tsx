@@ -112,11 +112,18 @@ test('fields are named by their label and explain an error', async () => {
     <TextField label="Filter" hideLabel shortcut="/" placeholder="Name or key" />
     <SelectField label="Owner" options={[{ value: '', label: 'Any' }, { value: 'data-ops', label: 'data-ops' }]} onChange={change} />
     <Checkbox label="Include allowed requests" onChange={change} />
+    <Checkbox label="Include old ones" unavailable="Only with a period" />
+    <SelectField label="Region" options={[{ value: '', label: 'Choose' }]} error="Choose a region" />
   </>)
   const field = screen.getByLabelText('Type EUROPE to retry')
   expect(field.getAttribute('aria-invalid')).toBe('true')
   expect(document.getElementById(field.getAttribute('aria-describedby')!)?.textContent).toBe('Write it in capitals')
   expect(screen.getByRole('textbox', { name: 'Filter' }).getAttribute('aria-describedby')).toBeNull()
+  const region = screen.getByRole('combobox', { name: 'Region' })
+  expect([region.getAttribute('aria-invalid'), document.getElementById(region.getAttribute('aria-describedby')!)?.textContent]).toEqual(['true', 'Choose a region'])
+  expect(screen.getByRole('combobox', { name: 'Owner' }).getAttribute('aria-describedby')).toBeNull()
+  expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /^Include old ones/ }).disabled).toBe(true)
+  expect(screen.getByText('. Only with a period')).toBeTruthy()
   const user = userEvent.setup()
   await user.selectOptions(screen.getByRole('combobox', { name: 'Owner' }), 'data-ops')
   await user.click(screen.getByRole('checkbox', { name: 'Include allowed requests' }))
@@ -207,6 +214,19 @@ test('an object header names the object, hides the normal state and marks the cu
   expect(screen.queryByRole('tab')).toBeNull()
 })
 
+test('the states of an object come before what can be done with it', () => {
+  const { container } = render(<ObjectHeader name="LVMH" statuses={[{ status: 'missing', label: 'Earnings missing' }]} actions={<button type="button">Dry run repair</button>} />)
+  expect(container.textContent).toBe('LVMHEarnings missingDry run repair')
+})
+
+test('the current tab is brought into view without moving the page', () => {
+  const size = (name: string, value: number) => vi.spyOn(HTMLElement.prototype, name as 'offsetLeft', 'get').mockReturnValue(value)
+  const spies = [size('offsetLeft', 400), size('offsetWidth', 60)]
+  const { container } = render(<Tabs label="LVMH views" current="b" items={[{ id: 'a', label: 'Overview', href: '?tab=a' }, { id: 'b', label: 'Filings', href: '?tab=b' }]} />)
+  expect(container.querySelector('nav')!.scrollLeft).toBe(430)
+  for (const spy of spies) spy.mockRestore()
+})
+
 test('a relation says what it is before the object', () => {
   render(<Relations items={[{ relation: 'Prices from', href: '/operations?selected=eu', label: 'Europe prices', status: { status: 'unknown' } }]} />)
   expect(screen.getByRole('listitem').textContent).toBe('Prices fromEurope pricesNot verified')
@@ -228,8 +248,11 @@ test('a line is red only with a mark of a confirmed failure', () => {
     <PromptPanel size="line" tone="error" title="Builds could not be read." />
     <PromptPanel size="line" tone="error" mark="stuck" title="A run is stuck." announce />
     <PromptPanel size="line" tone="warning" mark="partial" title="One source did not answer." />
+    <PromptPanel size="line" tone="empty" title="Internal plan ends in 25 d." />
   </>)
-  expect([...container.querySelectorAll('[data-prompt]')].map(node => node.hasAttribute('data-bad'))).toEqual([false, true, false])
+  expect([...container.querySelectorAll('[data-prompt]')].map(node => node.hasAttribute('data-bad'))).toEqual([false, true, false, false])
+  // A ring would look like a choice to make.
+  expect(container.querySelector('[data-prompt="empty"] svg')).toBeNull()
   expect(screen.getByRole('status').textContent).toBe('A run is stuck.')
 })
 

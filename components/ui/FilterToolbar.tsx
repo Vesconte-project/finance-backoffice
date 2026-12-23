@@ -18,7 +18,7 @@ type FilterToolbarProps = {
   actions?: ReactNode
 }
 
-/** The filters of a list, on one line. ListPage keeps their values in the URL. */
+/** The filters of a list, on one line, or on two where they do not fit. ListPage keeps their values in the URL. */
 export default function FilterToolbar({ spec, values, onChange, actions }: FilterToolbarProps) {
   const input = useRef<HTMLInputElement>(null)
   const { search, selects = [], checks = [], segments } = spec
@@ -69,6 +69,7 @@ export default function FilterToolbar({ spec, values, onChange, actions }: Filte
         <Checkbox
           key={check.param}
           label={check.label}
+          unavailable={check.unavailable}
           checked={values[check.param] === CHECKED}
           onChange={event => onChange(check.param, event.target.checked ? CHECKED : '', false)}
         />

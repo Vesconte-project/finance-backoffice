@@ -9,7 +9,7 @@ export type FilterSpec = {
   /** The first option is the default: it filters nothing and is not written in the URL. */
   selects?: readonly { param: string; label: string; options: readonly FilterOption[] }[]
   /** Off by default. */
-  checks?: readonly { param: string; label: string }[]
+  checks?: readonly { param: string; label: string; /** Why it cannot be chosen now, in a few words. */ unavailable?: string }[]
   /** One choice with counts. Null: the count was not read. */
   segments?: { param: string; label: string; options: readonly (FilterOption & { count?: number | null })[] }
 }

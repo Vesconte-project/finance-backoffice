@@ -30,11 +30,17 @@
   position: relative;
   grid-column: 2;
   height: 100%;
+  container-type: inline-size;
 }
 
+/* An hour is 34 px wide. Without 42 px up to the next one it has no width at all. */
 .hours > span {
+  --share-width: 1;
+
   position: absolute;
   top: 2px;
+  max-width: calc((100cqi * var(--share-width) - 42px) * 999);
+  overflow: hidden;
   font: 400 11px/18px var(--font-mono);
   transform: translateX(-50%);
 }
@@ -156,10 +162,6 @@ a.row:hover {
   .chart {
     --label: 118px;
     --word: 92px;
-  }
-
-  .hours [data-odd] {
-    display: none;
   }
 
   /* Still read aloud in full. */

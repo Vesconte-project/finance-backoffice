@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { elapsedSeconds, formatDuration, formatTimestamp, type Clock } from '@/lib/ui/format'
 import { RUN_STATES, byFirstRun, lastRun, percent, placeRun, timeScale, wordOnly, type NightRun, type RunState, type TimeScale } from '@/lib/ui/scale'
 import ChartKey from './ChartKey'
@@ -49,6 +49,13 @@ function describeRun(run: NightRun, now: Clock): string {
   return `${word}, started ${start}${took ? `, ${took}` : run.state === 'running' ? '' : ', duration not known'}`
 }
 
+/** The fewer words for a narrow screen, where the whole ones are only read aloud. */
+const Both = ({ long, short }: { long: ReactNode; short: ReactNode }) => <><span className={styles.long}>{long}</span><span className={styles.short} aria-hidden="true">{short}</span></>
+const missing = (label: string) => <MissingValue reason="not_known" label={label} />
+
+/** How many hours apart a label can be from the next one shown: the hours leave by halves. */
+const levelOf = (index: number) => (index === 0 ? 1024 : index & -index)
+
 function Track({ row, scale, now }: { row: NightRow; scale: TimeScale; now: Clock }) {
   const placed = row.runs.flatMap((run, index) => {
     const place = placeRun(run, scale)
@@ -59,7 +66,7 @@ function Track({ row, scale, now }: { row: NightRow; scale: TimeScale; now: Cloc
   if (row.runs.length > 0 && drawable.length === 0) return <span className={styles.track} />
   if (drawable.length > 0 && placed.length === 0) {
     const readable = drawable.some(run => formatTimestamp(run.start, { format: 'time', now }).state === 'ok')
-    return <span className={styles.track}><MissingValue reason="not_known" label={readable ? 'Outside this window' : 'Time not known'} /></span>
+    return <span className={styles.track}><Both long={missing(readable ? 'Outside this window' : 'Time not known')} short={missing(readable ? 'Outside' : 'Not known')} /></span>
   }
   const summary = row.runs.map(run => describeRun(run, now)).join('. ')
   return (
@@ -90,7 +97,7 @@ function Ended({ row, scale, now }: { row: NightRow; scale: TimeScale; now: Cloc
     return <span className={styles.word} data-bad>{wordOf(run)}{end.state === 'ok' ? ` ${end.text}` : null}</span>
   }
   if (state === 'unverified' && !run.word) {
-    return <span className={styles.word}><span className={styles.long}>{WORDS.unverified}</span><span className={styles.short} aria-hidden="true">Not verified</span></span>
+    return <span className={styles.word}><Both long={WORDS.unverified} short="Not verified" /></span>
   }
   return <span className={styles.word}>{wordOf(run)}</span>
 }
@@ -107,6 +114,7 @@ export function NightKey({ className }: { className?: string }) {
 export default function NightTimeline({ rows, from, to, now, note }: NightTimelineProps) {
   const scale = timeScale(from, to)
   if (!scale) return <p className={styles.note}><MissingValue reason="not_known" label="Period not known" /></p>
+  const step = scale.ticks.length > 1 ? scale.ticks[1].position - scale.ticks[0].position : 1
   return (
     <div className={styles.chart}>
       <div className={styles.figure}>
@@ -115,7 +123,7 @@ export default function NightTimeline({ rows, from, to, now, note }: NightTimeli
         </div>
         <div className={styles.axis} aria-hidden="true">
           <span className={styles.hours}>
-            {scale.ticks.map((tick, index) => <span key={tick.label} data-odd={index % 2 === 1 || undefined} style={{ left: percent(tick.position) }}>{tick.label}</span>)}
+            {scale.ticks.map((tick, index) => <span key={tick.label} style={{ left: percent(tick.position), '--share-width': Number((levelOf(index) * step).toFixed(4)) } as CSSProperties}>{tick.label}</span>)}
           </span>
           <span className={styles.ended}>Ended</span>
         </div>

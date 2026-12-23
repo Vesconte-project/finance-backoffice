@@ -21,7 +21,8 @@ type CommonProps = {
 
 type PromptPanelProps = CommonProps & (
   | {
-    size?: 'band'
+    /** `short`: read, and nothing to do. */
+    size?: 'band' | 'short'
     /** 1 or 2 words over the title. */
     label: string
     secondary?: ReactNode
@@ -34,13 +35,13 @@ type PromptPanelProps = CommonProps & (
   | {
     /** 44 px, above content that is still useful. In the `notices` of a page it has no frame. */
     size: 'line'
-    /** Red only for a confirmed failure. */
+    /** Red only for a confirmed failure. A plain notice, of tone `empty`, has none unless given. */
     mark?: MarkName
   }
 )
 
 const ICONS: Record<PromptTone, IconName> = { empty: 'inbox', warning: 'minus', error: 'warning' }
-const MARKS: Record<PromptTone, MarkName> = { empty: 'queued', warning: 'unknown', error: 'unknown' }
+const MARKS: Record<PromptTone, MarkName | null> = { empty: null, warning: 'unknown', error: 'unknown' }
 const BAD_MARKS: readonly MarkName[] = ['failed', 'stuck', 'missed', 'false_success', 'stale', 'missing']
 
 const CENTRE = { x: 480, y: 36 }
@@ -78,17 +79,17 @@ export default function PromptPanel(props: PromptPanelProps) {
   if (props.size === 'line') {
     const mark = props.mark ?? MARKS[tone]
     return (
-      <div className={styles.line} role={role} data-prompt={tone} data-bad={BAD_MARKS.includes(mark) || undefined}>
-        <StatusMark mark={mark} />
+      <div className={styles.line} role={role} data-prompt={tone} data-bad={(mark && BAD_MARKS.includes(mark)) || undefined}>
+        {mark ? <StatusMark mark={mark} /> : null}
         <p className={styles.lineText}><strong className={styles.lineTitle}>{title}</strong>{description ? <> {description}</> : null}</p>
         {action ? <div className={styles.lineAction}>{action}</div> : null}
       </div>
     )
   }
-  const { label, secondary, icon = ICONS[tone], detail, headingLevel = 2 } = props
+  const { size, label, secondary, icon = ICONS[tone], detail, headingLevel = 2 } = props
   const Heading = `h${headingLevel}` as const
   return (
-    <section className={styles.panel} role={role} data-prompt={tone}>
+    <section className={styles.panel} role={role} data-prompt={tone} data-short={size === 'short' || undefined}>
       <div className={styles.band}>
         <Constellation tone={tone} />
         <span className={styles.glyph}><Icon name={icon} /></span>

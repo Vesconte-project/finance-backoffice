@@ -4,7 +4,8 @@ import StatusBadge from './StatusBadge'
 import Tabs, { type TabItem } from './Tabs'
 import styles from './ObjectHeader.module.css'
 
-type UpToThree<T> = readonly [] | readonly [T] | readonly [T, T] | readonly [T, T, T]
+/** At most three, the worst first. */
+export type HeaderStatuses = readonly [] | readonly [StatusView] | readonly [StatusView, StatusView] | readonly [StatusView, StatusView, StatusView]
 
 type ObjectHeaderProps = {
   /** The page's h1. */
@@ -13,8 +14,8 @@ type ObjectHeaderProps = {
   identifier?: string
   /** One short line beside the name, as in "Paris, EUR". */
   context?: ReactNode
-  /** At most three, the worst first. A `normal` one is not shown. */
-  statuses?: UpToThree<StatusView>
+  /** A `normal` one is not shown. */
+  statuses?: HeaderStatuses
   /** Muted facts after the states. */
   facts?: ReactNode
   /** At most two Buttons or LinkButtons. */
@@ -30,7 +31,6 @@ export default function ObjectHeader({ name, identifier, context, statuses = [],
         <h1 className={styles.name}>{name}</h1>
         {identifier ? <span className={styles.plate}>{identifier}</span> : null}
         {context ? <span className={styles.context}>{context}</span> : null}
-        {actions ? <div className={styles.actions}>{actions}</div> : null}
       </div>
       {shown.length > 0 || facts ? (
         <div className={styles.second}>
@@ -38,6 +38,7 @@ export default function ObjectHeader({ name, identifier, context, statuses = [],
           {facts}
         </div>
       ) : null}
+      {actions ? <div className={styles.actions}>{actions}</div> : null}
       {tabs ? <div className={styles.tabs}><Tabs label={`${name} views`} {...tabs} /></div> : null}
     </header>
   )

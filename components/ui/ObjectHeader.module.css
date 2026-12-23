@@ -1,5 +1,9 @@
 .header {
+  display: grid;
   flex: none;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
   padding: 16px 24px;
   border-bottom: 1px solid var(--line);
 }
@@ -39,14 +43,17 @@
   color: var(--text-muted);
 }
 
+/* After the states in the page and on a phone, beside the name where there is room. */
 .actions {
   display: flex;
+  grid-row: 1;
+  grid-column: 2;
   gap: 8px;
-  margin-left: auto;
 }
 
 .second {
   display: flex;
+  grid-column: 1 / -1;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 18px;
@@ -55,17 +62,21 @@
 }
 
 .tabs {
+  grid-column: 1 / -1;
+  min-width: 0;
   margin-top: 12px;
 }
 
 @media (max-width: 767px) {
   .header {
+    grid-template-columns: minmax(0, 1fr);
     padding: 14px 16px;
   }
 
   .actions {
-    width: 100%;
-    margin: 4px 0 0;
+    grid-row: auto;
+    grid-column: 1;
+    margin-top: 12px;
   }
 
   .actions > * {

@@ -51,7 +51,7 @@ const User = ({ id, me }: { id: string; me: string }) => <span title={id}>{short
 
 const grantColumns = (now: string, me: string, roles: readonly AccessRole[], cut: boolean): Column<AccessGrant>[] => [
   { key: 'who', label: 'Who', width: 116, mono: true, rowHeader: true, phone: 'title', render: grant => <User id={grant.user_id} me={me} /> },
-  { key: 'role', label: 'Role', width: 140, mono: true, phone: 'badge', render: grant => <span className={styles.beside} title={grant.role_key}>{grant.role_key}</span> },
+  { key: 'role', label: 'Role', width: 140, mono: true, phone: 'badge', render: grant => <span title={grant.role_key}>{grant.role_key}</span> },
   { key: 'state', label: 'State', width: 84, phone: 'start', phoneLabel: '', render: grant => STATE_NAMES[grant.state] },
   { key: 'effect', label: 'Effect', phone: 'start', phoneLabel: '', render: grant => <EffectCell grant={grant} roles={roles} cut={cut} /> },
   { key: 'from', label: 'From, UTC', width: 124, mono: true, hideBelow: 1200, phone: 'hidden', render: grant => <Timestamp value={grant.valid_from} format="datetime" now={now} /> },
@@ -65,7 +65,7 @@ function Left({ grant, now }: { grant: AccessGrant; now: string }) {
 }
 
 const roleColumns = (now: string): Column<AccessRole>[] => [
-  { key: 'role', label: 'Role', width: 160, mono: true, rowHeader: true, phone: 'title', render: role => <span className={styles.whole} title={role.key}>{role.key}</span> },
+  { key: 'role', label: 'Role', width: 160, mono: true, rowHeader: true, phone: 'title', render: role => <span title={role.key}>{role.key}</span> },
   { key: 'kind', label: 'Kind', width: 128, phone: 'badge', render: role => KIND_NAMES[role.kind] },
   { key: 'effect', label: 'Effect', phone: 'start', phoneLabel: '', render: role => role.effective ? <span className={styles.muted}>In effect</span> : <NotVerifiedCell cause={ignoredText(role)} /> },
   { key: 'permissions', label: 'Permissions', width: 124, align: 'end', mono: true, hideBelow: 640, phone: 'hidden', render: role => role.permissions.length },

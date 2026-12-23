@@ -16,6 +16,14 @@
   background: var(--surface-soft);
 }
 
+.panel[data-short] {
+  min-height: 0;
+}
+
+.panel[data-short] .band {
+  height: 44px;
+}
+
 .stars {
   position: absolute;
   inset: 0;

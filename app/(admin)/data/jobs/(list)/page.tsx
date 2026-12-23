@@ -95,7 +95,7 @@ const columnsAt = (now: string): Column<DataOpsJob>[] => [
   { key: 'target', label: 'Target', phone: 'hidden', render: job => { const target = targetOf(job, now); return target ? <span title={target}>{target}</span> : <MissingValue reason="not_recorded" /> } },
   { key: 'mode', label: 'Mode', width: 128, hideBelow: 840, muted: true, phone: 'start', phoneLabel: '', render: modeOf },
   { key: 'created', label: 'Created', width: 120, mono: true, phone: 'end', phoneLabel: '', render: ({ createdAt }) => <Timestamp value={createdAt} format="datetime" now={now} missing="not_recorded" /> },
-  { key: 'took', label: 'Took', width: 76, mono: true, phone: 'start', phoneLabel: 'Took', render: job => <Duration seconds={tookSeconds(job, now)} /> },
+  { key: 'took', label: 'Took', width: 88, mono: true, phone: 'start', phoneLabel: 'Took', render: job => <Duration seconds={tookSeconds(job, now)} /> },
   { key: 'rows', label: 'Rows', width: 104, align: 'end', mono: true, phone: 'end', phoneLabel: 'Rows', render: job => <JobRows job={job} /> },
 ]
 

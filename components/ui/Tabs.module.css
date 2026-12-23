@@ -1,4 +1,5 @@
 .tabs {
+  position: relative;
   display: flex;
   gap: 24px;
   overflow-x: auto;
