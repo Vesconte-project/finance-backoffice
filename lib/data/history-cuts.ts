@@ -33,7 +33,8 @@ export type HistoryCut = {
 }
 
 const DIGEST = /^[0-9a-f]{64}$/
-const TICKER = /^[A-Z0-9^][A-Z0-9.\-^=_]{0,31}$/
+// The form of the backend: one that it sends and this page refused would hide every other cut.
+const TICKER = /^[A-Z0-9^][A-Z0-9.^=/-]{0,63}$/
 
 const days = (item: RowRecord, from: string, to: string): Days => ({ from: day(item[from]), to: day(item[to]) })
 

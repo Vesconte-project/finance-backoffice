@@ -1,5 +1,6 @@
 'use client'
 
+import { useSyncExternalStore } from 'react'
 import FactList, { type Fact } from '@/components/ui/FactList'
 import { TextLink } from '@/components/ui/LinkButton'
 import { QuietFact } from '@/components/ui/MissingValue'
@@ -7,27 +8,31 @@ import SidePanel, { PanelSection } from '@/components/ui/SidePanel'
 import Timestamp from '@/components/ui/Timestamp'
 import { changeText, cutLines, cutState, cutView, partName, PROOF, refusalText, REPAIR_TEXT, restoreErrorText, sourceName } from '@/lib/data/history-cut-view'
 import type { HistoryCut, RestorationPlan } from '@/lib/data/history-cuts'
+import { isUnseen, keptDecision, parseDecision, sentView } from '@/lib/data/history-decision'
 import { rangeText, yearDayText } from '@/lib/data/names'
 import { shortId } from '@/lib/ui/palette'
+import { watchRequests } from '@/lib/universe/follow'
 import CutActions from './CutActions'
 import styles from './Data.module.css'
 
 const number = (value: number | null) => value?.toLocaleString('en-US') ?? null
 
-type CutPanelProps = { cut: HistoryCut; environment: string | null; readAt: string; now: string }
+type CutPanelProps = { cut: HistoryCut; environment: string | null; /** When the backend made its answer, and when the page was made. */ readAt: string; now: string }
 
 export default function CutPanel({ cut, environment, readAt, now }: CutPanelProps) {
   const { symbol, floor, asked, plan, decision, restored, repair, malformed } = cut
-  const view = cutView(cut), state = cutState(cut)
+  const kept = parseDecision(useSyncExternalStore(watchRequests, () => keptDecision(symbol), () => null))
+  const unseen = kept && isUnseen(kept, cut, readAt) ? kept : null, sent = unseen && sentView(unseen)
+  const view = sent?.status ?? cutView(cut), state = cutState(cut)
   const time = (value: string | null) => value === null ? null : <Timestamp value={value} format="datetime" now={now} />
   const other = malformed.filter(part => state !== 'unreadable' || !['plan', 'decision', 'restored'].includes(part))
   return (
     <SidePanel
       title={`Cut history of ${symbol}`} {...('word' in view ? { meta: view.word } : { status: view })}
-      next={{ text: cutLines(cut).join(' '), action: <CutActions cut={cut} environment={environment} readAt={readAt} now={now} /> }}
+      next={{ text: sent?.text ?? cutLines(cut).join(' '), action: <CutActions cut={cut} environment={environment} unseen={unseen} now={now} /> }}
     >
       {other.map(part => <p key={part} className={styles.listNote}>{partName(part)} can’t be read.</p>)}
-      {plan?.state === 'refused' ? <PanelSection title="Why it was refused"><Reasons codes={plan.reasons} /></PanelSection> : null}
+      {plan?.state === 'refused' && !restored ? <PanelSection title="Why it was refused"><Reasons codes={plan.reasons} /></PanelSection> : null}
       {restored ? (
         <PanelSection title="Restored">
           <FactList items={[
@@ -46,7 +51,8 @@ export default function CutPanel({ cut, environment, readAt, now }: CutPanelProp
           ]} />
         </PanelSection>
       ) : null}
-      {plan ? <PanelSection title="Plan"><Plan plan={plan} now={now} /></PanelSection> : null}
+      {/* After a restoration the backend still sends the plan, and nothing of it is left to do. */}
+      {plan && !restored ? <PanelSection title="Plan"><Plan plan={plan} now={now} /></PanelSection> : null}
       <PanelSection title="What was removed">
         <FactList items={[
           { label: 'Ticker', value: <TextLink kind="object" href={`/tickers/${encodeURIComponent(symbol)}`}>{symbol}</TextLink>, mono: true },
@@ -77,17 +83,17 @@ function Plan({ plan, now }: { plan: RestorationPlan; now: string }) {
     { label: 'Rows to write', value: plan.state === 'ready' ? number(rows) : null, mono: true },
     { label: 'Excluded days', value: excludedDays === null ? null : <>{number(excludedDays)} without a session</>, mono: true },
     { label: 'Largest move', value: largestMove && `${changeText(largestMove.change)} on ${yearDayText(largestMove.date)}`, mono: true },
-    { label: 'Difference', value: overlap && `${changeText(overlap.difference, false)} at most in ${number(overlap.sessions)} sessions`, mono: true },
-    { label: 'Where they meet', value: junction && <span className={styles.lines}><span>{changeText(junction.open)}, close to open</span><span>{changeText(junction.adjustment)}, adjustment</span></span>, mono: true },
+    { label: 'Difference from our series', value: overlap && `${changeText(overlap.difference, false)} at most in ${number(overlap.sessions)} sessions`, mono: true },
+    { label: 'Change where the two series meet', value: junction && <span className={styles.lines}><span>{changeText(junction.open)} from close to open</span><span>{changeText(junction.adjustment)} in the adjustment factor</span></span>, mono: true },
     { label: 'Dividends', value: dividends === 0 ? <QuietFact fact="None" /> : dividends, mono: true },
     { label: 'Splits', value: splits === 0 ? <QuietFact fact="None" /> : splits, mono: true },
     { label: 'Checked', value: checkedAt && <Timestamp value={checkedAt} format="datetime" now={now} /> },
-    ...(plan.state === 'ready' ? [{ label: 'Digest', value: plan.digest, copy: plan.digest, mono: true }] : []),
+    ...(plan.state === 'ready' ? [{ label: 'Plan code (digest)', value: plan.digest, copy: plan.digest, mono: true }] : []),
   ]
   return (
     <>
       <FactList items={plan.state === 'ready' ? facts : facts.filter(({ value }) => value !== null)} />
-      {plan.state === 'ready' ? <p className={styles.note}>{PROOF}</p> : null}
+      {plan.state === 'ready' ? <><p className={styles.note}>The code identifies this exact plan. Your decision applies only to it.</p><p className={styles.note}>{PROOF}</p></> : null}
     </>
   )
 }

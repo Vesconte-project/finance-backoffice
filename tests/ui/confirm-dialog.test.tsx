@@ -249,3 +249,16 @@ test('a reason is asked for, counted and given without the spaces around it', as
   await user.click(button('Start dry run'))
   expect(onConfirm).toHaveBeenCalledExactlyOnceWith('Checked.')
 })
+
+test('the answer of a refused request is brought into view, which the text before it can fill', async () => {
+  const seen = vi.fn(function (this: Element) { return this.textContent })
+  Element.prototype.scrollIntoView = seen
+  try {
+    render(<Page onConfirm={async () => ({ outcome: 'refused', message: 'The plan changed.' })} />)
+    const user = await open()
+    expect(seen).not.toHaveBeenCalled()
+    await user.click(button('Start dry run'))
+    await screen.findByText('The plan changed.')
+    expect(seen).toHaveReturnedWith(expect.stringContaining('The plan changed.'))
+  } finally { Reflect.deleteProperty(Element.prototype, 'scrollIntoView') }
+})

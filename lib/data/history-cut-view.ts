@@ -1,5 +1,7 @@
+import { registryTicker } from '../admin-api/input'
 import type { StatusView } from '../ui/status'
 import type { HistoryCut } from './history-cuts'
+import { rangeText } from './names'
 import type { Section } from './quality'
 
 // What the pages say of a cut history: its state, the closed codes in words and what can be decided.
@@ -43,16 +45,22 @@ export const restoreErrorText = (code: string): string | null => ERRORS.get(code
 const PARTS = new Map([['floor', 'The record of the cut'], ['last_floor_hit', 'The last time the source was asked'], ['plan', 'The plan'], ['decision', 'The last decision'], ['restored', 'The record of the restored prices']])
 export const partName = (part: string): string => PARTS.get(part) ?? part
 
-export type CutState = 'ready' | 'refused' | 'not_checked' | 'queued' | 'running' | 'failed' | 'no_record' | 'rejected' | 'restored' | 'unreadable'
+/** The write takes only the form of the registry, and an index such as ^GSPC has another. */
+function takesDecisions(symbol: string): boolean {
+  try { return registryTicker.parse(symbol) === symbol } catch { return false }
+}
+
+export type CutState = 'ready' | 'not_decidable' | 'refused' | 'not_checked' | 'queued' | 'running' | 'failed' | 'no_answer' | 'no_record' | 'rejected' | 'restored' | 'unreadable'
 
 /** Only a record of the restored prices says that they are back: a job that ended is not one. */
-export function cutState({ restored, plan, decision, malformed }: HistoryCut): CutState {
+export function cutState({ symbol, restored, plan, decision, malformed }: HistoryCut): CutState {
   if (restored) return 'restored'
   if (malformed.includes('restored') || malformed.includes('plan')) return 'unreadable'
   if (plan?.state === 'refused') return 'refused'
   if (malformed.includes('decision')) return 'unreadable'
-  if (!decision) return plan ? 'ready' : 'not_checked'
+  if (!decision) return !plan ? 'not_checked' : takesDecisions(symbol) ? 'ready' : 'not_decidable'
   if (decision.decision === 'reject') return 'rejected'
+  if (decision.status === 'failed' && decision.error === 'worker_answer_unknown') return 'no_answer'
   return decision.status === 'completed' ? 'no_record' : decision.status
 }
 
@@ -61,11 +69,13 @@ const INDICATORS = { pending: 'indicators pending', done: 'indicators done', unk
 export function cutView(cut: HistoryCut): StatusView | { word: string } {
   switch (cutState(cut)) {
     case 'ready': return { status: 'queued', label: 'Ready to decide' }
+    case 'not_decidable': return { status: 'unknown', label: 'Can’t be decided here' }
     case 'refused': return { status: 'refused', label: 'Plan refused' }
     case 'not_checked': return { status: 'unknown', label: 'Not checked yet' }
     case 'queued': return { status: 'queued', label: 'Approved, waiting' }
     case 'running': return { status: 'running', label: 'Approved, running' }
     case 'failed': return { status: 'failed', label: 'Approved, failed' }
+    case 'no_answer': return { status: 'unknown', label: 'Approved, not known' }
     case 'no_record': return { status: 'unknown', label: 'Ended, not verified' }
     case 'rejected': return { status: 'refused', label: 'Rejected' }
     case 'unreadable': return { status: 'unknown', label: 'Not readable' }
@@ -75,15 +85,17 @@ export function cutView(cut: HistoryCut): StatusView | { word: string } {
 
 /** One idea per line. */
 export function cutLines(cut: HistoryCut): string[] {
-  const { decision, repair, malformed } = cut
+  const { plan, decision, malformed } = cut, period = plan?.checks.period
   switch (cutState(cut)) {
-    case 'ready': return ['A plan is ready.', 'No price is written until you approve it.']
+    case 'ready': return [`A plan is ready to put back the prices${period ? ` from ${rangeText(period.from, period.to)}` : ''}.`, 'One source has them.', 'No second source confirms them.', 'No price is written until you approve it.']
+    case 'not_decidable': return ['A plan is ready, but the backend takes no decision on a symbol of this form.']
     case 'refused': return ['The check refused to restore this period.']
     case 'not_checked': return ['This cut has not been checked yet.']
     case 'queued': return ['Approved.', 'The job has not started.']
     case 'running': return ['Approved.', 'The job is running.']
     case 'failed': return ['Approved, but the job failed.', decision?.error == null ? 'The reason is not recorded.' : restoreErrorText(decision.error) ?? decision.error]
-    case 'no_record': return ['The job ended.', 'There is no record of restored prices.']
+    case 'no_answer': return ['Approved.', 'The worker did not answer in time.', 'The job may still run.']
+    case 'no_record': return ['The job ended, and the history is still cut.']
     case 'rejected': return ['Rejected.', 'The same plan can still be approved.']
     case 'restored': return ['The prices are restored.']
     case 'unreadable': return [malformed.filter(part => part === 'plan' || part === 'decision' || part === 'restored').map(partName).join('. ') + ' can’t be read.']
@@ -91,7 +103,7 @@ export function cutLines(cut: HistoryCut): string[] {
 }
 
 export const REPAIR_TEXT = {
-  pending: 'They are rebuilt in the following nights.',
+  pending: 'They are rebuilt in the following nights. Older composite and rank rows come later still.',
   done: 'This covers technicals and return metrics. Older composite and rank rows come later and leave no mark.',
   unknown: 'Nothing says if they were rebuilt.',
 } as const
@@ -104,8 +116,9 @@ const IN_FLIGHT_MS = 60 * 60_000
 /** What can be decided now, as the backend would take it, or the sentence that says why nothing can. Null: nothing to say. */
 export function decisions(cut: HistoryCut, now: string): { offered: readonly ('approve' | 'reject')[]; why: string | null } {
   const nothing = (why: string | null = null) => ({ offered: [], why })
-  const { plan, decision, restored, malformed } = cut
-  if (plan?.state !== 'ready' || restored || malformed.includes('restored')) return nothing()
+  const { symbol, plan, decision, restored, malformed } = cut
+  if (plan?.state !== 'ready' || restored || !takesDecisions(symbol)) return nothing()
+  if (malformed.includes('restored')) return nothing('Nothing can be decided here until it can be read.')
   if (!decision) return { offered: ['approve', 'reject'], why: null }
   if (decision.attempt >= MOST_ATTEMPTS) return nothing(`This plan was decided ${decision.attempt} times. It can’t be decided again.`)
   if (decision.decision === 'reject') return { offered: ['approve'], why: null }
@@ -117,7 +130,7 @@ export function decisions(cut: HistoryCut, now: string): { offered: readonly ('a
 
 /** Something for the owner to do or to look at. The rest is quiet. */
 export const needsAttention = (cut: HistoryCut, now: string): boolean => cutState(cut) !== 'rejected' && (decisions(cut, now).offered.length > 0 || cutState(cut) === 'unreadable')
-const ORDER: readonly CutState[] = ['ready', 'unreadable', 'failed', 'no_record', 'running', 'queued', 'refused', 'not_checked', 'rejected', 'restored']
+const ORDER: readonly CutState[] = ['ready', 'unreadable', 'failed', 'no_answer', 'no_record', 'running', 'queued', 'not_decidable', 'refused', 'not_checked', 'rejected', 'restored']
 export const inOrder = (cuts: readonly HistoryCut[]): HistoryCut[] => [...cuts].sort((a, b) => ORDER.indexOf(cutState(a)) - ORDER.indexOf(cutState(b)) || a.symbol.localeCompare(b.symbol))
 
 export const cutKey = (symbol: string): string => `cut~${symbol}`

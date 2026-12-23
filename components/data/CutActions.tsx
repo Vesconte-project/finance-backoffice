@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useCan } from '@/components/admin/AdminPermissions'
 import Button from '@/components/ui/Button'
 import ConfirmDialog, { type ConfirmOutcome } from '@/components/ui/ConfirmDialog'
@@ -8,10 +8,9 @@ import { ReadOnceAfter } from '@/components/ui/ReadAgain'
 import { writeOperation } from '@/lib/admin-api/client'
 import { cutHref, decisions } from '@/lib/data/history-cut-view'
 import type { HistoryCut, PlanChecks } from '@/lib/data/history-cuts'
-import { ANSWER_SECONDS, DECISION_PERMISSION, decisionFailure, forgetDecision, isUnseen, keepDecision, keptDecision, parseDecision, REASON_LIMIT, type SentDecision } from '@/lib/data/history-decision'
+import { ANSWER_SECONDS, conflictOf, DECISION_PERMISSION, decisionFailure, forgetDecision, keepDecision, REASON_LIMIT, type SentDecision } from '@/lib/data/history-decision'
 import { rangeText } from '@/lib/data/names'
 import { useReadPage } from '@/lib/ui/use-read-page'
-import { watchRequests } from '@/lib/universe/follow'
 import styles from './Data.module.css'
 
 type Decision = SentDecision['decision']
@@ -21,53 +20,68 @@ type Question = { decision: Decision; digest: string; now: string; read: { check
 // The backend keeps its answer for a minute.
 const AFTER_ANSWER = [61], AFTER_SILENCE = [ANSWER_SECONDS + 61]
 
-async function send(symbol: string, { decision, digest, read }: Question, reason: string): Promise<ConfirmOutcome> {
-  const sent: SentDecision = { digest, decision, before: read?.before ?? 0, at: Date.now(), answered: false }
+async function send(symbol: string, { decision, digest, read }: Question, reason: string, serverTime: () => number): Promise<ConfirmOutcome> {
+  const sent: SentDecision = { digest, decision, before: read?.before ?? 0, at: serverTime(), answer: null }
   // Before sending, so that a lost answer is still remembered.
   keepDecision(symbol, sent)
   try {
     const answer = await writeOperation('data-ops.history-restorations.decide', { body: { symbol, plan_digest: digest, decision, reason } }) as Record<string, unknown> | null
     if (typeof answer?.job_id !== 'string' || answer.plan_digest !== digest || answer.decision !== decision) return { outcome: 'unknown' }
-    keepDecision(symbol, { ...sent, answered: true })
+    keepDecision(symbol, { ...sent, answer: 'taken' })
     return { outcome: 'accepted' }
   } catch (error) {
     const outcome = decisionFailure(error)
-    if (outcome.outcome !== 'unknown') forgetDecision(symbol)
+    const conflict = conflictOf(error)
+    // The page can show the refused plan for another minute.
+    if (conflict) keepDecision(symbol, { ...sent, at: serverTime(), answer: conflict })
+    else if (outcome.outcome !== 'unknown') forgetDecision(symbol)
     return outcome
   }
 }
 
-type CutActionsProps = { cut: HistoryCut; environment: string | null; /** When the backend made its answer, and when the page was made. */ readAt: string; now: string }
+type CutActionsProps = { cut: HistoryCut; environment: string | null; /** Sent, and not yet shown by the page. */ unseen: SentDecision | null; /** When the page was made. */ now: string }
 
 /** The two answers to a ready plan. The page is read again before the question, which is about the plan that was on the screen or is not asked. */
-export default function CutActions({ cut, environment, readAt, now }: CutActionsProps) {
+export default function CutActions({ cut, environment, unseen: sent, now }: CutActionsProps) {
   const allowed = useCan()('data-ops.history-restorations.decide')
   const { symbol, plan, decision: last } = cut
   const [question, setQuestion] = useState<Question | null>(null)
-  const [changed, setChanged] = useState(false)
+  // The reading that found something else than what was on the screen.
+  const [changedAt, setChangedAt] = useState<string | null>(null)
   const [reading, readPage] = useReadPage()
   // After a conflict the page is old, also when the question is only closed.
   const refused = useRef(false), closed = useRef(false), place = useRef<HTMLDivElement>(null)
-  const sent = parseDecision(useSyncExternalStore(watchRequests, () => keptDecision(symbol), () => null))
-  const unseen = question === null && sent && isUnseen(sent, cut, readAt) ? sent : null
-  const { offered, why } = decisions(cut, now)
+  const clock = useRef({ server: 0, browser: 0 })
+  const unseen = question === null ? sent : null
+  const { offered, why } = unseen ? { offered: [], why: null } : decisions(cut, now)
 
   // The page was read again: the question opens only on the same plan, and from here it does not change.
   if (question && !question.read && question.now !== now) {
     if (plan?.state === 'ready' && plan.digest === question.digest && offered.includes(question.decision)) setQuestion({ ...question, read: { checks: plan.checks, before: last?.attempt ?? 0 } })
-    else { setQuestion(null); setChanged(true) }
+    else { setQuestion(null); setChangedAt(now) }
   }
-  // The button that opened the question may be off or gone.
+  // Every question comes after a new reading, so this starts when the page arrives.
+  useEffect(() => { clock.current = { server: Date.parse(now), browser: Date.now() } }, [now])
+  const focusTitle = () => place.current?.closest('aside')?.querySelector<HTMLElement>('[data-panel-title]')?.focus()
+  // The button that was pressed may be gone, or off.
+  useEffect(() => { if (changedAt !== null && document.activeElement === document.body) focusTitle() }, [changedAt])
   useEffect(() => {
     if (!closed.current || question !== null) return
     closed.current = false
-    if (document.activeElement === document.body || place.current?.contains(document.activeElement)) place.current?.closest('aside')?.querySelector<HTMLElement>('[data-panel-title]')?.focus()
+    if (document.activeElement === document.body || place.current?.contains(document.activeElement)) focusTitle()
   }, [question])
 
-  if (plan?.state !== 'ready' || (offered.length === 0 && why === null && !unseen && !changed)) return null
-  const ask = (decision: Decision) => { setChanged(false); setQuestion({ decision, digest: plan.digest, now, read: null }); readPage() }
+  const changed = changedAt === now
+  // An open question stays, whatever a reading under it says.
+  if (offered.length === 0 && why === null && !unseen && !changed && !question?.read) return null
+  function ask(decision: Decision) {
+    if (plan?.state !== 'ready') return
+    setChangedAt(null)
+    setQuestion({ decision, digest: plan.digest, now, read: null })
+    readPage()
+  }
   const button = (decision: Decision, label: string) => offered.includes(decision) ? (
-    <Button variant={decision === 'approve' ? 'primary' : 'secondary'} disabled={!allowed || unseen !== null || (question !== null && question.decision !== decision)} pending={reading && question?.decision === decision} pendingLabel="Reading" onClick={() => ask(decision)}>{label}</Button>
+    <Button variant={decision === 'approve' ? 'primary' : 'secondary'} disabled={!allowed || (question !== null && question.decision !== decision)} pending={reading && question?.decision === decision} pendingLabel="Reading" onClick={() => ask(decision)}>{label}</Button>
   ) : null
   const approving = question?.decision === 'approve', checks = question?.read?.checks
   return (
@@ -75,17 +89,12 @@ export default function CutActions({ cut, environment, readAt, now }: CutActions
       {offered.length > 0 ? <div className={styles.decide}>{button('approve', 'Approve')}{button('reject', 'Reject')}</div> : null}
       {allowed || offered.length === 0 ? null : <p className={styles.why}>Needs <code>{DECISION_PERMISSION}</code></p>}
       {why ? <p className={styles.why}>{why}</p> : null}
-      {changed ? <p className={styles.why} role="status">The plan or its state changed. Read it before you decide.</p> : null}
-      {unseen ? (
-        <p className={styles.why} role="status">
-          {unseen.answered ? `${unseen.decision === 'approve' ? 'Approved' : 'Rejected'}. This page can take a minute to show it.` : 'We don’t know if the decision was recorded. This page shows it if it was.'}
-          <ReadOnceAfter waits={unseen.answered ? AFTER_ANSWER : AFTER_SILENCE} />
-        </p>
-      ) : null}
+      {changed ? <p className={styles.why} role="status">This changed after you opened it.{offered.length > 0 ? ' Read it before you decide.' : null}</p> : null}
+      {unseen ? <ReadOnceAfter key={unseen.at} waits={unseen.answer === null ? AFTER_SILENCE : AFTER_ANSWER} /> : null}
       {question && checks ? (
         <ConfirmDialog
           open title={approving ? `Restore the start of ${symbol}?` : `Reject the plan for ${symbol}?`} target={symbol} environment={environment}
-          details={[{ label: 'Period', value: rangeText(checks.period.from, checks.period.to), mono: true }, { label: 'Plan digest', value: question.digest, mono: true, copy: question.digest }]}
+          details={[{ label: 'Period', value: rangeText(checks.period.from, checks.period.to), mono: true }, { label: 'Plan code (digest)', value: question.digest, mono: true, copy: question.digest }]}
           effect={approving ? `Writes ${checks.rows.toLocaleString('en-US')} price rows and removes the cut.` : 'Writes no price. The cut stays.'}
           result={approving ? 'Indicators are rebuilt in the following nights. Older composite and rank rows come later still.' : 'The plan stops waiting. You can still approve it later.'}
           unknowns={approving ? [
@@ -96,7 +105,7 @@ export default function CutActions({ cut, environment, readAt, now }: CutActions
           confirmLabel={approving ? 'Approve plan' : 'Reject plan'} waitName="data-ops.history-restorations.decide" timeoutSeconds={ANSWER_SECONDS}
           check={{ href: cutHref(symbol), label: 'Read the decision' }} lostText="Do not send it again. The page shows the decision if it was recorded."
           onConfirm={async reason => {
-            const outcome = await send(symbol, question, reason)
+            const outcome = await send(symbol, question, reason, () => clock.current.server + Date.now() - clock.current.browser)
             refused.current = outcome.outcome === 'refused'
             return outcome
           }}

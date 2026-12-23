@@ -11,8 +11,8 @@ import { dayText } from './names'
 export const JOBS_LIMIT = 300
 
 /** The decision comes before the state: a rejection never ran, and without its decision a restoration that ended could be one. */
-export const jobView = ({ status, decision }: DataOpsJob): StatusView => decision === 'reject' ? { status: 'refused', label: 'Rejected' }
-  : decision === 'not_known' && status === 'completed' ? { status: 'unknown' } : status === 'completed' ? { status: 'normal', label: 'Completed' } : { status }
+export const jobView = ({ status, decision, errorKind }: DataOpsJob): StatusView => decision === 'reject' ? { status: 'refused', label: 'Rejected' }
+  : (decision === 'not_known' && status === 'completed') || (decision !== null && status === 'failed' && errorKind === 'no_answer') ? { status: 'unknown' } : status === 'completed' ? { status: 'normal', label: 'Completed' } : { status }
 
 export const domainOf = ({ domain }: DataOpsJob): Name | null => domain === null ? null : jobDomainName(domain)
 
@@ -54,7 +54,7 @@ export const cutOf = ({ decision, scope }: DataOpsJob): string | null => decisio
 export function jobSentence(job: DataOpsJob): string {
   if (job.suspended) return `No data was loaded. ${(job.scope?.type === 'ticker' && job.scope.ticker) || 'The ticker'} is suspended.`
   if (job.decision === 'reject') return 'The restoration was rejected. This job never ran.'
-  if (job.decision !== null && job.status === 'failed') return 'The restoration failed.'
+  if (job.decision !== null && job.status === 'failed') return job.errorKind === 'no_answer' ? 'We don’t know how this restoration ended.' : 'The restoration failed.'
   if (job.decision === 'approve' && job.status === 'completed') return 'The job ended. This does not say that the prices were restored.'
   if (job.decision === 'not_known' && job.status === 'completed') return 'We don’t know if this was approved or rejected.'
   if (job.status === 'failed') return `See what this job covers.${mayStillRun(job) ? ' The first attempt may still be running.' : ''}`

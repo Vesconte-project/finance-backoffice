@@ -107,6 +107,7 @@ function OpenDialog({
   const cancel = useRef<HTMLButtonElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const area = useRef<HTMLTextAreaElement>(null)
+  const answer = useRef<HTMLDivElement>(null)
   const inFlight = useRef(false)
   const mounted = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -132,6 +133,9 @@ function OpenDialog({
 
   // The confirm button is gone or off, and the focus with it.
   useEffect(() => { if (lost || waiting) cancel.current?.focus() }, [lost, waiting])
+
+  // The answer comes at the end of a content that scrolls.
+  useEffect(() => { if (phase.name !== 'ready' && phase.name !== 'sending') answer.current?.scrollIntoView?.({ block: 'nearest' }) }, [phase])
 
   function settle(outcome: ConfirmOutcome) {
     clearTimeout(timer.current)
@@ -208,7 +212,7 @@ function OpenDialog({
               <span id={`${reasonId}-count`} className={styles.below}><span>{tooLong ? `Use ${reason.limit} characters or fewer.` : reason.note}</span> <span>{said.length} of {reason.limit}</span></span>
             </div>
           ) : null}
-          <div role="alert">
+          <div ref={answer} role="alert">
             {refused ? (
               <Note title={refused.name === 'failed' ? 'It was not sent' : 'The request was refused'} description={hold && !waiting ? `${waitText(null, false)}.` : refused.message} code={refused.code} id={reasonId}>
                 <StatusMark mark={refused.name} />
