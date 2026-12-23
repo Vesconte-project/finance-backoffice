@@ -9,6 +9,10 @@ application, separate from the public site, and talks only to `finance-backend`.
 | Path | Content |
 | --- | --- |
 | `/` | What needs attention now, last night, coverage, recovery and what waits on an admin |
+| `/universe` | Tracked tickers and the newest record known of each domain |
+| `/universe/requests` | The registry of requested tickers, with the rejection of a pending one |
+| `/universe/onboarding` | Search of the companies that can be added, and the start and follow-up of 1 to 60 of them |
+| `/tickers/[symbol]` | One ticker: price and sessions, coverage, identity, timeline, and its five lists of data |
 | `/data-control` | Tracked-universe coverage, event calendar, disclosures, pipelines and sources |
 | `/data` | Rows per day, coverage by exchange and session, queues, active tickers with a price, domains and duplicates |
 | `/data/entities` | Listings without a company, review queue and sources |
@@ -50,11 +54,11 @@ this address".
   401 in JSON without a session, never a redirect.
 - `useCan()` in the browser and `can()` on the server say whether an operation may be
   offered. They only shape the interface: the backend decides every call.
-- Administrative operations are under `/v1/admin/*`. The pages of one ticker read
+- Administrative operations are under `/v1/admin/*`. The old pages of one ticker read
   `/v1/tickers/{ticker}/*`, which counts against the market data limits of the
   administrator's own account.
-  `/v1/admin/tickers/{ticker}/*` has the same reads without those limits, and the backend
-  records each one.
+  `/v1/admin/tickers/{ticker}/*` has the same reads without those limits, for
+  `/tickers/[symbol]`, and the backend records each one.
 - A server page reads through `readState` in `lib/ops/read.ts`, which gives one closed state
   for each reading. `lib/answers/*` checks the answers that several pages use: free text of
   the backend stops there, and what was not read is never an empty list or a zero.

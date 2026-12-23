@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
 import type { ReactNode } from 'react'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -11,12 +12,14 @@ import RowList from '@/components/ui/RowList'
 import Tabs from '@/components/ui/Tabs'
 import Timeline from '@/components/ui/Timeline'
 
+const link = vi.hoisted(() => ({ pending: false }))
 vi.mock('next/link', () => ({
-  default: ({ prefetch, href, children }: { prefetch?: unknown; href: string; children: ReactNode }) => <a href={href} data-prefetch={String(prefetch)}>{children}</a>,
+  useLinkStatus: () => ({ pending: link.pending }),
+  default: ({ prefetch, href, children, 'aria-current': current }: { prefetch?: unknown; href: string; children: ReactNode; 'aria-current'?: 'page' }) => <a href={href} data-prefetch={String(prefetch)} aria-current={current}>{children}</a>,
 }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({}), usePathname: () => '/customers/1', useSearchParams: () => new URLSearchParams() }))
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); link.pending = false })
 
 const NOW = '2026-12-22T09:02:00Z'
 const href = '/tickers/MC.PA'
@@ -36,4 +39,15 @@ test.each<[string, ReactNode]>([
   render(element)
   const links = screen.getAllByRole('link')
   expect(links.map(link => link.dataset.prefetch)).toEqual(links.map(() => 'false'))
+})
+
+const views = [{ id: 'a', label: 'A', href }, { id: 'b', label: 'B', href: `${href}?tab=b` }]
+
+test('a tab that was followed is marked until its page arrives', () => {
+  const { rerender } = render(<Tabs label="Views" current="a" items={views} />)
+  expect(document.querySelector('[data-pending]')).toBeNull()
+  link.pending = true
+  rerender(<Tabs label="Views" current="a" items={[...views]} />)
+  expect(screen.getByRole('link', { name: 'B' }).querySelector('[data-pending]')).not.toBeNull()
+  expect(readFileSync('components/ui/Tabs.module.css', 'utf8')).toContain(':has([data-pending])')
 })

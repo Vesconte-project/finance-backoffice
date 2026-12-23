@@ -20,6 +20,12 @@ test('only a completed run says Completed, and only a failed one is red', () => 
   }
 })
 
+test('a rejection is not said to have changed nothing', () => {
+  expect(show('rejected').textContent).toContain('Rejected')
+  expect(screen.queryByText('Not changed')).toBeNull()
+  expect(isFinalPhase('rejected')).toBe(true)
+})
+
 test('accepted is not finished, and neither is unknown', () => {
   expect(ACTION_PHASES.filter(phase => !isFinalPhase(phase))).toEqual(['accepted', 'running', 'unknown'])
   expect(show('accepted', { endedAt: null }).textContent).toMatch(/It is not finished.*/)
