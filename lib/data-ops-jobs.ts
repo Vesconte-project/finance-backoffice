@@ -46,8 +46,8 @@ export type DataOpsJob = {
 
 const KNOWN_STATUSES: ReadonlySet<string> = new Set(['queued', 'running', 'completed', 'failed'])
 
-// The backend refuses every repair of macro and release-calendar with 410 (ENG-1292),
-// so only these domains can be repaired (ENG-1298).
+// The backend refuses every repair of macro and release-calendar with 410, so only
+// these domains can be repaired.
 export const REPAIRABLE_DOMAINS = ['market', 'fundamentals', 'earnings'] as const
 
 // A preview resolves the same symbols and blocks in every mode, so there is one. Never
@@ -68,13 +68,6 @@ export function scopeRefusal(scope: { scope_type: string; ticker?: string | null
 
 export function isRepairableDomain(domain: string | null): domain is typeof REPAIRABLE_DOMAINS[number] {
   return REPAIRABLE_DOMAINS.some(repairable => repairable === domain)
-}
-
-// Why a coverage day cannot be repaired from the calendar, or null when it can.
-export function dayRepairRefusal(domain: string, dayStatus: string): string | null {
-  if (!isRepairableDomain(domain)) return 'This domain is corrected only by its data-ops flow. The backend refuses repair jobs for it.'
-  if (dayStatus !== 'missing') return 'Repair is only available for missing expected days.'
-  return null
 }
 
 // While a write runs, or after it stopped halfway, `params` is null and `result` has
@@ -156,11 +149,6 @@ export function parseDataOpsJobList(payload: unknown): DataOpsJob[] {
 
 export function sortNewestFirst(jobs: DataOpsJob[]): DataOpsJob[] {
   return [...jobs].sort((a, b) => timestamp(b.createdAt) - timestamp(a.createdAt))
-}
-
-// Only an active job can change by itself, so only it is worth reading again.
-export function isJobActive(job: DataOpsJob): boolean {
-  return job.status === 'queued' || job.status === 'running'
 }
 
 // The Rows column. A dry run counts nothing, and only a finished write says a number.

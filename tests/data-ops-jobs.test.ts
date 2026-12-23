@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { isJobActive, isRepairableDomain, jobRows, parseDataOpsJob, parseDataOpsJobList, recentFailedJobs } from '../lib/data-ops-jobs'
+import { isRepairableDomain, jobRows, parseDataOpsJob, parseDataOpsJobList, recentFailedJobs } from '../lib/data-ops-jobs'
 
 const row = (overrides: Record<string, unknown> = {}) => ({
   job_id: 'dataops-1', status: 'failed', ticker: 'MARKET', region: null, exchange: null, analysis_type: 'data_ops_rebuild',
@@ -34,9 +34,8 @@ test('a malformed response is an error, never an empty history', () => {
     assert.throws(() => parseDataOpsJobList(payload), /DATA_OPS_JOBS?_INVALID/)
 })
 
-test('only queued and running jobs are active', () => {
-  assert.deepEqual(['queued', 'running', 'completed', 'failed', 'other'].map(status => isJobActive(parseDataOpsJob(row({ status })))),
-    [true, true, false, false, false])
+test('a status that is not known here is unknown', () => {
+  assert.deepEqual(['queued', 'running', 'completed', 'failed', 'other'].map(status => parseDataOpsJob(row({ status })).status), ['queued', 'running', 'completed', 'failed', 'unknown'])
 })
 
 // The three shapes of `result` after the job is created (finance-data-ops, rebuild/executor.py and progress.py).
@@ -81,7 +80,7 @@ test('the failed jobs are the ones of the last 8 days, and a cut list may have m
   assert.deepEqual(recentFailedJobs([parseDataOpsJob(row({ status: 'completed' }))], { now, limit: 100 }), { jobs: [], more: false })
 })
 
-test('macro and release-calendar are not repairable (ENG-1298)', () => {
+test('macro and release-calendar are not repairable', () => {
   assert.deepEqual(['market', 'fundamentals', 'earnings', 'macro', 'release-calendar', null].map(isRepairableDomain),
     [true, true, true, false, false, false])
 })
