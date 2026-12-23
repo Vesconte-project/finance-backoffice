@@ -18,7 +18,7 @@ function valueOf(value: WaitingRow['value'], now: string) {
   if (!value) return null
   if ('count' in value) return `${value.count}${value.more ? '+' : ''}`
   const left = elapsedSeconds(now, value.until)
-  return <span><Timestamp value={value.until} format="day" now={now} />{left === null ? null : `, ${left < 86_400 ? formatDuration(Math.floor(left / 3600) * 3600) : `${daysBetween(now, value.until)} d`}`}</span>
+  return <span><Timestamp value={value.until} format="day" now={now} />{left === null ? null : `, ${left < 86_400 ? formatDuration(left < 3600 ? left : left - left % 3600) : `${daysBetween(now, value.until)} d`}`}</span>
 }
 
 export default async function Waiting({ userId, now }: { userId: string; now: string }) {

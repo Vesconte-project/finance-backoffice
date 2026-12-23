@@ -98,6 +98,8 @@ test('the alarms of the host stand first and a host that was not read stands las
 test('a summary that nothing explains is an item, never an empty list', () => {
   assert.deepEqual(problems([quiet]), [])
   assert.deepEqual(problems([quiet], { summary: { headline: 'STUCK' } }).map(({ effect }) => effect), ['A run may be stuck'])
+  // Known only from the summary, so no run is said to have failed.
+  assert.deepEqual(problems([quiet], { summary: { headline: 'FAILED' } }).map(({ mark, since }) => [mark, since]), [['unknown', { at: null, served: false }]])
   for (const summary of ['STALE', 'A_NEW_WORD']) assert.deepEqual(problems([quiet], { summary: { headline: summary } }).map(({ effect }) => effect), ['Pipeline problem reported, not listed'])
 })
 
@@ -165,6 +167,7 @@ test('later today has the hours that are left, and says when a schedule is not p
   const later = (schedule: Json) => laterToday(answer([pipeline('macro-daily', 'run_returned_rows', { schedule })]).pipelines, now).map(({ times, note }) => [times, note])
   assert.deepEqual(later({ times_utc: ['22:45', '06:15', '09:02', '14:45'] }), [[['14:45', '22:45'], null]])
   for (const none of [{ times_utc: ['06:15'] }, { weekdays: [1, 3] }, { kind: 'triggered' }, { kind: 'disabled' }]) assert.deepEqual(later(none), [])
+  assert.deepEqual(laterToday(answer([pipeline('macro-daily', 'disabled_on_purpose', { headline: 'NOT_DUE', schedule: { times_utc: ['22:45'], live_state: 'inactive' } })]).pipelines, now), [])
   assert.deepEqual([{ live_state: 'inactive' }, { live_state: 'unknown' }, { matches_registry: false }].map(schedule => later(schedule)[0][1]), ['schedule not active', 'schedule not verified', 'Prefect has other hours'])
   assert.deepEqual(later({ times_utc: ['sometime soon'] }), [[null, null]])
   // Sunday is the seventh day, not the first one.
@@ -378,11 +381,18 @@ describe('the two pages', { timeout: 30_000 }, () => {
     hasNot(home, 'Nothing needs attention', '0 pipeline', 'Nothing else today')
   })
 
-  test('the days that an access has left are the ones between the two dates', async () => {
+  test('the days that an access has left are the ones between the two dates, and the last hour is not zero', async () => {
+    const left = async (valid_until: string) => {
+      const grant = { id: '5b1e0c3a-2f4d-4c6b-8e7a-1a2b3c4d5e6f', user_id: USER, user_status: 'active', role_key: 'admin', state: 'active', effective: true, valid_from: '2026-07-21T08:00:00Z', valid_until, revoked_at: null }
+      answers['/v1/admin/access/roles'] = json({ evaluated_at: NOW, policy_version: 'v1', roles: [], grants: [grant], roles_truncated: false, grants_truncated: false })
+      vi.resetModules()
+      return (await html('home')).replace(/<[^>]+>/g, '')
+    }
     // 25 days and 23 hours.
-    const grant = { id: '5b1e0c3a-2f4d-4c6b-8e7a-1a2b3c4d5e6f', user_id: USER, user_status: 'active', role_key: 'admin', state: 'active', effective: true, valid_from: '2026-07-21T08:00:00Z', valid_until: '2027-01-17T08:00:00Z', revoked_at: null }
-    answers['/v1/admin/access/roles'] = json({ evaluated_at: NOW, policy_version: 'v1', roles: [], grants: [grant], roles_truncated: false, grants_truncated: false })
-    has((await html('home')).replace(/<[^>]+>/g, ''), 'Jan 17, 2027, 26 d')
+    has(await left('2027-01-17T08:00:00Z'), 'Jan 17, 2027, 26 d')
+    has(await left('2026-12-23T09:01:00Z'), 'Dec 23, 23 h')
+    has(await left('2026-12-22T10:30:00Z'), 'Dec 22, 1 h')
+    has(await left('2026-12-22T09:59:00Z'), 'Dec 22, 57 min')
   })
 
   test('a market ran its prices only when its receipt says that rows came', async () => {
