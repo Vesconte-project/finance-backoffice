@@ -16,14 +16,14 @@ application, separate from the public site, and talks only to `finance-backend`.
 | `/data` | Rows per day, coverage by exchange and session, queues, active tickers with a price, domains and duplicates |
 | `/data/entities` | Listings without a company, review queue and sources (read-only) |
 | `/data/atlas` | Health and coverage of the weekly map |
-| `/data/jobs`, `/data/jobs/[id]` | Repair jobs, what each one covered, and dry runs |
+| `/data/jobs`, `/data/jobs/[id]` | Repair jobs, who asked for each one and what it covered, and dry runs |
 | `/operations` | Health of each pipeline, with its evidence and next step (read-only) |
 | `/operations/runs` | The latest Prefect runs, failures and refusals (read-only) |
 | `/operations/system` | State of the server, backups, releases, backend contract and configuration (read-only) |
 | `/models` | Published model of each strategy and universe (read-only) |
 | `/customers`, `/customers/[id]` | Accounts, and the plan, credits and usage of one of them (read-only) |
-| `/customers/usage` | Usage of each month, by plan and customer (read-only) |
-| `/access/audit` | The audit log of the backend (read-only) |
+| `/customers/usage` | Usage of each month, by plan and customer, and what was settled after the month (read-only) |
+| `/access/audit` | The audit log of the backend, with the target of each write that was requested (read-only) |
 | `/access/admins` | Who has administrative access, until when, and what each role allows (read-only) |
 | `/access/private` | Exceptional access to one private resource, with a mandatory reason |
 | `/account` | Your own access, and the only sign-out |
@@ -69,7 +69,9 @@ took their place, and has the five redirects that replace the old pages, not in 
   `parseRuns`, never with `parsePrefectOverview`: the latter keeps the raw message of a run.
 - The backoffice only asks for a dry run of a repair. It never retries a job or deletes rows.
 - A refusal shows the reason the backend wrote for statuses 400, 404, 409, 410 and
-  422. Every other failure has a fixed message, so no upstream body reaches a page.
+  422. A rejection refused with 409 has an object instead, and only its known codes pass.
+  Every other failure has a fixed message, so no upstream body reaches a page. One 503 code
+  is told apart: the registry does not say what a listing is.
 - With `PLATFORM_API_ENABLED=false` in the backend the console is unavailable. There is
   no fallback.
 - Private resources have no list, search or batch view. `/access/private` opens one
