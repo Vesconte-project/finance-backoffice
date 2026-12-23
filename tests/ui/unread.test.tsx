@@ -102,6 +102,14 @@ test('filters that were refused have a way out, with the words of the page', () 
   expect(screen.queryByRole('link', { name: 'Clear filters' })).toBeNull()
 })
 
+test('the words of a refusal reach the browser only when they are shown', () => {
+  const reading: ReadFailure = { state: 'invalid', status: 400, message: 'SENTINEL-FREE-TEXT' }
+  const sent = (props: object) => JSON.stringify(Unread({ name: 'Runs', reading, ...props }).props)
+  expect(sent({})).not.toContain('SENTINEL')
+  expect(sent({ clearHref: '/x', invalid: 'State is not one of the options.' })).not.toContain('SENTINEL')
+  expect(sent({ clearHref: '/x' })).toContain('SENTINEL')
+})
+
 test('a line keeps what was read, names the permission, and has no button when another one reads it', () => {
   render(<Unread form="line" name="Tickers" reading={{ state: 'no_permission', permissions: ['GET /x'] }} rest="The other columns were." />)
   expect(text()).toBe('You can’t read Tickers. GET /x. The other columns were.')
