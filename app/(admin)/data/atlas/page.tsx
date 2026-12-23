@@ -1,7 +1,7 @@
 import { ShellData } from '@/components/shell/ShellContext'
 import FactList from '@/components/ui/FactList'
 import { TextLink } from '@/components/ui/LinkButton'
-import MissingValue from '@/components/ui/MissingValue'
+import MissingValue, { NotRead } from '@/components/ui/MissingValue'
 import ObjectPage from '@/components/ui/ObjectPage'
 import PageSection from '@/components/ui/PageSection'
 import ReadAgain from '@/components/ui/ReadAgain'
@@ -17,6 +17,7 @@ import { dayText } from '@/lib/data/names'
 import { atlasState } from '@/lib/ops/atlas'
 import { readState, type ReadState } from '@/lib/ops/read'
 import { answerSource } from '@/lib/ops/sources'
+import { waitsOf } from '@/lib/ui/unread'
 
 export default async function AtlasPage() {
   const admin = await requireAdminUser()
@@ -25,7 +26,7 @@ export default async function AtlasPage() {
     readState('relationship-map.coverage', {}, parseWeeklyCoverage, admin),
   ])
   const now = new Date().toISOString()
-  const readAt = (reading: ReadState<{ generatedAt: string }>) => reading.state === 'ok' ? <Timestamp value={reading.data.generatedAt} format="time" now={now} /> : <MissingValue reason="not_known" label="Not read" />
+  const readAt = (reading: ReadState<{ generatedAt: string }>) => reading.state === 'ok' ? <Timestamp value={reading.data.generatedAt} format="time" now={now} /> : <NotRead state={reading.state} />
 
   return (
     <ObjectPage header={null} asideLabel="Readings" aside={
@@ -33,7 +34,7 @@ export default async function AtlasPage() {
         <FactList items={[{ label: 'Map health', value: readAt(health) }, { label: 'Map coverage', value: readAt(coverage) }]} />
         <p className={styles.note}>This page does not know if the weekly job ran.</p>
         <p className={styles.note}><TextLink href="/operations/runs">See runs</TextLink></p>
-        <div className={styles.check}><ReadAgain /></div>
+        <div className={styles.check}><ReadAgain waits={waitsOf([health, coverage])} /></div>
       </PageSection>
     }>
       <ShellData sources={[answerSource('atlas-health', 'Map health', health), answerSource('atlas-coverage', 'Map coverage', coverage)]} />

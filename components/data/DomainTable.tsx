@@ -35,7 +35,7 @@ export default function DomainTable({ rows, coverage, now }: { rows: readonly Do
   const unread = rows.flatMap(({ name, domain }) => domain && read?.unavailableDomains.includes(domain) ? [name] : [])
   return (
     <>
-      {coverage.state === 'ok' ? null : <Unread form="line" name="Coverage" reading={coverage} rest="The other columns were." />}
+      {coverage.state === 'ok' ? null : <Unread form="line" name="Coverage" reading={coverage} rest="The other columns were read." />}
       {read && !isWhole(read) ? <PromptPanel size="line" tone="warning" title="Not every ticker was read." description="Coverage is not known." /> : null}
       {unread.length > 0 ? <PromptPanel size="line" tone="error" title={`${unread.join(' and ')} could not be read in the coverage.`} /> : null}
       <DataTable embedded caption="Newest record, coverage and last build of each domain" columns={columns} rows={rows} rowKey={({ key }) => key} empty={null} />

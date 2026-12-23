@@ -1,7 +1,7 @@
 import { ShellData } from '@/components/shell/ShellContext'
 import DataTable, { type Column } from '@/components/ui/DataTable'
 import FactList from '@/components/ui/FactList'
-import MissingValue from '@/components/ui/MissingValue'
+import MissingValue, { NotRead } from '@/components/ui/MissingValue'
 import PromptPanel from '@/components/ui/PromptPanel'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
@@ -13,15 +13,11 @@ import { answerSource } from '@/lib/ops/sources'
 import { SystemSection } from './SystemLoading'
 import styles from './System.module.css'
 
-const WORDS: Record<ReadState<unknown>['state'], string> = {
-  ok: 'Read, without a time', not_served: 'Not on this backend yet', no_permission: 'No permission', malformed: 'Not readable', rate_limited: 'Not read yet', unavailable: 'Not read', not_found: 'Not read', invalid: 'Not read',
-}
-
 /** When each source of the page was read. Only two of them say it. */
 export async function Readings({ now }: { now: string }) {
   const [host, prefect, contract, configuration] = await Promise.all([readSystemState(), readWorkPools(), readContract(), readConfiguration()])
   const system = host.state === 'ok' ? host.data.system : null, others = host.state === 'ok' ? host.data.others : 0
-  const word = (reading: ReadState<unknown>) => reading.state === 'ok' ? <span className={styles.muted}>{WORDS.ok}</span> : <MissingValue reason="not_available" label={WORDS[reading.state]} />
+  const word = (reading: ReadState<unknown>) => reading.state === 'ok' ? <span className={styles.muted}>Read, without a time</span> : <NotRead state={reading.state} />
   const time = (value: string) => <Timestamp value={value} format="time" now={now} />
   return (
     <SystemSection part="readings">

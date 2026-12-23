@@ -1,3 +1,4 @@
+import type { ReadFailure } from '@/lib/ops/read'
 import styles from './MissingValue.module.css'
 
 export type MissingReason = 'not_known' | 'not_recorded' | 'not_read' | 'not_available'
@@ -14,6 +15,16 @@ type MissingValueProps = { reason: MissingReason; /** Replaces the words of the 
 /** In the place of a value we do not have. Never a dash, a blank or a zero. */
 export default function MissingValue({ reason, label }: MissingValueProps) {
   return <span className={styles.missing} data-missing={reason}>{label?.trim() || WORDS[reason]}</span>
+}
+
+// `not_found` is a reading that brought nothing here: an object that does not exist has its own page.
+const UNREAD: Record<ReadFailure['state'], string> = {
+  not_served: 'Not on this backend yet', no_permission: 'No permission', malformed: 'Not readable', rate_limited: 'Not read yet', unavailable: 'Not read', not_found: 'Not read', invalid: 'Not read',
+}
+
+/** In the place of the time of a reading that failed: why, in one label. */
+export function NotRead({ state }: Pick<ReadFailure, 'state'>) {
+  return <MissingValue reason="not_available" label={UNREAD[state]} />
 }
 
 /**

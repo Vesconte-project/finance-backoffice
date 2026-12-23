@@ -1,5 +1,5 @@
 import type { ReadState } from '@/lib/ops/read'
-import { waitOf } from '@/lib/ui/unread'
+import { waitsOf } from '@/lib/ui/unread'
 import { ReadOnceAfter } from './ReadAgain'
 
 /**
@@ -8,7 +8,7 @@ import { ReadOnceAfter } from './ReadAgain'
  * readings are recorded has none: there only a person reads again.
  */
 export default function WaitAndRead({ readings }: { readings: readonly ReadState<unknown>[] }) {
-  return <ReadOnceAfter waits={readings.map(waitOf).filter(seconds => seconds > 0)} />
+  return <ReadOnceAfter waits={waitsOf(readings)} />
 }
 
 /** The same for readings that the page does not wait for. Inside a Suspense. */

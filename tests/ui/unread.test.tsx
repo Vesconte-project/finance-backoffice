@@ -111,11 +111,11 @@ test('the words of a refusal reach the browser only when they are shown', () => 
 })
 
 test('a line keeps what was read, names the permission, and has no button when another one reads it', () => {
-  render(<Unread form="line" name="Tickers" reading={{ state: 'no_permission', permissions: ['GET /x'] }} rest="The other columns were." />)
-  expect(text()).toBe('You can’t read Tickers. GET /x. The other columns were.')
+  render(<Unread form="line" name="Tickers" reading={{ state: 'no_permission', permissions: ['GET /x'] }} rest="The other columns were read." />)
+  expect(text()).toBe('You can’t read Tickers. GET /x. The other columns were read.')
   cleanup()
-  render(<Unread form="line" name="Tickers" reading={{ state: 'unavailable' }} rest="The other columns were." again={false} />)
-  expect(text()).toBe('Tickers could not be read. The other columns were.')
+  render(<Unread form="line" name="Tickers" reading={{ state: 'unavailable' }} rest="The other columns were read." again={false} />)
+  expect(text()).toBe('Tickers could not be read. The other columns were read.')
 })
 
 test('an object that does not exist was answered', () => {

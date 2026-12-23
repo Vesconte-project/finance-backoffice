@@ -18,6 +18,9 @@ export const waitText = (seconds: number | null, waiting: boolean): string =>
 /** How long until the backend takes another request, in seconds. 0: nothing to wait for. */
 export const waitOf = (reading: { state: 'ok' } | ReadFailure): number => reading.state === 'rate_limited' ? reading.retryAfter ?? 60 : 0
 
+/** The waits of a page, without what was read. */
+export const waitsOf = (readings: readonly ({ state: 'ok' } | ReadFailure | null)[]): number[] => readings.map(reading => reading ? waitOf(reading) : 0).filter(seconds => seconds > 0)
+
 type Words = {
   /** What was being read, as in "Map health". */
   name: string

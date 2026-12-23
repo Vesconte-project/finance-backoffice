@@ -22,7 +22,7 @@ export type UnreadProps = {
   invalid?: string
   /** Replaces the sentence of a source that did not answer. */
   unavailable?: string
-  /** In a line: what was read, as in "The other columns were." */
+  /** In a line: what was read, as in "The other columns were read." */
   rest?: string
   headingLevel?: 1 | 2
 }

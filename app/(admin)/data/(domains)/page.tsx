@@ -23,6 +23,7 @@ import { parseQuality } from '@/lib/data/quality'
 import { everythingZero, scorecardWarning } from '@/lib/data/quality-view'
 import { readState } from '@/lib/ops/read'
 import { answerSource } from '@/lib/ops/sources'
+import { waitsOf } from '@/lib/ui/unread'
 
 export default async function DomainsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const admin = await requireAdminUser()
@@ -55,7 +56,7 @@ export default async function DomainsPage({ searchParams }: { searchParams: Prom
           <PageSection title="Queues" note={readAt}>
             {served ? <Queues quality={served} now={now} /> : quality.state === 'ok' ? null : <Unread name="Queues" reading={quality} />}
           </PageSection>
-          <div className={styles.again}><ReadAgain /></div>
+          <div className={styles.again}><ReadAgain waits={waitsOf([quality, domains, coverage, duplicates])} /></div>
         </div>
         <div className={styles.main}>
           <PageSection title="Rows per day" note={readAt}>

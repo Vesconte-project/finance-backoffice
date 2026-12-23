@@ -216,6 +216,29 @@ test('a 429 reads the page again once', async () => {
   expect(router.refresh).toHaveBeenCalledTimes(1)
 })
 
+test('no button reads the page before the end of the wait', async () => {
+  const limited = refused(429, 'x', { 'retry-after': '30' })
+  for (const path of Object.keys(answers)) if (path !== '/v1/admin/me') answers[path] = limited
+  for (const page of [() => DomainsPage(NO_SEARCH), () => EntitiesPage(NO_SEARCH), AtlasPage]) {
+    vi.useFakeTimers({ now: new Date('2026-12-22T09:02:00Z') })
+    await show(page())
+    const off = () => screen.getAllByRole<HTMLButtonElement>('button', { name: /^(?:Read|Try) again$/ }).map(({ disabled }) => disabled)
+    expect(new Set(off())).toEqual(new Set([true]))
+    expect(screen.getAllByRole('button', { name: 'Read again' })).toHaveLength(1)
+    act(() => vi.advanceTimersByTime(30_000))
+    expect(new Set(off())).toEqual(new Set([false]))
+    cleanup()
+    vi.useRealTimers()
+  }
+})
+
+test('the readings of the Atlas say why there is no time', async () => {
+  answers['/v1/admin/relationship-map/source-health'] = refused(403, 'Forbidden')
+  answers[`${ANALYST}/relationship-map/coverage`] = refused(404)
+  await show(AtlasPage())
+  expect(says('Readings')).toMatch(/Map healthNo permissionMap coverageNot on this backend yet/)
+})
+
 test('the domains take no zero from what was not read, and have no prices', async () => {
   answers[`${DATA}/domains`] = sample.domains({ financialStatements: { available: false, state: 'read_model_unavailable', rowCount: 0, buildTelemetryAvailable: null }, filings: { state: 'no_observations', latestObservationKnownAt: null, latestBuild: null } })
   answers[`${DATA}/coverage`] = sample.tickers(1001)

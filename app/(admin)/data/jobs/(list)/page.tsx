@@ -29,6 +29,7 @@ import { answerSource } from '@/lib/ops/sources'
 import { environmentName } from '@/lib/ui/environment'
 import { matchesFilters, readFilters, type FilterSpec } from '@/lib/ui/filters'
 import { readOffset } from '@/lib/ui/pagination'
+import { waitsOf } from '@/lib/ui/unread'
 
 type Search = Record<string, string | string[] | undefined>
 const PAGE_ROWS = 25
@@ -71,7 +72,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       <ShellData sources={[answerSource('jobs', 'Jobs', reading)]} counts={navigationCounts({ jobs: { reading, now: clock, limit: JOBS_LIMIT } })} />
       <WaitAndRead readings={[reading]} />
       <ListPage
-        mode="server" caption="Repair jobs, newest first" filters={spec} toolbarActions={<><ReadAgain /><DryRunButton bare /></>}
+        mode="server" caption="Repair jobs, newest first" filters={spec} toolbarActions={<><ReadAgain waits={waitsOf([reading])} /><DryRunButton bare /></>}
         notices={isPermitted('data-ops.jobs.create', admin.permissions) ? undefined
           : <PromptPanel size="line" tone="warning" title="You can’t start a dry run." description={<code className={styles.mono}>{OPERATIONS['data-ops.jobs.create'].permissions.join(', ')}</code>} />}
         columns={columnsAt(now)} rows={rows} rowKey={({ jobId }) => jobId} panel={job => <JobPanel job={job} now={now} />}
