@@ -73,3 +73,8 @@
   margin: 2px 0 0;
   color: var(--text-muted);
 }
+
+/* Too long for the column of the names above, so the value only stands apart. */
+.delay time {
+  margin-left: 6px;
+}

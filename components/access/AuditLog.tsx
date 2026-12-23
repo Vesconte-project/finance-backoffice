@@ -10,6 +10,7 @@ import SidePanel, { PanelSection } from '@/components/ui/SidePanel'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
 import VisuallyHidden from '@/components/ui/VisuallyHidden'
+import { wordsOf } from '@/components/ui/code-words'
 import type { Column } from '@/components/ui/table-view'
 import { auditChips, auditFilters, dayLabel, eventName, findMore, hiddenNotes, reasonText, shortRoute, shortUser, targetOf, utcDay, utcHour, writeOf, type AuditItem, type AuditPage, type AuditRequest, type AuditSearch, type WriteTarget } from '@/lib/access/audit'
 import { jobDomainName, regionName } from '@/lib/ops/names'
@@ -137,7 +138,7 @@ function Detail({ item, asked, now, me }: { item: AuditItem; asked: AuditSearch;
       </PanelSection>
       <PanelSection title="What">
         <FactList items={[
-          fact('Event', event), ...given('Permission', permission), ...given('Role', role),
+          fact('Event', event), ...given('Permission', permission).map(item => ({ ...item, value: wordsOf(permission!) })), ...given('Role', role),
           // In a request it is the person who asked, again.
           ...(event.startsWith('access.') ? [] : given('User', subject)),
           ...(target.kind === 'account' ? [{ label: 'Account', value: <TextLink kind="object" href={`/customers/${target.account}`}>{shortId(target.account)}</TextLink>, copy: target.account, mono: true }] : []),

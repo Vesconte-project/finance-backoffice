@@ -60,6 +60,17 @@
     max-width: none;
   }
 
+  /* The box is as wide as the choice, not as the longest one. Where that is more than half a line, it takes the line. */
+  @supports (field-sizing: content) {
+    .select {
+      min-width: fit-content;
+    }
+
+    .select select {
+      field-sizing: content;
+    }
+  }
+
   .end {
     justify-content: flex-start;
   }

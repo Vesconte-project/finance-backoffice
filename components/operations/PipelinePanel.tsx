@@ -132,7 +132,7 @@ function LastDays({ row, answer, now }: PanelProps) {
         { label: 'Partial in a row', value: <History fact={partialStreak(row, answer.pipelines)} now={now} /> },
         { label: 'Runs', value: flow.state === 'not_served' ? <NotServed /> : flow.state === 'read' ? <span>{flow.text}{flow.allRegions ? <span className={styles.muted}>. All regions together</span> : null}</span> : null },
       ]} />
-      {flow.state === 'read' ? <p className={styles.small}>Longest start delay <Duration seconds={flow.delay} /></p> : null}
+      {flow.state === 'read' ? <p className={`${styles.small} ${styles.delay}`}>Longest start delay <Duration seconds={flow.delay} /></p> : null}
     </PanelSection>
   )
 }
