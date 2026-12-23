@@ -50,7 +50,7 @@ export default async function TickerPage({ params, searchParams }: Props) {
   if (found.state === 'refused' || (section && symbolRefused(section.reading))) return <Refused />
   const shell = <ShellData sources={sourcesOf(readings)} />
   if (found.state === 'absent') return <>{shell}<Message title={`No ticker ${symbol}`} description="It is not in the registry or the tracked list." /></>
-  if (found.state === 'unchecked') return <>{shell}<Unchecked symbol={symbol} failed={found.failed} /></>
+  if (found.state === 'unchecked') return <>{shell}<Unchecked symbol={symbol} {...found} /></>
 
   const header = <TickerHeader symbol={symbol} tab={tab} readings={readings} repair={isPermitted(REPAIR, admin.permissions) ? null : OPERATIONS[REPAIR].permissions.join(', ')} now={now} />
   const notices = noticesOf(symbol, readings, now)
@@ -92,7 +92,7 @@ const Message = ({ title, description }: { title: string; description: string })
 // Not "no such ticker", and asking again gives the same.
 const Refused = () => <Message title="This symbol can't be read here" description="The ticker reads do not accept this symbol. It may still exist." />
 
-function Unchecked({ symbol, failed }: { symbol: string; failed: ReadFailure | null }) {
+function Unchecked({ symbol, failed, notServed }: { symbol: string; failed: ReadFailure | null; notServed: string[] }) {
   if (failed?.state === 'no_permission' || failed?.state === 'rate_limited') return <MessageScreen><ReadFailurePanel failure={failed} name={symbol} /></MessageScreen>
-  return <MessageScreen><PromptPanel tone="error" label="Ticker" headingLevel={1} title={`${symbol} could not be checked`} description="It may exist. Not every list was read." action={<ReadAgain />} secondary={<LinkButton href="/universe">Go to Universe</LinkButton>} /></MessageScreen>
+  return <MessageScreen><PromptPanel tone="error" label="Ticker" headingLevel={1} title={`${symbol} could not be checked`} description={notServed.length ? `It may exist. Not on this backend yet: ${notServed.join(', ')}.` : 'It may exist. Not every list was read.'} action={<ReadAgain />} secondary={<LinkButton href="/universe">Go to Universe</LinkButton>} /></MessageScreen>
 }

@@ -49,12 +49,15 @@ export async function readTicker(symbol: string, now: Date): Promise<TickerReadi
 export const symbolRefused = (reading: ReadState<unknown>): boolean => reading.state === 'invalid' && reading.message === 'Invalid parameters: ticker'
 
 // Only a summary that says it has no such ticker, with the registry and the tracked list read
-// to the end, proves that there is none. `failed`: what was not read.
-export function existence({ summary, registry, tracked }: TickerReadings): { state: 'exists' | 'absent' | 'refused' } | { state: 'unchecked'; failed: ReadFailure | null } {
+// to the end, proves that there is none. `failed`: what was not read. `notServed`: the lists this
+// backend does not have, when nothing else failed.
+export function existence({ summary, registry, tracked }: TickerReadings): { state: 'exists' | 'absent' | 'refused' } | { state: 'unchecked'; failed: ReadFailure | null; notServed: string[] } {
   if (symbolRefused(summary)) return { state: 'refused' }
   if (summary.state === 'ok' || (registry.state === 'ok' && registry.data.entries.length) || (tracked.state === 'ok' && tracked.data.row)) return { state: 'exists' }
-  const failed = [registry, tracked, summary].find(reading => reading.state !== 'ok' && reading.state !== 'not_found') as ReadFailure | undefined
-  return !failed && registry.state === 'ok' && registry.data.whole && tracked.state === 'ok' && tracked.data.whole ? { state: 'absent' } : { state: 'unchecked', failed: failed ?? null }
+  const failures = Object.entries({ registry, 'tracked list': tracked, summary }).flatMap(([name, reading]) => reading.state === 'ok' || reading.state === 'not_found' ? [] : [{ name, reading: reading as ReadFailure }])
+  // Asking again can only help with the others.
+  const failed = failures.find(({ reading }) => reading.state !== 'not_served')?.reading ?? failures[0]?.reading
+  return !failed && registry.state === 'ok' && registry.data.whole && tracked.state === 'ok' && tracked.data.whole ? { state: 'absent' } : { state: 'unchecked', failed: failed ?? null, notServed: failed?.state === 'not_served' ? failures.map(({ name }) => `the ${name}`) : [] }
 }
 
 /** The one entry of the registry. Null when there is none, or more than one. */

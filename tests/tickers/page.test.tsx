@@ -121,6 +121,11 @@ test('a ticker does not exist only when every list says so', async () => {
   const unread = await shown()
   expect(unread).toContain('A could not be checked')
   expect(unread).not.toContain('No ticker')
+  delete answers[REQUESTS]; delete answers[at('summary')]
+  expect(await shown()).toContain('It may exist. Not on this backend yet: the registry, the summary.')
+  // Asking again can still find this one.
+  answers[at('summary')] = json({ detail: PRIVATE }, 503)
+  expect(await shown()).toContain('It may exist. Not every list was read.')
 })
 
 test('the price and the sessions fail apart', async () => {
