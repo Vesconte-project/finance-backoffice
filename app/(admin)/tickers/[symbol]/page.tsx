@@ -92,6 +92,6 @@ const Message = ({ title, description }: { title: string; description: string })
 const Refused = () => <Message title="This symbol can't be read here" description="The ticker reads do not accept this symbol. It may still exist." />
 
 function Unchecked({ symbol, failed, notServed }: { symbol: string; failed: ReadFailure | null; notServed: string[] }) {
-  if (failed?.state === 'no_permission' || failed?.state === 'rate_limited') return <MessageScreen><Unread form="page" name={symbol} reading={failed} headingLevel={1} /></MessageScreen>
+  if (failed?.state === 'no_permission' || failed?.state === 'rate_limited' || (failed?.state === 'unavailable' && failed.listing)) return <MessageScreen><Unread form="page" name={symbol} reading={failed} headingLevel={1} /></MessageScreen>
   return <MessageScreen><PromptPanel tone="error" label="Ticker" headingLevel={1} title={`${symbol} could not be checked`} description={notServed.length ? `It may exist. Not on this backend yet: ${notServed.join(', ')}.` : 'It may exist. Not every list was read.'} action={<ReadAgain>Try again</ReadAgain>} secondary={<LinkButton href="/universe">Go to Universe</LinkButton>} /></MessageScreen>
 }

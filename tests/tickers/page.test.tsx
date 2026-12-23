@@ -128,6 +128,18 @@ test('a ticker does not exist only when every list says so', async () => {
   expect(await shown()).toContain('It may exist. Not every list was read.')
 })
 
+test('a listing that the registry does not explain is of this ticker only, and asking again says the same', async () => {
+  answers[at('summary')] = answers[at('ohlc')] = json({ detail: 'listing_lifecycle_unavailable' }, 503)
+  const part = await html()
+  expect(text(part)).toContain('The registry does not say what this listing is. Ticker summary could not be read.')
+  expect(text(part)).toContain('The registry does not say what this listing is. Prices could not be read.')
+  expect(text(part)).not.toMatch(/Try again|lifecycle_unavailable/)
+  answers[REQUESTS] = json(requests([])); answers[COVERAGE] = json(coverage([]))
+  const whole = await shown()
+  expect(whole).toContain('The registry does not say what this listing is')
+  expect(whole).not.toMatch(/No ticker|Try again/)
+})
+
 test('the price and the sessions fail apart', async () => {
   answers[at('ohlc')] = json({ detail: PRIVATE }, 409)
   const conflict = await html()

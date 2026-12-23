@@ -126,6 +126,22 @@ test('an unreadable refusal keeps a fixed message', async () => {
   ]) await assert.rejects(answer(new Response(body, { status: 410, headers: { 'Content-Type': contentType } })), refused(410, 'Administrative request was refused.'))
 })
 
+test('a rejection refused with an object passes only its codes', async () => {
+  const removal = (overrides: object) => answer(json({ detail: { error: 'ticker_removal_not_allowed', message: PRIVATE, registry_key: PRIVATE, status: 'active', reason: 'status_not_removable', onboarding_run_name: null, ...overrides } }, 409))
+  await assert.rejects(removal({}), refused(409, 'ticker_removal_not_allowed status_not_removable active'))
+  await assert.rejects(removal({ reason: 'onboarding_not_over', onboarding_run_name: 'onboard-arm-us-nasdaq' }), refused(409, 'ticker_removal_not_allowed onboarding_not_over onboard-arm-us-nasdaq'))
+  await assert.rejects(removal({ reason: 'onboarding_not_over', onboarding_run_name: `${PRIVATE} x` }), refused(409, 'ticker_removal_not_allowed onboarding_not_over'))
+  await assert.rejects(removal({ status: `${PRIVATE} x` }), refused(409, 'ticker_removal_not_allowed status_not_removable'))
+  await assert.rejects(removal({ reason: PRIVATE }), refused(409, 'ticker_removal_not_allowed'))
+  await assert.rejects(removal({ error: PRIVATE }), refused(409, 'Administrative request was refused.'))
+})
+
+test('only one code of a 503 is told apart, and its message stays fixed', async () => {
+  const listing = (detail: unknown, status = 503) => answer(json({ detail }, status)).then(() => null, (error: AdminApiError) => [error.message, error.listing])
+  const fixed = 'Administrative service is unavailable.'
+  assert.deepEqual([await listing('listing_lifecycle_unavailable'), await listing(PRIVATE), await listing({ code: 'listing_lifecycle_unavailable' }), await listing('listing_lifecycle_unavailable', 500)], [[fixed, true], [fixed, false], [fixed, false], [fixed, false]])
+})
+
 test('Retry-After is kept only when it is a short number of seconds', async () => {
   for (const [value, kept] of [['60', '60'], ['Wed, 21 Oct 2026 07:28:00 GMT', null], ['999999', null], [PRIVATE, null]] as const)
     await assert.rejects(answer(new Response(PRIVATE, { status: 429, headers: { 'Retry-After': value } })),

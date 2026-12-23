@@ -44,6 +44,7 @@ export function unreadText(reading: ReadFailure, form: UnreadForm, { name, waiti
     case 'invalid': return filtered
       ? { ...text, tone: 'warning', label: 'Not valid', title: `These filters can’t be used${line ? '.' : ''}`, description: reading.message, action: 'clear' }
       : { ...text, tone: 'error', label: 'Refused', title: `${name} could not be read${line ? '.' : ''}`, description: 'The backend refused what was asked.' }
-    case 'unavailable': return { ...text, tone: 'error', label: 'Unavailable', title: `${name} could not be read${line ? '.' : ''}`, description: line ? null : 'The backend could not answer.', action: 'again' }
+    // To ask again would say the same.
+    case 'unavailable': return reading.listing ? { ...text, tone: 'warning', label: 'Not known', title: `The registry does not say what this listing is${line ? '.' : ''}`, description: line ? `${name} could not be read.` : null } : { ...text, tone: 'error', label: 'Unavailable', title: `${name} could not be read${line ? '.' : ''}`, description: line ? null : 'The backend could not answer.', action: 'again' }
   }
 }

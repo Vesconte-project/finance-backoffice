@@ -49,6 +49,11 @@ test('each failure has its own state and none carries text of the backend', asyn
   }
 })
 
+test('a listing that the registry does not explain is not a backend that failed', async () => {
+  answer = refuse(503, 'listing_lifecycle_unavailable')
+  assert.deepEqual(await readState('tickers.summary', { params: { ticker: 'SPY' } }, identity, admin), { state: 'unavailable', listing: true })
+})
+
 test('an object that does not exist is not a route that is not served', async () => {
   const account = { params: { account_id: ACCOUNT } }
   answer = refuse(404, 'Account not found')
