@@ -67,6 +67,11 @@ test('the outcome of the later backend decides, and brings the late runs and the
   assert.deepEqual([page.notices, page.groups[0].note], [[], 'More may exist'])
 })
 
+test('a run that started between the two readings is not late', () => {
+  const page = parseRunsPage(overview({ ...LATER, recentRuns: [run('r1', { outcome: 'running', stateType: 'RUNNING', endTime: null })], lateRuns: [{ ...run('r1'), startTime: null, endTime: null, expectedStartTime: '2026-12-22T08:00:00Z', outcome: 'not_started' }] }))
+  assert.deepEqual(page.rows.map(({ id, group }) => [id, group]), [['r1', 'latest']])
+})
+
 test('a run is in one group, and 50 runs or 25 failures say that more may exist', () => {
   const many = (count: number, make: (id: string) => Json, name: string) => Array.from({ length: count }, (_, index) => make(`${name}${index}`))
   const cut = parseRunsPage(overview({ recentRuns: [...many(49, id => run(id), 'r'), run('f0', { stateType: 'FAILED' })], recentFailures: many(25, id => failure(id, null), 'f') }))
