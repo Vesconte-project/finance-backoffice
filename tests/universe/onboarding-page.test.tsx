@@ -324,14 +324,14 @@ test('what the registry said of other tickers asks nothing of these', async () =
 })
 
 test('a registry that is not served or not allowed is not one that failed', async () => {
-  for (const [answer, words] of [[json({ detail: 'Not Found' }, 404), 'The registry: not on this backend yet.'], [json({ detail: PRIVATE }, 403), `The registry: no permission. Needs GET ${REQUESTS}`]] as const) {
+  for (const [answer, words] of [[json({ detail: 'Not Found' }, 404), 'Not on this backend yet. The registry.'], [json({ detail: PRIVATE }, 403), `You can’t read the registry. GET ${REQUESTS}`]] as const) {
     answers[REQUESTS] = answer
     await ask('ARM')
     expect(document.body.textContent).toContain(words)
     expect(screen.queryByRole('dialog')).toBeNull()
     cleanup()
     keepRequest({ action: 'onboard', registryKey: 'ARM|us|NASDAQ', updatedAt: null, readAt: NOW, runId: null, answered: true })
-    expect(await show({ follow: 'ARM|us|NASDAQ' })).toContain(words.replace('The registry', 'Registry'))
+    expect(await show({ follow: 'ARM|us|NASDAQ' })).toContain(words.replace(/the registry/i, 'Registry'))
     expect(await show({ follow: ['ARM|us|NASDAQ', 'MRVL|us|NASDAQ'] })).toContain(words)
     sessionStorage.clear()
   }

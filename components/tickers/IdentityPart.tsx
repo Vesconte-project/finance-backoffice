@@ -3,7 +3,8 @@ import FactList, { type Fact } from '@/components/ui/FactList'
 import PageSection from '@/components/ui/PageSection'
 import NameText from '@/components/universe/NameText'
 import { shortEntity } from '@/components/universe/TickerIdentity'
-import { missing, UnreadText } from '@/components/universe/Unread'
+import { NotRead } from '@/components/ui/MissingValue'
+import { UnreadText } from '@/components/ui/UnreadPanel'
 import { readinessName, registryName } from '@/lib/ops/names'
 import { registryTexts } from '@/lib/universe/registry'
 import { registryStates, tickerListing, type TickerReadings } from '@/lib/universe/ticker'
@@ -18,7 +19,7 @@ export default function IdentityPart({ readings }: { readings: TickerReadings })
   const entity = reading.state === 'ok' ? reading.data : null
   // Read and without a value is not the same as not read.
   const fact = (label: string, value: string | null | undefined, rest: Partial<Fact> = {}): Fact => ({
-    label, value: reading.state === 'ok' ? value ?? null : missing(reading), missing: reading.state === 'ok' ? 'not_recorded' : 'not_known', ...(value ? rest : {}) })
+    label, value: reading.state === 'ok' ? value ?? null : <NotRead {...reading} />, missing: reading.state === 'ok' ? 'not_recorded' : 'not_known', ...(value ? rest : {}) })
   const row = tracked.state === 'ok' ? tracked.data.row : null
   return (
     <PageSection title="Identity">
@@ -41,10 +42,10 @@ function registryValue(readings: TickerReadings) {
   const said = registryName(summary)
   const texts = reading.state === 'ok' ? registryTexts(reading.data) ?? [] : []
   const entries = texts.length ? texts : registry ? [registryName(registry) ?? 'Not known'] : []
-  if (said && reading.state !== 'ok') return lines([said, <UnreadText key="registry" name="Registry" failure={reading} />])
+  if (said && reading.state !== 'ok') return lines([said, <UnreadText key="registry" name="Registry" reading={reading} />])
   if (said && summary === registry) return entries.length > 1 ? lines(entries) : said
   if (said && registry) return lines([`${said} in the summary`, `${entries[0]} in the registry`])
   if (said) return lines(entries.length ? [`${said} in the summary`, ...entries] : [said])
-  return entries.length ? lines(entries) : reading.state === 'ok' ? null : missing(reading)
+  return entries.length ? lines(entries) : reading.state === 'ok' ? null : <NotRead {...reading} />
 }
 const lines = (texts: readonly ReactNode[]) => texts.map((text, at) => <span key={at} className={styles.entry}>{text}</span>)

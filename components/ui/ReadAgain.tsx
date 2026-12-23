@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useRef } from 'react'
+import { useReadPage } from '@/lib/ui/use-read-page'
 import { useWait } from '@/lib/ui/use-wait'
 import Button, { type ButtonVariant } from './Button'
 
@@ -11,23 +11,22 @@ type ReadAgainProps = { /** "Try again" after a failure. */ children?: string; v
 
 /** Reads the page again from the server. It does nothing while the last reading is still on its way. */
 export default function ReadAgain({ children = 'Read again', variant, disabled, waits = NONE }: ReadAgainProps) {
-  const router = useRouter()
-  const [reading, startReading] = useTransition()
+  const [reading, read] = useReadPage()
   const waiting = useWait(Math.max(0, ...waits), waits)
-  return <Button variant={variant} disabled={disabled || waiting} pending={reading} pendingLabel="Reading" onClick={() => startReading(() => router.refresh())}>{children}</Button>
+  return <Button variant={variant} disabled={disabled || waiting} pending={reading} pendingLabel="Reading" onClick={read}>{children}</Button>
 }
 
 /** The browser half of WaitAndRead. `waits`: the seconds of each reading that has to wait, new in each answer. */
 export function ReadOnceAfter({ waits }: { waits: readonly number[] }) {
-  const router = useRouter()
+  const [, read] = useReadPage()
   const done = useRef(false)
   useEffect(() => {
     if (waits.length === 0 || done.current) return
     const timer = setTimeout(() => {
       done.current = true
-      router.refresh()
+      read()
     }, Math.max(...waits) * 1000)
     return () => clearTimeout(timer)
-  }, [waits, router])
+  }, [read, waits])
   return null
 }

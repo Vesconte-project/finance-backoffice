@@ -4,8 +4,9 @@ import LinkButton from '@/components/ui/LinkButton'
 import ListPage from '@/components/ui/ListPage'
 import Pagination from '@/components/ui/Pagination'
 import PromptPanel from '@/components/ui/PromptPanel'
-import ReadAgain from '@/components/universe/ReadAgain'
-import ReadFailurePanel from '@/components/universe/ReadFailurePanel'
+import ReadAgain from '@/components/ui/ReadAgain'
+import Unread from '@/components/ui/Unread'
+import WaitAndRead from '@/components/ui/WaitAndRead'
 import { tickerColumns } from '@/components/universe/ticker-columns'
 import TickerPanel from '@/components/universe/TickerPanel'
 import { isPermitted, OPERATIONS } from '@/lib/admin-api/operations'
@@ -39,12 +40,12 @@ export default async function TickersPage({ searchParams }: { searchParams: Prom
   // An address past the end shows the last page.
   if (cut && paged.state === 'ok' && !paged.data.rows.length && paged.data.total) paged = await readPage(pageOffset(asked.offset, paged.data.total))
   const sources = [answerSource('coverage', 'Coverage', paged), answerSource('names', 'Names', index)]
-  const shell = <ShellData sources={sources} />
+  const shell = <><ShellData sources={sources} /><WaitAndRead readings={[paged, index]} /></>
 
   if (paged.state !== 'ok') {
     return <>{shell}<ListPage
       mode="server" density={28} caption={CAPTION} columns={tickerColumns({ counts: null, sortable: false, now })} rows={[]} rowKey={({ symbol }) => symbol} filters={plain} empty={null}
-      failed={<ReadFailurePanel failure={paged} name="Tickers" clear={<LinkButton href="/universe">Clear filters</LinkButton>} />}
+      failed={<Unread form="page" name="Tickers" reading={paged} clearHref="/universe" />}
     /></>
   }
 
@@ -73,7 +74,7 @@ export default async function TickersPage({ searchParams }: { searchParams: Prom
     panel={ticker => <TickerPanel ticker={ticker} open={ticker.symbol === asked.selected} repair={repair} now={now} />}
     notices={cut || unread || !names ? <>
       {cut ? <PromptPanel size="line" tone="warning" title={`Only the first ${READ_LIMIT.toLocaleString('en-US')} tickers were read.`} description="Search and pages still reach the others." /> : null}
-      {unread ? <PromptPanel size="line" tone="warning" title={unread} action={<ReadAgain />} /> : null}
+      {unread ? <PromptPanel size="line" tone="warning" title={unread} action={<ReadAgain>Try again</ReadAgain>} /> : null}
       {names ? null : <PromptPanel size="line" tone="warning" title="Names and exchanges could not be read." description="Search works by symbol only." />}
     </> : undefined}
     footer={<Pagination mode="offset" offset={offset} limit={PAGE_SIZE} count={rows.length} total={total} note="Dates show the newest record known" />}

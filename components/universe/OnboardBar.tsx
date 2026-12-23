@@ -9,15 +9,17 @@ import ConfirmDialog, { type ConfirmOutcome } from '@/components/ui/ConfirmDialo
 import { TextLink } from '@/components/ui/LinkButton'
 import { writeOperation } from '@/lib/admin-api/client'
 import { changedSearch } from '@/lib/ui/url'
+import { waitOf } from '@/lib/ui/unread'
 import { useUrlParams } from '@/lib/ui/use-url-params'
+import { useWait } from '@/lib/ui/use-wait'
 import { forgetRequest, keepRequest, type SentRequest } from '@/lib/universe/follow'
 import { CHECK_PARAM, FOLLOW_PARAM, isOneListing, judge, MOST, onboardingQuestion, PATH, type Target, type Verdict } from '@/lib/universe/onboarding'
 import type { RegistryCheck } from '@/lib/universe/registry'
 import { writeFailure } from '@/lib/universe/write'
 import KeepFocus from './KeepFocus'
 import { useSelection } from './OnboardingSelection'
-import { UnreadText } from './Unread'
-import { useReadPage } from './useReadPage'
+import { UnreadText } from '@/components/ui/UnreadPanel'
+import { useReadPage } from '@/lib/ui/use-read-page'
 import styles from './Universe.module.css'
 
 const ONE = 'tickers.request', MANY = 'tickers.backfill-bulk'
@@ -94,6 +96,7 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
   // What was read for other tickers says nothing of these.
   const answer = asked && !reading && check && same(check.keys, keys) ? check : null
   const failed = answer && !answer.read ? answer : null
+  const waiting = useWait(failed?.failure ? waitOf(failed.failure) : 0, failed)
   const judged: Checked | null = answer?.read ? { ...answer, verdict: judge(targets, answer.entries) } : null
   const question = judged && !judged.verdict.blocked.length ? onboardingQuestion(judged.verdict, now) : null
   if (!open && judged && question) {
@@ -111,7 +114,7 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
         {missing ? <p>Needs <span className={styles.mono}>{missing}</span></p> : null}
         {nothing ? <p>{nothing}</p> : null}
         {lost ? <p ref={lostLine}>{`We don't know if the request for ${lost.length > 1 ? `${lost.length} tickers` : lost[0].ticker} was sent.`} <TextLink href={`${PATH}${changedSearch(search.toString(), { [FOLLOW_PARAM]: keysOf(lost), [CHECK_PARAM]: null, selected: null })}`}>Read the registry</TextLink><KeepFocus /></p> : null}
-        {failed ? <p><UnreadText name="The registry" failure={failed.failure ?? { state: 'unavailable' }} /></p> : null}
+        {failed ? <p><UnreadText name="The registry" reading={failed.failure ?? { state: 'unavailable' }} /></p> : null}
         {judged?.verdict.blocked.length ? <ul className={styles.blocked}>
           {judged.verdict.active.length ? <li>{`${judged.verdict.active.length} already active, not included.`}</li> : null}
           {judged.verdict.blocked.map(({ ticker, text, pending: waiting }) => <li key={ticker}>{text}{waiting ? <> <TextLink href={`/universe/requests?q=${encodeURIComponent(ticker)}`}>See the request</TextLink></> : null}</li>)}
@@ -119,7 +122,7 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
       </div>
       <div className={styles.buttons}>
         {targets.length ? <Button disabled={reading} onClick={() => select([])}>Clear</Button> : null}
-        <Button variant="primary" pending={reading} pendingLabel="Reading" disabled={!targets.length || mixed || missing !== null || Boolean(judged?.verdict.blocked.length)} onClick={() => {
+        <Button variant="primary" pending={reading} pendingLabel="Reading" disabled={!targets.length || mixed || missing !== null || waiting || Boolean(judged?.verdict.blocked.length)} onClick={() => {
           setNothing(null); ask(now)
           // Asked again for the same tickers, a navigation to the same address would read nothing.
           change({ [CHECK_PARAM]: keys }, { mode: 'browser' })

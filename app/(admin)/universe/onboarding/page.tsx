@@ -13,8 +13,9 @@ import FollowPlace from '@/components/universe/FollowPlace'
 import OnboardBar from '@/components/universe/OnboardBar'
 import { candidateColumns } from '@/components/universe/onboarding-columns'
 import OnboardingSelection, { SourceChoice, SourceWarning } from '@/components/universe/OnboardingSelection'
-import ReadAgain from '@/components/universe/ReadAgain'
-import ReadFailurePanel from '@/components/universe/ReadFailurePanel'
+import ReadAgain from '@/components/ui/ReadAgain'
+import Unread from '@/components/ui/Unread'
+import WaitAndRead from '@/components/ui/WaitAndRead'
 import styles from '@/components/universe/Universe.module.css'
 import { isPermitted, OPERATIONS } from '@/lib/admin-api/operations'
 import { requireAdminUser } from '@/lib/admin-auth'
@@ -54,15 +55,16 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const without = (changes: ParamChanges) => `${PATH}${changedSearch(changedSearch('', Object.fromEntries(Object.entries(params).map(([name, value]) => [name, value ?? null]))), changes)}`
   const allowed = isPermitted('tickers.request', admin.permissions) || isPermitted('tickers.backfill-bulk', admin.permissions)
   const failed = tooLong ? <PromptPanel tone="warning" label="Too long" title={`Use up to ${QUERY_MAX} characters.`} />
-    : reading && reading.state !== 'ok' ? <ReadFailurePanel failure={reading} name={source === 'search' ? 'Companies' : 'Candidates'} clear={<LinkButton href={PATH}>Clear filters</LinkButton>} />
+    : reading && reading.state !== 'ok' ? <Unread form="page" name={source === 'search' ? 'Companies' : 'Candidates'} reading={reading} clearHref={PATH} />
       : source === 'frontier' || rows.length ? undefined
         : !q ? <PromptPanel tone="empty" icon="search" label="Search" title="Type a name or symbol" description="Search covers companies held by the ETFs we read." />
           : candidates.length ? <PromptPanel tone="empty" label="No match" title="Nothing matches these filters" action={<LinkButton href={without({ exchange: null, theme: null, can: null })}>Clear filters</LinkButton>} />
-            : <PromptPanel tone="empty" label="No match" title="No match found" description="The search also returns nothing when its source can't be read." action={<ReadAgain />} />
+            : <PromptPanel tone="empty" label="No match" title="No match found" description="The search also returns nothing when its source can't be read." action={<ReadAgain>Try again</ReadAgain>} />
   const closeHref = without({ follow: null })
   const one = followed && follow.length === 1 ? { registryKey: follow[0], reading: followed, closeHref, now } : null
   return <OnboardingSelection now={now}><FollowPlace>
     {reading ? <ShellData sources={[answerSource('candidates', source === 'search' ? 'Search' : 'Frontier', reading)]} /> : null}
+    <WaitAndRead readings={reading ? [reading] : []} />
     <div className={styles.overBar} data-bar={allowed || undefined}><ListPage
       mode={source === 'search' ? 'server' : 'browser'} caption="Companies that can be added" columns={candidateColumns(allowed)} rows={rows} rowKey={({ key }) => key} facets={facetsOf}
       openFirst={rows[0]?.key} filters={spec} toolbarActions={<SourceChoice source={source} />} failed={failed}

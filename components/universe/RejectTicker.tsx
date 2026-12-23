@@ -12,7 +12,7 @@ import { forgetRequest, keepRequest, keptRequest, parseRequest, watchRequests, t
 import type { Rejection } from '@/lib/universe/requests'
 import { writeFailure } from '@/lib/universe/write'
 import KeepFocus, { nearest } from './KeepFocus'
-import { useReadPage } from './useReadPage'
+import { useReadPage } from '@/lib/ui/use-read-page'
 import styles from './Universe.module.css'
 
 type RejectTickerProps = {

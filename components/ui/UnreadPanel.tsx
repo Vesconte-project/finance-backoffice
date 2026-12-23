@@ -27,6 +27,13 @@ export type UnreadProps = {
   headingLevel?: 1 | 2
 }
 
+/** Why something was not read, in the words of a line: for a sentence or a value with others around it. */
+export function UnreadText({ name, reading }: Pick<UnreadProps, 'name' | 'reading'>) {
+  const waiting = useWait(waitOf(reading), reading)
+  const { title, description, permissions } = unreadText(reading, 'line', { name, waiting })
+  return <>{[title, description].filter(Boolean).join(' ')}{permissions.length ? <> <span className={styles.permission}>{permissions.join(', ')}</span></> : null}</>
+}
+
 /** The browser half of Unread, which counts the wait. Everything it receives reaches the browser. */
 export default function UnreadPanel({ name, reading, form = 'block', again = true, clearHref, unavailable, rest, headingLevel }: Omit<UnreadProps, 'invalid'>) {
   const waiting = useWait(waitOf(reading), reading)

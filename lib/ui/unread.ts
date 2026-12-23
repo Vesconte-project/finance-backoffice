@@ -35,7 +35,7 @@ export function unreadText(reading: ReadFailure, form: UnreadForm, { name, waiti
   // A line is a sentence, and says which part of the page it is about.
   const text = { permissions: [], description: null, action: page ? 'home' : null } as const
   switch (reading.state) {
-    case 'no_permission': return { ...text, tone: 'warning', icon: 'lock', label: 'No permission', title: page ? 'You can’t open this page' : `You can’t read ${name}${line ? '.' : ''}`, description: line ? null : 'Ask the owner for this permission.', permissions: reading.permissions }
+    case 'no_permission': return { ...text, tone: 'warning', icon: 'lock', label: 'No permission', title: page ? 'You can’t open this page' : `You can’t read ${name.replace(/^The /, 'the ')}${line ? '.' : ''}`, description: line ? null : 'Ask the owner for this permission.', permissions: reading.permissions }
     case 'not_served': return { ...text, tone: 'empty', icon: 'minus', label: 'Not available', title: `Not on this backend yet${line ? '.' : ''}`, description: page ? 'This backend does not serve this page.' : line ? `${name}.` : null }
     case 'not_found': return { ...text, tone: 'empty', icon: 'minus', label: 'Not found', title: `${name} not found${line ? '.' : ''}` }
     case 'rate_limited': return { ...text, tone: 'warning', icon: 'wait', label: 'Too many requests', action: 'again',

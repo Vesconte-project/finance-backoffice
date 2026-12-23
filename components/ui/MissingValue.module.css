@@ -15,6 +15,14 @@
   color: var(--text);
 }
 
+/* The names of permissions, beside the label. */
+.permission {
+  color: var(--text-small);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .quiet {
   color: var(--text-muted);
 }

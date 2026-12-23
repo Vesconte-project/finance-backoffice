@@ -6,7 +6,8 @@ import Pagination from '@/components/ui/Pagination'
 import PromptPanel from '@/components/ui/PromptPanel'
 import FollowedRequest from '@/components/universe/FollowedRequest'
 import FollowPlace from '@/components/universe/FollowPlace'
-import ReadFailurePanel from '@/components/universe/ReadFailurePanel'
+import Unread from '@/components/ui/Unread'
+import WaitAndRead from '@/components/ui/WaitAndRead'
 import { requestColumns } from '@/components/universe/request-columns'
 import RequestPanel from '@/components/universe/RequestPanel'
 import { OPERATIONS } from '@/lib/admin-api/operations'
@@ -48,6 +49,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   const following = followed && asked.follow ? { reading: followed, closeHref: without({ follow: null }) } : null
   return <FollowPlace>
     {reading ? <ShellData sources={[answerSource('requests', 'Requests', reading)]} /> : null}
+    <WaitAndRead readings={reading ? [reading] : []} />
     <ListPage
       mode="server" caption="Ticker requests, last change first" columns={requestColumns(view, now)} rows={rows} rowKey={entry => entry.registry_key} rowHref={({ normalized_symbol }) => normalized_symbol ? `/tickers/${encodeURIComponent(normalized_symbol)}` : undefined}
       openFirst={rows[0]?.registry_key} filters={requestFilters({ view, review: judged })} failed={failed}
@@ -67,7 +69,7 @@ const cleanSearch = (params: Params) => changedSearch('', Object.fromEntries(Obj
 function failure(reading: ReadFailure, newest: string) {
   return reading.state === 'invalid' && (reading.message === INVALID_CURSOR || /^cursor /.test(reading.message ?? ''))
     ? <PromptPanel tone="warning" label="Old link" title="This page link no longer works" action={<LinkButton href={newest}>Go to the newest</LinkButton>} />
-    : <ReadFailurePanel failure={reading} name="Requests" clear={<LinkButton href={PATH}>Clear filters</LinkButton>} />
+    : <Unread form="page" name="Requests" reading={reading} clearHref={PATH} />
 }
 
 /** The list was read and has nothing. Undefined: the list says it by itself. */

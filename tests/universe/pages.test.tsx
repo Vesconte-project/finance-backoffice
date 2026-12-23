@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import TickersPage from '@/app/(admin)/universe/page'
 import RequestsPage from '@/app/(admin)/universe/requests/page'
-import ReadAgain from '@/components/universe/ReadAgain'
+import ReadAgain from '@/components/ui/ReadAgain'
 import ReadWhenOpen from '@/components/universe/ReadWhenOpen'
 import TickerIdentity from '@/components/universe/TickerIdentity'
 import type { Params } from '@/lib/universe/address'
@@ -234,9 +234,9 @@ test('the open row tells what is not there from what was not read', async () => 
   expect(await streamed({ selected: 'AAA' })).toMatch(/Registry Not registered Entity id Not recorded/)
   answers[REQUESTS] = json(requests([requested('AAAB')], { next_cursor: 'more' }))
   answers[entity] = json({ available: false, reason: PRIVATE })
-  expect(await streamed({ selected: 'AAA' })).toMatch(/Registry Not known Entity id Not known/)
+  expect(await streamed({ selected: 'AAA' })).toMatch(/Registry Not known Entity id Not read/)
   answers[REQUESTS] = json({ detail: PRIVATE }, 403)
-  expect(await streamed({ selected: 'AAA' })).toContain('Registry Needs GET /v1/admin/tickers/requests')
+  expect(await streamed({ selected: 'AAA' })).toContain('Registry No permission GET /v1/admin/tickers/requests')
 })
 
 test('a row that opens in the browser asks for its page once, and not when it is passed over', async () => {
@@ -251,6 +251,20 @@ test('a row that opens in the browser asks for its page once, and not when it is
   expect(replace.mock.calls).toEqual([['/universe?q=a&selected=BBB', { scroll: false }]])
 })
 
+test('a list that has to wait has its button off until the wait ends', async () => {
+  answers[COVERAGE] = () => Response.json({ detail: PRIVATE }, { status: 429, headers: { 'Retry-After': '30' } })
+  vi.useFakeTimers()
+  refresh.mockReset()
+  render(await TickersPage({ searchParams: Promise.resolve({}) }))
+  const button = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' })
+  expect(screen.getByText('Wait 30 seconds')).toBeTruthy()
+  expect(button().disabled).toBe(true)
+  act(() => vi.advanceTimersByTime(30_000))
+  expect(screen.getByText('You can try again')).toBeTruthy()
+  expect(refresh).toHaveBeenCalledTimes(1)
+  vi.useRealTimers()
+})
+
 test('who is not admitted reads nothing', async () => {
   admitted = false
   for (const page of [TickersPage, RequestsPage]) await expect(html(page)).rejects.toThrow()
@@ -261,7 +275,7 @@ test('an answer that is dropped because a row opened is asked for again', async 
   window.history.replaceState(null, '', '/universe/requests')
   let arrive = () => {}
   refresh.mockReset().mockImplementation(() => new Promise<void>(resolve => { arrive = resolve }))
-  render(<ReadAgain label="Read again" />)
+  render(<ReadAgain />)
   screen.getByRole('button').click()
   await screen.findByText('Reading')
   await new Promise(resolve => setTimeout(resolve, 400))

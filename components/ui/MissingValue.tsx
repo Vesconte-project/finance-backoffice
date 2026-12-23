@@ -22,9 +22,10 @@ const UNREAD: Record<ReadFailure['state'], string> = {
   not_served: 'Not on this backend yet', no_permission: 'No permission', malformed: 'Not readable', rate_limited: 'Not read yet', unavailable: 'Not read', not_found: 'Not read', invalid: 'Not read',
 }
 
-/** In the place of the time of a reading that failed: why, in one label. */
-export function NotRead({ state }: Pick<ReadFailure, 'state'>) {
-  return <MissingValue reason="not_available" label={UNREAD[state]} />
+/** In the place of a value whose reading failed: why, in one label. `permissions`: the ones it needs, when nothing else says them. */
+export function NotRead({ state, permissions }: { state: ReadFailure['state']; permissions?: readonly string[] }) {
+  const label = <MissingValue reason="not_available" label={UNREAD[state]} />
+  return permissions?.length ? <>{label} <span className={styles.permission}>{permissions.join(', ')}</span></> : label
 }
 
 /**

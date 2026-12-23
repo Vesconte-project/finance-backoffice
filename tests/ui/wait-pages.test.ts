@@ -15,9 +15,11 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 
 const ID = '6ab3311b-fe7c-42d9-a098-e661558a14c2'
+// These read a list only when they are asked to.
+const ASKED: Record<string, object> = { 'universe/onboarding': { q: 'a' } }
 const load = async (page: string) => {
   const { default: Page } = await import(/* @vite-ignore */ join(process.cwd(), 'app/(admin)', page, 'page.tsx')) as { default: (props: object) => Promise<ReactNode> }
-  return Page({ params: Promise.resolve({ id: ID }), searchParams: Promise.resolve({}) })
+  return Page({ params: Promise.resolve({ id: ID, symbol: 'AAA' }), searchParams: Promise.resolve(ASKED[page] ?? {}) })
 }
 type Waiting = ReactElement<{ readings: readonly (ReadState<unknown> | Promise<ReadState<unknown>>)[] }>
 const waiting = (node: ReactNode): Waiting[] => Children.toArray(node).flatMap(child => {
@@ -26,7 +28,7 @@ const waiting = (node: ReactNode): Waiting[] => Children.toArray(node).flatMap(c
 })
 
 // The account page has its own test: there it is inside another component.
-test.each(['(home)', 'operations/(pipelines)', 'operations/runs', 'operations/system', 'data/(domains)', 'data/entities', 'data/atlas', 'data/jobs/(list)', 'data/jobs/[id]', 'customers/(list)', 'customers/usage', 'access/audit', 'access/admins', 'models'])(
+test.each(['(home)', 'operations/(pipelines)', 'operations/runs', 'operations/system', 'data/(domains)', 'data/entities', 'data/atlas', 'data/jobs/(list)', 'data/jobs/[id]', 'customers/(list)', 'customers/usage', 'access/audit', 'access/admins', 'models', 'universe', 'universe/requests', 'universe/onboarding'])(
   '%s reads again by itself after too many requests', async page => {
     const found = waiting(await load(page))
     expect(found).toHaveLength(1)
@@ -35,6 +37,6 @@ test.each(['(home)', 'operations/(pipelines)', 'operations/runs', 'operations/sy
     expect(new Set(waits)).toEqual(new Set([30]))
   }, 30_000)
 
-test('an account is not read again by itself, because each reading is recorded', async () => {
-  expect(waiting(await load('customers/[id]'))).toEqual([])
+test.each(['customers/[id]', 'tickers/[symbol]'])('%s is not read again by itself, because each reading is recorded', async page => {
+  expect(waiting(await load(page))).toEqual([])
 }, 30_000)

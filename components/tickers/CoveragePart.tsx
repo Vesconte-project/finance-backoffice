@@ -9,7 +9,7 @@ import { DOMAIN_NAMES, needName } from '@/lib/ops/names'
 import type { TickerReadings } from '@/lib/universe/ticker'
 import { tabHref, type SectionId } from '@/lib/universe/ticker-tabs'
 import { LIST_DOMAINS } from '@/lib/universe/tickers'
-import PartFailure from './PartFailure'
+import Unread from '@/components/ui/Unread'
 import styles from './Tickers.module.css'
 
 const TAB_OF: Record<CoverageDomain, SectionId> = { financialStatements: 'statements', marketMetrics: 'metrics', earningsEvents: 'earnings', filings: 'filings', corporateActions: 'actions' }
@@ -18,7 +18,7 @@ export default function CoveragePart({ symbol, tracked, now }: { symbol: string;
   const row = tracked.state === 'ok' ? tracked.data.row : null
   return (
     <PageSection title="Coverage">
-      {tracked.state !== 'ok' ? <PartFailure name="Coverage" failure={tracked} />
+      {tracked.state !== 'ok' ? <Unread form="line" name="Coverage" reading={tracked} />
         : !row ? <p className={styles.quiet}>{tracked.data.whole ? `${symbol} is not in the tracked list.` : `The tracked list was cut before ${symbol}. Its coverage is not known.`}</p>
           : <DataTable
             embedded caption="Coverage" rows={LIST_DOMAINS} rowKey={domain => domain}

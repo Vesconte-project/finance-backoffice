@@ -3,7 +3,7 @@ import { TextLink } from '@/components/ui/LinkButton'
 import PageSection from '@/components/ui/PageSection'
 import Relations, { type Relation } from '@/components/ui/Relations'
 import Timeline from '@/components/ui/Timeline'
-import { UnreadText } from '@/components/universe/Unread'
+import { UnreadText } from '@/components/ui/UnreadPanel'
 import { parseDataOpsJobList } from '@/lib/data-ops-jobs'
 import { statusOf } from '@/lib/ops/health'
 import { exchangeName } from '@/lib/ops/names'
@@ -14,7 +14,7 @@ import { dayText, onlyEntry, type TickerReadings } from '@/lib/universe/ticker'
 import { parseLifecycle } from '@/lib/universe/ticker-answers'
 import { tickerHref } from '@/lib/universe/tickers'
 import { jobNote, JOBS_LIMIT, jobsOf, jobsWithoutTarget, tickerEvents } from '@/lib/universe/timeline'
-import PartFailure from './PartFailure'
+import Unread from '@/components/ui/Unread'
 import styles from './Tickers.module.css'
 
 // What names this ticker: its repair jobs, its suspensions and its other listings. No field ties
@@ -46,8 +46,8 @@ export async function TimelinePart({ symbol, cursor, now }: Props & { cursor: st
           {history?.next ? <p className={styles.quiet}><TextLink href={`${tickerHref(symbol)}?cursor=${encodeURIComponent(history.next)}`}>Older suspensions</TextLink></p> : null}
           {cursor ? <p className={styles.quiet}><TextLink href={tickerHref(symbol)}>Newest suspensions</TextLink></p> : null}
         </div>
-        {jobs.state === 'ok' ? null : <PartFailure name="Repair jobs" failure={jobs} />}
-        {lifecycle.state === 'ok' ? null : <PartFailure name="Suspension history" failure={lifecycle} />}
+        {jobs.state === 'ok' ? null : <Unread form="line" name="Repair jobs" reading={jobs} />}
+        {lifecycle.state === 'ok' ? null : <Unread form="line" name="Suspension history" reading={lifecycle} />}
       </div>
     </PageSection>
   )
@@ -68,9 +68,9 @@ export async function RelationsPart({ symbol, readings, now }: Props & { reading
     ...(listings ?? []).filter(listing => listing.symbol !== symbol).map(({ symbol: other, exchange, mic, country }) => ({
       relation: 'Same company', href: tickerHref(other), label: other, mono: true, note: `${exchangeName({ mic, exchange })?.text ?? 'Exchange not recorded'}, ${country ?? 'country not recorded'}` })),
   ]
-  const unread: { name: string; failure: ReadFailure }[] = [
-    ...(pipelines.state === 'ok' ? [] : [{ name: 'Pipelines', failure: pipelines }]), ...(jobs.state === 'ok' ? [] : [{ name: 'Repair jobs', failure: jobs }]),
-    ...(summary.state === 'ok' || summary.state === 'not_found' ? [] : [{ name: 'Other listings', failure: summary }])]
+  const unread: { name: string; reading: ReadFailure }[] = [
+    ...(pipelines.state === 'ok' ? [] : [{ name: 'Pipelines', reading: pipelines }]), ...(jobs.state === 'ok' ? [] : [{ name: 'Repair jobs', reading: jobs }]),
+    ...(summary.state === 'ok' || summary.state === 'not_found' ? [] : [{ name: 'Other listings', reading: summary }])]
   // The summary was answered, and without them.
   const unlisted = (summary.state === 'ok' && !listings) || summary.state === 'not_found'
   return (

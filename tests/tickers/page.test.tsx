@@ -151,14 +151,14 @@ test('the calendar of another country proves no gap', async () => {
 test('a backend without the new routes keeps the rest and links to the old pages', async () => {
   for (const path of [at('summary'), at('ohlc'), LIFECYCLE]) delete answers[path]
   const page = await shown()
-  for (const words of ['Alpha Legal', 'Ticker summary: not on this backend yet', 'Suspension history: not on this backend yet', 'Other listings: not on this backend yet', 'Pipelines: not on this backend yet', 'Repair jobs that name A']) expect(page).toContain(words)
+  for (const words of ['Alpha Legal', 'Not on this backend yet. Ticker summary.', 'Not on this backend yet. Suspension history.', 'Not on this backend yet. Other listings.', 'Not on this backend yet. Pipelines.', 'Repair jobs that name A']) expect(page).toContain(words)
   for (const [tab, old] of [['metrics', '/market-metrics'], ['statements', '/financial-statements'], ['filings', '/filings'], ['earnings', '/earnings-events'], ['actions', '/corporate-actions']]) expect(await html({ tab })).toContain(`href="${old}"`)
 })
 
 test('the relations tell what is not allowed from what failed and from what is not known', async () => {
   answers[at('summary')] = json({ detail: PRIVATE }, 503); answers['/v1/admin/ops/pipelines'] = json({ detail: PRIVATE }, 403); answers[JOBS] = json({ jobs: PRIVATE })
   const page = await shown()
-  for (const words of ['Pipelines: no permission. Needs GET /v1/admin/ops/pipelines', 'Repair jobs: the answer could not be read.', 'Other listings could not be read.']) expect(page).toContain(words)
+  for (const words of ['You can’t read Pipelines. GET /v1/admin/ops/pipelines', 'The answer could not be read. Repair jobs.', 'Other listings could not be read.']) expect(page).toContain(words)
   expect(page).not.toMatch(/Other listings not known|No related object/)
   answers[at('summary')] = json(summary({ listings: { available: false, items: [] } }))
   expect(await shown()).toContain('Other listings not known.')
@@ -166,7 +166,7 @@ test('the relations tell what is not allowed from what failed and from what is n
 
 test('a registry that was not read is said beside the state of the summary', async () => {
   answers[REQUESTS] = json({ detail: PRIVATE }, 403)
-  expect(await shown()).toContain('Registry Active Registry: no permission. Needs GET /v1/admin/tickers/requests')
+  expect(await shown()).toContain('Registry Active You can’t read Registry. GET /v1/admin/tickers/requests')
   answers[REQUESTS] = json({ detail: PRIVATE }, 503)
   expect(await shown()).toContain('Registry Active Registry could not be read.')
 })
