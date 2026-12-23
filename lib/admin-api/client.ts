@@ -1,6 +1,5 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
 import { toQuery } from './input'
 // Types only: the table itself stays on the server.
 import type { BrowserReadId, OperationInput, WriteOperationId } from './operations'
@@ -75,35 +74,4 @@ export async function writeOperation<Id extends Exclude<WriteOperationId, 'resou
 // The resource itself, as the backend sends it, with its audit headers.
 export function openResource(body: OperationInput<'resource-access'>['body']): Promise<Response> {
   return send('POST', 'resource-access', { body })
-}
-
-export type OperationState<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: FailureState; error: AdminRequestError }
-
-// One reading as a state. When `parse` throws, the state is malformed.
-export async function loadOperation<Id extends BrowserReadId, T>(id: Id, input: OperationInput<Id>, parse: (payload: unknown) => T, signal?: AbortSignal): Promise<OperationState<T>> {
-  try {
-    const payload = await readOperation(id, input, signal)
-    try { return { state: 'ok', data: parse(payload) } } catch { throw new AdminRequestError('malformed', 'The answer does not have the expected format.', 200) }
-  } catch (error) {
-    const failure = error instanceof AdminRequestError ? error : new AdminRequestError('unavailable', 'Administrative request failed.', 0)
-    return { state: failure.state, error: failure }
-  }
-}
-
-// Reads when the component mounts and when the input changes, and cancels what it
-// no longer needs. It never polls: call reload. Whether `ok` means empty is for the
-// page to say. `parse` must be a stable function.
-export function useOperation<Id extends BrowserReadId, T>(id: Id, input: OperationInput<Id>, parse: (payload: unknown) => T): OperationState<T> & { reload: () => void } {
-  const [attempt, setAttempt] = useState(0)
-  const [settled, setSettled] = useState<{ key: string; result: OperationState<T> } | null>(null)
-  const serialized = JSON.stringify(input)
-  const key = `${attempt} ${id} ${serialized}`
-  useEffect(() => {
-    const controller = new AbortController()
-    void loadOperation(id, JSON.parse(serialized) as OperationInput<Id>, parse, controller.signal)
-      .then(result => { if (!controller.signal.aborted) setSettled({ key, result }) })
-    return () => controller.abort()
-  }, [id, serialized, key, parse])
-  const reload = useCallback(() => setAttempt(value => value + 1), [])
-  return { ...(settled?.key === key ? settled.result : { state: 'loading' as const }), reload }
 }

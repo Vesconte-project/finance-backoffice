@@ -99,10 +99,10 @@ test('the origin gate transports a request but never replaces a session', async 
   await assert.rejects(sendUpstream(ADMISSION, { baseUrl: BASE, getToken, fetcher: never }), refused(503))
 })
 
-const answer = (response: Response, operation: Operation = OPERATIONS['data-ops.inventory']) =>
+const answer = (response: Response, operation: Operation = OPERATIONS['data-ops.jobs.list']) =>
   sendUpstream(operation, { baseUrl: BASE, getToken, fetcher: async () => response.clone() })
 
-test('a refusal shows the reason the backend wrote in detail (ENG-1255)', async () => {
+test('a refusal shows the reason the backend wrote in detail', async () => {
   for (const status of [400, 404, 409, 410, 422]) await assert.rejects(answer(json({ detail: 'This job is retired.' }, status)), refused(status, 'This job is retired.'))
   await assert.rejects(answer(json({ detail: 'Job\u0000 already\n\trunning.' }, 409)), refused(409, 'Job already running.'))
 })

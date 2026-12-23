@@ -53,11 +53,9 @@ const post = (path: string, body: BodyInit = '{}', headers: Record<string, strin
 const INPUT: Partial<Record<OperationId, { path?: string; body?: unknown }>> = {
   'resource-access': { body: { resource_type: 'ai_run', resource_id: 'one', reason: 'Fixture' } },
   'data-ops.coverage': { path: '?domain=market&entity_key=SPY' },
-  'data-ops.coverage-gaps': { path: '?domain=market&entity_key=SPY' },
   'data-ops.jobs.detail': { path: '/job-1' },
   'data-ops.jobs.create': { body: { domain: 'market', mode: 'rebuild_from_start_date', dry_run: true, scope: { scope_type: 'ticker', ticker: 'SPY', start_date: '2026-01-02', end_date: '2026-01-02' } } },
   'entities.resolve': { path: '?symbol=SPY' },
-  'tickers.status': { path: '?ticker=SPY' },
   'tickers.onboarding-preview': { path: '?q=spy' },
   'accounts.detail': { path: `/${ACCOUNT}` },
   'tickers.request': { body: { ticker: 'SPY', region: 'us' } },
@@ -79,22 +77,14 @@ const TARGETS: Record<OperationId, string> = {
   'accounts.detail': `GET /v1/admin/accounts/${ACCOUNT}`,
   'usage.monthly': 'GET /v1/admin/usage/monthly',
   'data-control.coverage': 'GET /v1/admin/data-control/coverage',
-  'data-control.sources': 'GET /v1/admin/data-control/sources',
   'data-control.domains': 'GET /v1/admin/data-control/domains',
   'data-control.quality': 'GET /v1/admin/data-control/quality',
-  'data-control.calendar': 'GET /v1/admin/data-control/calendar',
-  'data-control.disclosures': 'GET /v1/admin/data-control/disclosures',
-  'data-ops.health': 'GET /v1/admin/analyst/data-ops/health',
-  'data-ops.inventory': 'GET /v1/admin/analyst/data-ops/inventory',
   'data-ops.coverage': 'GET /v1/admin/analyst/data-ops/coverage?domain=market&entity_key=SPY',
-  'data-ops.coverage-gaps': 'GET /v1/admin/analyst/data-ops/coverage-gaps?domain=market&entity_key=SPY',
   'data-ops.jobs.list': 'GET /v1/admin/analyst/data-ops/rebuild-jobs',
   'data-ops.jobs.detail': 'GET /v1/admin/analyst/data-ops/rebuild-jobs/job-1',
   'data-ops.jobs.create': 'POST /v1/admin/analyst/data-ops/rebuild-jobs',
   'data-ops.duplicates': 'GET /v1/admin/analyst/data-ops/duplicates',
   'entities.resolve': 'GET /v1/admin/entities/resolve?symbol=SPY',
-  'entity-layer.summary': 'GET /v1/admin/analyst/entity-layer/summary',
-  'entity-layer.dedup': 'GET /v1/admin/analyst/entity-layer/dedup',
   'entity-layer.tail': 'GET /v1/admin/analyst/entity-layer/tail',
   'entity-layer.source-health': 'GET /v1/admin/analyst/entity-layer/source-health',
   'entity-layer.review': 'GET /v1/admin/analyst/entity-layer/review',
@@ -102,7 +92,6 @@ const TARGETS: Record<OperationId, string> = {
   'relationship-map.source-health': 'GET /v1/admin/relationship-map/source-health',
   'relationship-map.coverage': 'GET /v1/admin/analyst/relationship-map/coverage',
   'relationship-map.frontier': 'GET /v1/admin/analyst/relationship-map/frontier',
-  'tickers.status': 'GET /v1/admin/tickers/status?ticker=SPY',
   'tickers.onboarding-preview': 'GET /v1/admin/tickers/onboarding-preview?q=spy',
   'tickers.requests': 'GET /v1/admin/tickers/requests',
   'tickers.lifecycle': 'GET /v1/admin/tickers/lifecycle',
@@ -118,7 +107,6 @@ const TARGETS: Record<OperationId, string> = {
   'tickers.backfill-bulk': 'POST /v1/admin/tickers/backfill-bulk',
   'tickers.remove': 'POST /v1/admin/tickers/remove',
   'models.active-pointers': 'GET /v1/admin/analyst/registry/active-pointers?environment=production',
-  'models.daily-inference': 'GET /v1/admin/analyst/production/daily-inference?environment=production',
   'market.index': 'GET /v1/tickers/index',
   'market.profile': 'GET /v1/tickers/SPY/profile',
   'market.summary': 'GET /v1/tickers/SPY/summary',
@@ -191,8 +179,8 @@ test.each(ALL.filter(({ operation }) => !operation.browser))('$id does not go to
 })
 
 test('a hostile path never leaves the server', async () => {
-  for (const path of ['', '/', 'me', 'nope', 'relationship-map.coverage/', 'relationship-map.coverage/extra', '/relationship-map.coverage', 'relationship-map.coverage//', '__proto__', 'constructor', 'toString',
-    'v1/admin/contracts', '..%2f..%2frelationship-map.coverage', '%2e%2e/relationship-map.coverage', 'market.filings', 'market.filings/', 'market.filings/%2e%2e', 'market.filings/%2E%2E%2Fadmin',
+  for (const path of ['', '/', 'me', 'nope', 'market.index/', 'market.index/extra', '/market.index', 'market.index//', '__proto__', 'constructor', 'toString',
+    'v1/admin/contracts', '..%2f..%2fmarket.index', '%2e%2e/market.index', 'market.filings', 'market.filings/', 'market.filings/%2e%2e', 'market.filings/%2E%2E%2Fadmin',
     'market.filings/SPY%2f..%2fadmin', 'market.filings/SPY%5cadmin', 'market.filings/SPY%252f', 'market.filings/SPY%00', 'market.filings/SP%0aY', 'market.filings//SPY',
     'market.filings/SPY/summary', 'market.filings/%EF%BC%8E%EF%BC%8E', 'market.filings/%E2%80%AESPY', 'market.filings/SPY%', 'market.filings/%ff', 'market.filings/SPY%3Fx=1', 'market.filings/SPY%23x',
     'data-ops.jobs.detail/..', 'data-ops.jobs.detail/a%2Fretry', 'data-ops.jobs.detail/a%20b', 'data-ops.jobs.detail/' + 'a'.repeat(129)]) {
@@ -209,22 +197,22 @@ test('a job identifier is one plain segment', async () => {
 })
 
 test('a query outside the table is refused and names the accepted parameters', async () => {
-  for (const query of ['?unknown=1', '?limit=10&limit=20', '?limit=', '?limit=0', '?limit=501', '?limit=1e2', '?limit=-1', '?domain=%00', '?__proto__=1', `?domain=${'x'.repeat(201)}`]) {
-    const response = await get(`data-control.sources${query}`)
+  for (const query of ['?unknown=1', '?limit=10&limit=20', '?limit=', '?limit=0', '?limit=501', '?limit=1e2', '?limit=-1', '?formType=%00', '?__proto__=1', `?formType=${'x'.repeat(201)}`]) {
+    const response = await get(`market.filings/SPY${query}`)
     assert.equal(response.status, 400, query)
     assert.equal((await response.json()).error, 'INVALID_REQUEST')
   }
-  assert.match((await (await get('data-control.sources?unknown=1')).json()).message, /accepts only: domain, limit/)
+  assert.match((await (await get('market.filings/SPY?unknown=1')).json()).message, /accepts only: formType, asOf/)
   assert.equal((await onServer('models.active-pointers?environment=staging')).status, 400, 'a fixed parameter is not a choice')
   assert.equal((await onServer('operational-state.read?level=restricted')).status, 400, 'no page reads the restricted level')
-  assert.equal((await get('data-ops.coverage?domain=market')).status, 400, 'a required parameter is missing')
+  assert.equal((await onServer('data-ops.coverage?domain=market')).status, 400, 'a required parameter is missing')
   assert.ok(calls.every(entry => entry === 'GET /v1/admin/me'))
 })
 
 test('the wrong method is refused with the right one', async () => {
   const written = await get('tickers.request')
   assert.deepEqual([written.status, written.headers.get('allow')], [405, 'POST'])
-  const read = await post('relationship-map.coverage')
+  const read = await post('market.index')
   assert.deepEqual([read.status, read.headers.get('allow')], [405, 'GET'])
 })
 
@@ -245,11 +233,11 @@ test('a write from anywhere else is refused before any call', async () => {
 
 test('a read from another site is refused before any call', async () => {
   for (const site of ['cross-site', 'same-site', 'none']) {
-    const response = await get('relationship-map.coverage', { headers: { 'Sec-Fetch-Site': site } })
+    const response = await get('market.index', { headers: { 'Sec-Fetch-Site': site } })
     assert.deepEqual([response.status, (await response.json()).error], [403, 'ORIGIN_REFUSED'])
   }
   assert.deepEqual(calls, [])
-  assert.equal((await get('relationship-map.coverage', { headers: { 'Sec-Fetch-Site': 'same-origin' } })).status, 200)
+  assert.equal((await get('market.index', { headers: { 'Sec-Fetch-Site': 'same-origin' } })).status, 200)
 })
 
 test('a written reason may have lines and tabs, and goes on as written', async () => {
@@ -295,12 +283,15 @@ test('a body without Content-Length is stopped at the byte limit', async () => {
 })
 
 test('the values that leave are the normalized ones', async () => {
-  await get('tickers.status?ticker=%20spy%20&region=US&exchange=nyse')
-  assert.equal(calls.at(-1), 'GET /v1/admin/tickers/status?ticker=SPY&region=us&exchange=NYSE')
+  await onServer('tickers.onboarding-preview?q=spy&region_hint=US')
+  assert.equal(calls.at(-1), 'GET /v1/admin/tickers/onboarding-preview?q=spy&region_hint=us')
+  await onServer('entities.resolve?symbol=%20spy%20')
+  assert.equal(calls.at(-1), 'GET /v1/admin/entities/resolve?symbol=SPY')
   await get('market.filings/%5egspc?limit=5')
   assert.equal(calls.at(-1), 'GET /v1/tickers/%5EGSPC/filings?limit=5')
   await post('tickers.backfill-bulk', JSON.stringify({ tickers: ['spy', 'SPY ', 'qqq'], region: 'us', exchange: null }))
-  assert.deepEqual(bodies, [{ tickers: ['SPY', 'QQQ'], region: 'us' }])
+  await post('tickers.request', JSON.stringify({ ticker: ' spy ', region: 'us', exchange: 'nyse' }))
+  assert.deepEqual(bodies, [{ tickers: ['SPY', 'QQQ'], region: 'us' }, { ticker: 'SPY', region: 'us', exchange: 'NYSE' }])
 })
 
 test('a request about a ticker states its region, and never falls to us', async () => {
@@ -310,7 +301,7 @@ test('a request about a ticker states its region, and never falls to us', async 
       assert.equal(response.status, 400, `${id} ${region}`)
       assert.match((await response.json()).message, /^region /)
     }
-  assert.equal((await get('tickers.status?ticker=SPY&region=')).status, 400)
+  assert.equal((await onServer('tickers.onboarding-preview?q=spy&region_hint=')).status, 400)
   assert.deepEqual(bodies, [])
 })
 
@@ -380,19 +371,19 @@ test('identifiers, instants and months are exact', async () => {
 
 test('backend refusals keep their status, reason and wait; server errors keep nothing', async () => {
   upstream = () => Response.json({ detail: 'Job already running.' }, { status: 409 })
-  assert.deepEqual(await (await get('relationship-map.coverage')).json(), { error: 'ADMINISTRATIVE_REQUEST_REFUSED', message: 'Job already running.', statusCode: 409 })
+  assert.deepEqual(await (await get('market.index')).json(), { error: 'ADMINISTRATIVE_REQUEST_REFUSED', message: 'Job already running.', statusCode: 409 })
   upstream = () => Response.json({ detail: PRIVATE }, { status: 429, headers: { 'Retry-After': '17' } })
-  const limited = await get('relationship-map.coverage')
+  const limited = await get('market.index')
   assert.deepEqual([limited.status, limited.headers.get('retry-after')], [429, '17'])
   me = () => Response.json({}, { status: 429, headers: { 'Retry-After': '9' } })
-  assert.equal((await get('relationship-map.coverage')).headers.get('retry-after'), '9')
+  assert.equal((await get('market.index')).headers.get('retry-after'), '9')
   me = admitted
   for (const [answer, status, code] of [[() => Response.json({ detail: PRIVATE }, { status: 403 }), 403, 'ADMINISTRATIVE_REQUEST_REFUSED'],
     [() => Response.json({ detail: PRIVATE }, { status: 401 }), 401, 'SESSION_NOT_ACCEPTED'],
     [() => Response.json({ detail: PRIVATE }, { status: 500 }), 500, 'ADMINISTRATIVE_REQUEST_REFUSED'], [() => new Response(PRIVATE), 502, 'MALFORMED_RESPONSE'],
     [() => { throw Error(PRIVATE) }, 502, 'ADMINISTRATIVE_REQUEST_REFUSED']] as const) {
     upstream = answer
-    const response = await get('relationship-map.coverage')
+    const response = await get('market.index')
     const text = await response.text()
     assert.equal(response.status, status)
     assert.equal(response.headers.get('cache-control'), 'private, no-store')

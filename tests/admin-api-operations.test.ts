@@ -44,10 +44,8 @@ test('a job is never repeated and the restricted state is never read', () => {
 })
 
 test('the reads that keep free text for the server do not go to the browser', () => {
-  const open = operations.filter(([, { access, browser }]) => access === 'read' && browser).map(([id]) => id)
-  // The reads that the present screens make from the browser. A server page uses `readState`.
-  const families = /^(?:data-control|entity-layer|relationship-map|market)\./
-  assert.deepEqual(open.filter(id => !families.test(id)).sort(), ['data-ops.coverage', 'data-ops.coverage-gaps', 'data-ops.inventory', 'models.daily-inference', 'tickers.onboarding-preview', 'tickers.status'])
+  // The old pages of one ticker and the search of the shell. A server page uses `readState`.
+  for (const [id, { access, browser }] of operations) if (access === 'read') assert.equal(browser, id.startsWith('market.'), id)
 })
 
 test('browser code imports only types from the table', () => {
