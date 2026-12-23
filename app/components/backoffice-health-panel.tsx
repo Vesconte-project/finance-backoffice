@@ -13,7 +13,7 @@ export function BackofficeHealthPanel({ snapshot }: { snapshot: BackofficeHealth
       <div className="split-row">
         <div>
           <h2>Backoffice Health</h2>
-          <p className="small">Configuration and reachability checks for the backend, registry, and protected control-plane routes.</p>
+          <p className="small">Configuration and reachability checks for the backend and protected control-plane routes.</p>
         </div>
         <div className="small">
           <div>Admin: {snapshot.adminActor}</div>
@@ -27,12 +27,6 @@ export function BackofficeHealthPanel({ snapshot }: { snapshot: BackofficeHealth
           status={snapshot.backendApi.status}
           body={snapshot.backendApi.message}
           footnote={`Base URL: ${snapshot.backendApi.baseUrlConfigured ? 'yes' : 'no'} · Session JWT + backend RBAC`}
-        />
-        <StatusCard
-          label="Registry API"
-          status={snapshot.registryApi.status}
-          body={snapshot.registryApi.message}
-          footnote={`Backend registry integration: ${snapshot.registryApi.configured ? 'enabled' : 'pending'}`}
         />
         <StatusCard
           label="Clerk / Admin"

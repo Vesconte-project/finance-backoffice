@@ -10,8 +10,6 @@ export type SidebarDot = 'green' | 'amber' | 'red' | 'gray'
 export type SidebarHealth = {
   data: SidebarDot
   research: SidebarDot
-  evaluation: SidebarDot
-  production: SidebarDot
   frontoffice: SidebarDot
   system: SidebarDot
 }
@@ -20,7 +18,6 @@ type NavItem = {
   label: string
   href: string
   dot?: SidebarDot
-  badge?: string | number
 }
 
 type NavSection = {
@@ -30,7 +27,6 @@ type NavSection = {
 
 type Props = {
   health: SidebarHealth
-  candidateCount?: number
   loadStatus?: boolean
 }
 
@@ -40,10 +36,9 @@ function Dot({ color }: { color: SidebarDot }) {
   )
 }
 
-export function Sidebar({ health, candidateCount, loadStatus = false }: Props) {
+export function Sidebar({ health, loadStatus = false }: Props) {
   const pathname = usePathname()
   const [sidebarHealth, setSidebarHealth] = useState(health)
-  const [sidebarCandidateCount, setSidebarCandidateCount] = useState(candidateCount)
   const isActive = (href: string) => {
     const cleanHref = href.split('#')[0]
     return cleanHref === '/' ? pathname === '/' : pathname.startsWith(cleanHref)
@@ -58,7 +53,6 @@ export function Sidebar({ health, candidateCount, loadStatus = false }: Props) {
         const payload = await requestClientJson('/api/sidebar-state')
         if (cancelled || !isSidebarState(payload)) return
         setSidebarHealth(payload.health)
-        setSidebarCandidateCount(payload.candidateCount)
       } catch {
         // Sidebar health is non-critical; keep the initial gray state on failure.
       }
@@ -95,19 +89,6 @@ export function Sidebar({ health, candidateCount, loadStatus = false }: Props) {
       label: 'RESEARCH',
       items: [
         { label: 'Exceptional access', href: '/research', dot: sidebarHealth.research },
-      ],
-    },
-    {
-      label: 'EVALUATION',
-      items: [
-        { label: 'Evaluation', href: '/production', dot: sidebarHealth.evaluation, badge: sidebarCandidateCount },
-      ],
-    },
-    {
-      label: 'PRODUCTION',
-      items: [
-        { label: 'Production', href: '/production', dot: sidebarHealth.production },
-        { label: 'Daily inference', href: '/production/daily-inference', dot: sidebarHealth.production },
       ],
     },
     {
@@ -150,7 +131,6 @@ export function Sidebar({ health, candidateCount, loadStatus = false }: Props) {
               >
                 {item.dot ? <Dot color={item.dot} /> : null}
                 <span className="sidebar-link-label">{item.label}</span>
-                {item.badge !== undefined ? <span className="sidebar-badge">{item.badge}</span> : null}
               </Link>
             ))}
           </div>
@@ -161,10 +141,7 @@ export function Sidebar({ health, candidateCount, loadStatus = false }: Props) {
   )
 }
 
-function isSidebarState(payload: unknown): payload is {
-  health: SidebarHealth
-  candidateCount?: number
-} {
+function isSidebarState(payload: unknown): payload is { health: SidebarHealth } {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false
   const record = payload as Record<string, unknown>
   return Boolean(record.health && typeof record.health === 'object' && !Array.isArray(record.health))

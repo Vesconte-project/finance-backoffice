@@ -23,11 +23,9 @@ dados usam `/v1/admin/tickers/{ticker}/...`, os inventários
 `/v1/admin/data-control/*` e as operações `/v1/admin/ops/*`.
 Não há allowlist, bypass local, segredo partilhado ou transporte de service token.
 
-As vistas gerais de candidatos, bundles, readiness, evidência, avaliação e
-experiências privadas são retiradas, incluindo BFF. Hoje só afeta dados de teste.
-O regresso depende do contrato de conta dona e submissão explícita do registry
-(ENG-197/ENG-203), fora deste corte. `/production` e o monitoring só mostram dados
-comprovadamente de produção.
+Não há vistas gerais de candidatos, bundles, readiness, evidência, avaliação ou
+experiências privadas, nem página de produção. O Model Registry é um módulo do
+`finance-backend` e ainda não expõe rotas ao backoffice.
 
 `/research` seleciona um recurso por ID e motivo obrigatório. O backend exige
 permissão explícita e confirma auditoria durável antes de devolver conteúdo.
@@ -159,11 +157,10 @@ pessoais. Não ativa a plataforma nem altera credenciais. O Francisco faz o merg
 
 Os BFFs só chamam `/v1` com JWT Clerk e RBAC atual, mais credenciais Access
 do servidor quando a origem as exige. Não há alias FINANCE_BACKEND_URL, allowlist
-ou service token. O mapa usa os contratos nativos com sessão; o painel mostra
-score/rank publicados em produção, sem converter score em direção. Proxies
-direcionais e leituras administrativas privadas gerais foram apagados. Candidatos
-e readiness ficam indisponíveis até existir owner/submissão no registry.
+ou service token. O mapa usa os contratos nativos com sessão. Proxies direcionais
+e leituras administrativas privadas gerais foram apagados.
 
-O inventário de chamadas está em `finance-infra/docs/eng196/consumidores.csv`.
+O inventário de chamadas feito para esse corte está em `finance-infra/docs/eng196/consumidores.csv`;
+as chamadas atuais são as de `lib/native-admin-client.ts` e `app/api/**`.
 O manifesto `finance-infra/docs/eng196/ATIVACAO.md` controla a promoção Production,
 a remoção final das variáveis e o rollback. Nenhuma execução no servidor neste PR.
