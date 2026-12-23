@@ -24,7 +24,7 @@ function BaseLink({ href, children, external, className, ...rest }: LinkProps & 
     <a href={href} className={className} target="_blank" rel="noopener noreferrer" {...rest}>
       {children}
       <Icon name="external" size={14} />
-      <VisuallyHidden>(opens in a new tab)</VisuallyHidden>
+      {' '}<VisuallyHidden>(opens in a new tab)</VisuallyHidden>
     </a>
   )
 }

@@ -223,9 +223,9 @@ export default function DataTableView({
                 {/* Spans only the columns that never leave: a wider span would add an empty one. */}
                 <th id={`${id}-${index}`} role="rowheader" scope="rowgroup" colSpan={columns.length - leaving.length}>
                   <span className={styles.groupName}>{group.label}</span>
-                  {group.count === false ? null : <span className={styles.groupCount}>{groupedRows.length === total ? total : `${groupedRows.length} of ${total}`}</span>}
-                  {/* The note speaks of the whole group. */}
-                  {group.note && groupedRows.length === total ? <span className={styles.groupNote}>{group.note}</span> : null}
+                  {group.count === false ? null : <> <span className={styles.groupCount}>{groupedRows.length === total ? total : `${groupedRows.length} of ${total}`}</span></>}
+                  {/* The spaces keep the name of the group in words. The note speaks of the whole group. */}
+                  {group.note && groupedRows.length === total ? <> <span className={styles.groupNote}>{group.note}</span></> : null}
                 </th>
                 {leaving.map(column => <td key={column.key} role={interactive ? 'gridcell' : 'cell'} data-hide={column.hideBelow} />)}
               </tr>

@@ -336,7 +336,7 @@ test('filters act at once, reach the address, and keep the totals honest', async
   render(<List />)
   await user.type(screen.getByRole('textbox', { name: 'Filter pipelines' }), 'daily build')
   expect(shownRows()).toEqual(['feature-build-daily'])
-  expect(screen.getByRole('rowheader', { name: /Needs attention/ }).textContent).toBe('Needs attention1 of 2')
+  expect(screen.getByRole('rowheader', { name: /Needs attention/ }).textContent).toBe('Needs attention 1 of 2')
   expect(screen.getByText('1 shown')).toBeTruthy()
   await waitFor(() => expect(params().get('q')).toBe('daily build'))
   expect(router.replace).not.toHaveBeenCalled()
