@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import TickersPage from '@/app/(admin)/universe/page'
 import RequestsPage from '@/app/(admin)/universe/requests/page'
+import ReadAgain from '@/components/universe/ReadAgain'
 import ReadWhenOpen from '@/components/universe/ReadWhenOpen'
 import TickerIdentity from '@/components/universe/TickerIdentity'
 import type { Params } from '@/lib/universe/address'
@@ -34,7 +35,8 @@ const overview = (recentRuns: Row[] = []): Row => ({ uiUrl: null, generatedAt: '
 const BACKEND = 'https://backend.fixture.invalid'
 const REVIEWS = { status: 'suspended', review: 'overdue' }
 type Answer = () => Response
-const replace = vi.fn()
+const replace = vi.fn(), refresh = vi.fn()
+const router = { replace, refresh }
 let answers: Record<string, Answer>
 let calls: string[]
 let admitted: boolean
@@ -43,7 +45,7 @@ vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: 'fixture',
 vi.mock('next/navigation', async original => ({
   ...await original<typeof import('next/navigation')>(),
   redirect: (href: string) => { throw new Error(`redirect ${href}`) },
-  useRouter: () => ({ replace }), usePathname: () => '/universe', useSearchParams: () => new URLSearchParams(),
+  useRouter: () => router, usePathname: () => '/universe', useSearchParams: () => new URLSearchParams(),
 }))
 
 const json = (payload: unknown, status = 200): Answer => () => Response.json(payload, { status })
@@ -253,4 +255,20 @@ test('who is not admitted reads nothing', async () => {
   admitted = false
   for (const page of [TickersPage, RequestsPage]) await expect(html(page)).rejects.toThrow()
   expect(calls).toEqual([])
+})
+
+test('an answer that is dropped because a row opened is asked for again', async () => {
+  window.history.replaceState(null, '', '/universe/requests')
+  let arrive = () => {}
+  refresh.mockReset().mockImplementation(() => new Promise<void>(resolve => { arrive = resolve }))
+  render(<ReadAgain label="Read again" />)
+  screen.getByRole('button').click()
+  await screen.findByText('Reading')
+  await new Promise(resolve => setTimeout(resolve, 400))
+  expect(refresh).toHaveBeenCalledTimes(1)
+  window.history.replaceState(null, '', '/universe/requests?selected=x')
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2))
+  await new Promise(resolve => setTimeout(resolve, 400))
+  expect(refresh).toHaveBeenCalledTimes(2)
+  arrive()
 })

@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useRef } from 'react'
 import Button from '@/components/ui/Button'
+import { useReadPage } from './useReadPage'
 
 type ReadAgainProps = {
   label?: string
@@ -12,16 +12,15 @@ type ReadAgainProps = {
 
 /** Asks the server for this page again. */
 export default function ReadAgain({ label = 'Try again', wait }: ReadAgainProps) {
-  const router = useRouter()
-  const [reading, start] = useTransition()
+  const [reading, read] = useReadPage()
   const waited = useRef(false)
   useEffect(() => {
     if (wait === undefined || waited.current) return
     const timer = setTimeout(() => {
       waited.current = true
-      start(() => router.refresh())
+      read()
     }, wait * 1000)
     return () => clearTimeout(timer)
-  }, [router, wait])
-  return <Button pending={reading} pendingLabel="Reading" onClick={() => start(() => router.refresh())}>{label}</Button>
+  }, [read, wait])
+  return <Button pending={reading} pendingLabel="Reading" onClick={read}>{label}</Button>
 }
