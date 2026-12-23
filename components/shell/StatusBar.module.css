@@ -29,6 +29,17 @@
   color: var(--text-muted);
 }
 
+/* The shell gives it the second line. The shortcuts leave their room to what was not read. */
+.bar[data-many] {
+  flex-wrap: wrap;
+  align-content: center;
+  row-gap: 0;
+}
+
+.bar[data-many] .shortcuts {
+  display: none;
+}
+
 .zone {
   display: none;
 }

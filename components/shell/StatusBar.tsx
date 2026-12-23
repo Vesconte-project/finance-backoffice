@@ -30,12 +30,12 @@ const MISSING: Partial<Record<string, string>> = { partial: ' partly read', not_
 const KEY_NAMES: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc' }
 
 export default function StatusBar({ sources, shortcuts, now }: StatusBarProps) {
-  // A state outside the list counts as not read. Those come first: the end of the line can be cut.
+  // A state outside the list counts as not read. Those come first, and with many of them the bar has two lines.
   const missing = sources.filter(source => !['read', 'answered', 'reading'].includes(source.state))
   const read = sources.filter(source => source.state === 'read')
   const reading = sources.filter(source => source.state === 'reading')
   return (
-    <footer className={styles.bar}>
+    <footer className={styles.bar} data-many={missing.length > 3 || undefined}>
       {missing.map(source => (
         <span key={source.id} className={styles.missing} title={source.code ?? undefined}>
           <StatusMark mark="unknown" size={12} />{source.label}{MISSING[source.state] ?? ' not read'}

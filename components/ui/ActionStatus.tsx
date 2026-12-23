@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { describeAction, isFinalPhase, parseActionPhase, type ActionPhase } from '@/lib/ui/action'
 import type { Clock } from '@/lib/ui/format'
 import FactList, { type Fact } from './FactList'
+import type { MissingReason } from './MissingValue'
 import StatusBadge from './StatusBadge'
 import Timestamp from './Timestamp'
 import styles from './ActionStatus.module.css'
@@ -17,7 +18,7 @@ type ActionStatusProps = {
   acceptedAt?: string | null
   startedAt?: string | null
   endedAt?: string | null
-  /** When this state was read. Always shown, because a state can be out of date. */
+  /** When this state was read. Always shown, because a state can be out of date. Null: nothing was read. */
   readAt: string | null
   now: Clock
   details?: readonly Fact[]
@@ -31,8 +32,8 @@ export default function ActionStatus({
 }: ActionStatusProps) {
   const { phase, raw } = parseActionPhase(given)
   const { status, sentence } = describeAction(phase)
-  const time = (label: string, value: string | null | undefined): Fact[] =>
-    value === undefined ? [] : [{ label, value: <Timestamp value={value} format="datetime" zone="utc" now={now} missing="not_recorded" /> }]
+  const time = (label: string, value: string | null | undefined, missing: MissingReason = 'not_recorded'): Fact[] =>
+    value === undefined ? [] : [{ label, value: <Timestamp value={value} format="datetime" zone="utc" now={now} missing={missing} /> }]
   const facts: Fact[] = [
     ...(code || phase === 'refused' ? [{ label: 'Code', value: code, mono: true, missing: 'not_recorded' as const }] : []),
     ...(raw === null ? [] : [{ label: 'Reported as', value: raw, mono: true }]),
@@ -40,7 +41,7 @@ export default function ActionStatus({
     ...time('Started', startedAt),
     ...(isFinalPhase(phase) ? time('Ended', endedAt) : []),
     ...details,
-    ...time('Last read', readAt),
+    ...time('Last read', readAt, 'not_known'),
   ]
   return (
     <section className={styles.panel} aria-label={subject} data-phase={phase}>

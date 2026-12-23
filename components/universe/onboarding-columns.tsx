@@ -2,7 +2,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import StatusBadge from '@/components/ui/StatusBadge'
 import type { Column } from '@/components/ui/table-view'
 import type { Candidate } from '@/lib/universe/onboarding'
-import { wordsOf } from './NameText'
+import { wordsOf } from '@/components/ui/code-words'
 import { SelectTicker } from './OnboardingSelection'
 import styles from './Universe.module.css'
 

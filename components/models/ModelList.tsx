@@ -3,11 +3,12 @@ import ListPage from '@/components/ui/ListPage'
 import MissingValue from '@/components/ui/MissingValue'
 import PromptPanel from '@/components/ui/PromptPanel'
 import Timestamp from '@/components/ui/Timestamp'
+import { wordsOf } from '@/components/ui/code-words'
 import type { Column } from '@/components/ui/table-view'
 import type { ModelPointer } from '@/lib/models/pointers'
 import styles from './models.module.css'
 
-const said = (value: string | null) => value ? <span title={value}>{value}</span> : <MissingValue reason="not_recorded" />
+const said = (value: string | null) => value ? <span title={value}>{wordsOf(value)}</span> : <MissingValue reason="not_recorded" />
 
 const columns = (now: string): Column<ModelPointer & { index: number }>[] => [
   { key: 'strategy', label: 'Strategy', rowHeader: true, strong: true, wrap: true, phone: 'title', render: row => said(row.strategy) },

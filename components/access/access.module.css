@@ -184,10 +184,10 @@
   font: 400 12px/18px var(--font-mono);
 }
 
-/* From here down the identifier would be cut to make room for it. The panel has it. */
-@media (min-width: 360px) and (max-width: 767px) {
+/* On a line of its own, where the date would be cut to make room for it. */
+@media (max-width: 767px) {
   .phone {
-    display: inline;
+    display: block;
   }
 }
 

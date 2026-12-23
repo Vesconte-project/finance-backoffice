@@ -285,6 +285,15 @@ test('the bar says why each source is missing, with its code on hover', () => {
   expect(status().querySelector('[title="PARTIAL_WINDOW"]')?.textContent).toMatch(/^Host/)
 })
 
+test('the bar has a second line only when many sources were not read', () => {
+  const failed = (count: number) => Array.from({ length: count }, (_, index) => ({ id: `s${index}`, label: `Source ${index}`, state: 'unavailable' as const, readAt: null }))
+  const { rerender } = render(shell({ sources: failed(3) }))
+  expect(status().hasAttribute('data-many')).toBe(false)
+  rerender(shell({ sources: failed(5) }))
+  expect(status().hasAttribute('data-many')).toBe(true)
+  expect(status().textContent).toContain('Source 4 not read')
+})
+
 test('a source in a state outside the list was not read', () => {
   render(shell({ sources: [{ id: 'host', label: 'Host', state: 'ok' as never, readAt: null }] }))
   expect(status().textContent).toMatch(/^Host not read/)
@@ -405,6 +414,19 @@ test('below 1200 px the button opens the drawer; Esc, a click outside and a link
   rerender(shell())
   expect(isOpen()).toBe(false)
   expect(document.cookie).not.toContain('vesconte_sidebar')
+})
+
+test('on a phone the link of the page itself closes the menu, which no route change would do', async () => {
+  narrow = true
+  route.pathname = '/operations'
+  render(shell())
+  const more = tabs().getByRole('button', { name: 'More' })
+  await userEvent.click(more)
+  expect(more.getAttribute('aria-expanded')).toBe('true')
+  const own = full().getByRole('link', { name: /Pipelines/ })
+  own.addEventListener('click', event => event.preventDefault())
+  await userEvent.click(own)
+  expect([more.getAttribute('aria-expanded'), document.querySelector('main')!.hasAttribute('inert')]).toEqual(['false', false])
 })
 
 test('More opens the whole navigation, and a wider window frees the page', async () => {

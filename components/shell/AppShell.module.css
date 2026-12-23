@@ -11,6 +11,11 @@
   height: 100dvh;
 }
 
+/* Read also by the panel that ends above the bar. */
+.shell:has(.bottom [data-many]) {
+  --status-height: 48px;
+}
+
 .skip {
   position: fixed;
   top: -60px;
