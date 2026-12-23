@@ -146,10 +146,6 @@
   vertical-align: middle;
 }
 
-.overBar {
-  display: contents;
-}
-
 /* What is selected, above the list. On the phone it stays at the bottom of the screen. */
 .bar {
   display: flex;
@@ -243,17 +239,19 @@
     border-bottom: 0;
   }
 
-  /* The last rows end above it, and so does what gets the focus. */
   .themes {
     margin-inline: 0;
   }
 
-  .overBar[data-bar] {
-    display: block;
-    padding-bottom: 60px;
+  /* The whole page ends above it, with its status bar, and so does what gets the focus. */
+  html:root:has(.bar) {
+    /* Until it is measured. */
+    --selection-height: 85px;
+
+    scroll-padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--selection-height));
   }
 
-  html:root:has(.bar) {
-    scroll-padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 60px);
+  html:root:has(.bar) body {
+    padding-bottom: var(--selection-height);
   }
 }

@@ -86,6 +86,14 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
     const next = lostLine.current?.querySelector('a') ?? bar.current
     next?.focus()
   })
+  // On the phone the page ends above it, and what it says changes its height.
+  useEffect(() => {
+    const node = bar.current, { style } = document.documentElement
+    if (!node || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => style.setProperty('--selection-height', `${node.offsetHeight}px`))
+    observer.observe(node)
+    return () => { observer.disconnect(); style.removeProperty('--selection-height') }
+  }, [])
   const keys = keysOf(targets)
 
   // It is in the address only for the page that was asked for, or each search would read the registry again.

@@ -65,7 +65,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   return <OnboardingSelection now={now}><FollowPlace>
     {reading ? <ShellData sources={[answerSource('candidates', source === 'search' ? 'Search' : 'Frontier', reading)]} /> : null}
     <WaitAndRead readings={reading ? [reading] : []} />
-    <div className={styles.overBar} data-bar={allowed || undefined}><ListPage
+    <ListPage
       mode={source === 'search' ? 'server' : 'browser'} caption="Companies that can be added" columns={candidateColumns(allowed)} rows={rows} rowKey={({ key }) => key} facets={facetsOf}
       openFirst={rows[0]?.key} filters={spec} toolbarActions={<SourceChoice source={source} />} failed={failed}
       panel={item => <CandidatePanel candidate={item} followed={one && item.entryKey === one.registryKey ? one : undefined} />}
@@ -79,7 +79,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
       </>}
       footer={frontier?.state === 'ok' ? <FrontierEnd frontier={frontier.data} now={now} /> : undefined}
       empty={<PromptPanel tone="empty" label="Empty" title="No candidates" description="The relationship map has no untracked company to propose." />}
-    /></div>
+    />
   </FollowPlace></OnboardingSelection>
 }
 

@@ -100,6 +100,17 @@ test('a long code breaks between its words', async () => {
   expect(document.querySelector('td [class*="whole"]')?.innerHTML).toBe('provider_<wbr>symbol_<wbr>unresolved')
 })
 
+test('the page gives the bar with the selection the height that it has', async () => {
+  const resized: (() => void)[] = []
+  vi.stubGlobal('ResizeObserver', class { constructor(callback: () => void) { resized.push(callback) } observe() {} disconnect() {} })
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(103)
+  await show({ q: 'a' }); resized.forEach(callback => callback())
+  const height = () => document.documentElement.style.getPropertyValue('--selection-height')
+  expect(height()).toBe('103px')
+  cleanup(); vi.restoreAllMocks()
+  expect(height()).toBe('')
+})
+
 test('no match is not said to be proof, and each failure has its own words', async () => {
   answers[PREVIEW] = json(preview([], 'no_canonical_identity_match'))
   expect(await show({ q: 'a' })).toContain("The search also returns nothing when its source can't be read.")
