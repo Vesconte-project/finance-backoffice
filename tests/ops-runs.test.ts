@@ -172,6 +172,16 @@ test('without the run, a change is shown and is not the result', () => {
   assert.equal(followed({ runs: { errors: ['Prefect recent runs unavailable'] } }).lines.at(-1), 'Runs could not be read.')
 })
 
+test('a rejection that neither the registry nor the runs have is said, and only when both were read after it', () => {
+  const pending = entryOf(item('pending_validation', { updated_at: BEFORE })), rejected = (overrides: Case) => says({ runs: {}, entry: pending, request: { action: 'reject' }, ...overrides })
+  const none = ['unknown', 'The registry was read and shows no rejection.'], open = ['unknown', 'The result is not known. Check the ticker.']
+  assert.deepEqual([rejected({}), rejected({ request: { action: 'reject', runId: null } })], [none, none])
+  assert.deepEqual([rejected({ entryReadAt: READ_AT }), rejected({ entry: undefined }), rejected({ entry: null }), rejected({ entry: entryOf(item('active', { updated_at: BEFORE })) }), rejected({ request: {} }),
+    rejected({ runs: { errors: ['Prefect recent runs unavailable'] } }), rejected({ runs: { recentRuns: many(50, id => run(id)) } })], [open, open, open, open, open, open, open])
+  assert.deepEqual(rejected({ runs: { recentRuns: many(50, id => run(id, { startTime: READ_AT })) } }), none)
+  assert.deepEqual(rejected({ runs: { recentRuns: [run('a', { stateType: 'SCHEDULED', startTime: null })] } }), ['accepted', 'Scheduled'])
+})
+
 test('a ticker of a bulk request is found by the name of its run, after the request', () => {
   const named = (name: string, startTime = '2026-12-22T09:01:00Z', action: FollowRequest['action'] = 'onboard') => says({ runs: { recentRuns: [run('z', { name, startTime })] }, status: action === 'onboard' ? 'active' : 'rejected', request: { runId: null, action } })[0]
   assert.deepEqual([named('onboard-abc-eu-xpar'), named('onboard-abc-eu-xpar', READ_AT), named('onboard-abc-eu-xpar2'), named('remove-abc-eu-xpar'), named('remove-abc-eu-xpar', undefined, 'reject')], ['completed', 'unknown', 'unknown', 'unknown', 'completed'])

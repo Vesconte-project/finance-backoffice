@@ -17,11 +17,11 @@ export const VIEWS = { open: ['pending_validation', 'rejected'], suspended: ['su
 export type View = keyof typeof VIEWS
 
 // `review`: whether the filter works. A backend that ignores it would answer with every
-// suspended ticker.
-export const requestFilters = ({ view, review }: { view: View; review: boolean }): FilterSpec => ({
+// suspended ticker. Null: the list was not read, so nobody knows.
+export const requestFilters = ({ view, review }: { view: View; review: boolean | null }): FilterSpec => ({
   search: { param: 'q', label: 'Symbol starts with', placeholder: 'Symbol starts with' },
   selects: [{ param: 'region', label: 'Region', options: [{ value: '', label: 'Any' }, ...REGIONS.map(([value, label]) => ({ value, label }))] }],
-  checks: view === 'suspended' && review ? [{ param: 'review', label: 'Review overdue' }] : [],
+  checks: view === 'suspended' ? [{ param: 'review', label: 'Review overdue', ...(review ? {} : { unavailable: review === null ? 'The list was not read' : 'Not on this backend yet' }) }] : [],
   segments: { param: 'status', label: 'Status', options: [{ value: 'open', label: 'Open' }, { value: 'suspended', label: 'Suspended' }, { value: 'active', label: 'Active' }, { value: 'all', label: 'All' }] },
 })
 

@@ -294,6 +294,29 @@ test('the page that is read again does not take away the question or a lost answ
   expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Selection' }))
 })
 
+test('a lost request is still said after the page is loaded again, until it is followed', async () => {
+  write = json({}, 504)
+  const user = await ask('ARM')
+  await user.click(button('Start onboarding'))
+  await screen.findByText("We don't know if it was sent")
+  await user.click(button('Close'))
+  expect(await show({ q: 'a' })).toContain("We don't know if the request for ARM was sent.")
+  expect(await show({ q: 'a', follow: 'ARM|us|NASDAQ' })).not.toContain('the request for ARM')
+  expect(await show({ q: 'a' })).not.toContain('the request for ARM')
+})
+
+test('a second request that the address already follows reads the page again', async () => {
+  const follow = 'ARM|us|NASDAQ'
+  window.history.replaceState(null, '', `/universe/onboarding?${new URLSearchParams({ q: 'a', follow })}`)
+  const user = userEvent.setup(), view = render(await page({ q: 'a', follow }))
+  await user.click(box('ARM')); await user.click(button('Onboard ARM'))
+  view.rerender(await page({ q: 'a', check: follow, follow }))
+  router.refresh.mockClear()
+  await user.click(button('Start onboarding'))
+  await waitFor(() => expect(router.refresh).toHaveBeenCalledOnce())
+  expect(push).not.toHaveBeenCalled()
+})
+
 test('a detail that opened while the registry was read closes under the question, which it does not cover', async () => {
   await ask('ARM')
   window.history.replaceState(null, '', '/universe/onboarding?q=a&selected=ARM%7Cus%7CNASDAQ')

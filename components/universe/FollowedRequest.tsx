@@ -2,10 +2,11 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import ActionStatus from '@/components/ui/ActionStatus'
+import Button from '@/components/ui/Button'
 import LinkButton from '@/components/ui/LinkButton'
-import { follow } from '@/lib/ops/follow'
+import { follow, NO_REJECTION } from '@/lib/ops/follow'
 import { validationReason } from '@/lib/ops/names'
-import { followedText, isSettled, keepRequest, keptRequest, parseRequest, watchRequests } from '@/lib/universe/follow'
+import { followedText, forgetRequest, isSettled, keepRequest, keptRequest, parseRequest, watchRequests } from '@/lib/universe/follow'
 import { waitsOf } from '@/lib/ui/unread'
 import type { FollowReading } from '@/lib/universe/registry'
 import { tickerHref } from '@/lib/universe/tickers'
@@ -37,7 +38,7 @@ export default function FollowedRequest({ registryKey, place, reading: { runs, e
   if (!shown) return null
   const ticker = registryKey.split('|')[0]
   const unread = [failure && { name: 'Registry', reading: failure }, runs.state !== 'ok' && { name: 'Runs', reading: runs }].filter(item => item !== false && item !== null)
-  return <div ref={block} className={styles.followed}>
+  return <div ref={block} className={styles.followed} data-followed>
     <KeepFocus />
     <ActionStatus
       subject={request ? `${request.action === 'reject' ? 'Reject' : 'Onboard'} ${ticker}` : ticker} phase={followed.phase} message={followedText(followed, request)}
@@ -46,6 +47,11 @@ export default function FollowedRequest({ registryKey, place, reading: { runs, e
       action={<div className={styles.buttons}>
         <ReadAgain waits={waits} />
         {followed.checkTicker && !(place === 'panel' && entry?.normalized_symbol) ? <LinkButton href={tickerHref(entry?.normalized_symbol ?? ticker)}>Open ticker</LinkButton> : null}
+        {/* It sends nothing. The button of the rejection is on again. */}
+        {followed.lines[0] === NO_REJECTION ? <Button onClick={event => {
+          event.currentTarget.parentElement?.querySelector<HTMLElement>('a:last-child')?.focus()
+          forgetRequest(registryKey)
+        }}>Stop following</Button> : null}
         <LinkButton href={closeHref}>Close</LinkButton>
       </div>}
     />

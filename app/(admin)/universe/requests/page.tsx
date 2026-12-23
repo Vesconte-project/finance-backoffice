@@ -52,7 +52,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
     <WaitAndRead readings={reading ? [reading] : []} />
     <ListPage
       mode="server" caption="Ticker requests, last change first" columns={requestColumns(view, now)} rows={rows} rowKey={entry => entry.registry_key} rowHref={({ normalized_symbol }) => normalized_symbol ? `/tickers/${encodeURIComponent(normalized_symbol)}` : undefined}
-      openFirst={rows[0]?.registry_key} filters={requestFilters({ view, review: judged })} failed={failed}
+      openFirst={rows[0]?.registry_key} filters={requestFilters({ view, review: page && judged })} failed={failed}
       panel={entry => <RequestPanel entry={entry} permission={OPERATIONS['tickers.remove'].permissions.join(', ')} environment={environmentName()} readAt={page?.evaluated_at ?? before} now={now} followed={following && entry.registry_key === asked.follow ? following : undefined} />}
       notices={following || (view === 'suspended' && !judged) ? <>
         {following && asked.follow ? <FollowedRequest registryKey={asked.follow} place="list" {...following} now={now} /> : null}

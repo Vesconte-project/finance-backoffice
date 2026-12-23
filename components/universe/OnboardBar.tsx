@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCan } from '@/components/admin/AdminPermissions'
@@ -12,7 +12,7 @@ import { changedSearch } from '@/lib/ui/url'
 import { waitOf } from '@/lib/ui/unread'
 import { useUrlParams } from '@/lib/ui/use-url-params'
 import { useWait } from '@/lib/ui/use-wait'
-import { forgetRequest, keepRequest, type SentRequest } from '@/lib/universe/follow'
+import { forgetLost, forgetRequest, keepLost, keepRequest, keptLost, parseLost, watchRequests, type SentRequest } from '@/lib/universe/follow'
 import { CHECK_PARAM, FOLLOW_PARAM, isOneListing, judge, MOST, onboardingQuestion, PATH, type Target, type Verdict } from '@/lib/universe/onboarding'
 import type { RegistryCheck } from '@/lib/universe/registry'
 import { writeFailure } from '@/lib/universe/write'
@@ -72,8 +72,9 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
   const [nothing, setNothing] = useState<string | null>(null)
   // The open question. The page can be read again under it, and that one has no check.
   const [open, setOpen] = useState<Asked | null>(null)
-  // A question that was closed without knowing if its request arrived.
-  const [lost, setLost] = useState<readonly Target[] | null>(null)
+  // A question that was closed without knowing if its request arrived. Following it says the rest.
+  const lost = parseLost(useSyncExternalStore(watchRequests, keptLost, () => null)), followsLost = lost.length > 0 && same(search.getAll(FOLLOW_PARAM), lost)
+  useEffect(() => { if (followsLost) forgetLost() }, [followsLost])
   // Read when the dialog closes, which is before this renders again.
   const unsent = useRef<string | null>(null)
   // The question was closed after sending, and the button that opened it is off.
@@ -102,7 +103,6 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
   if (!open && judged && question) {
     setOpen({ judged, question, followHref: `${PATH}${changedSearch(search.toString(), { [FOLLOW_PARAM]: keysOf(judged.verdict.send), [CHECK_PARAM]: null, selected: null })}` })
   }
-  if (lost && same(search.getAll(FOLLOW_PARAM), keysOf(lost))) setLost(null)
   const many = targets.length > 1, mixed = !isOneListing(targets)
   const missing = targets.length && !can(many ? MANY : ONE) ? (many ? permissions.many : permissions.one) : null
 
@@ -113,7 +113,7 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
         {mixed ? <p>Choose one exchange at a time</p> : null}
         {missing ? <p>Needs <span className={styles.mono}>{missing}</span></p> : null}
         {nothing ? <p>{nothing}</p> : null}
-        {lost ? <p ref={lostLine}>{`We don't know if the request for ${lost.length > 1 ? `${lost.length} tickers` : lost[0].ticker} was sent.`} <TextLink href={`${PATH}${changedSearch(search.toString(), { [FOLLOW_PARAM]: keysOf(lost), [CHECK_PARAM]: null, selected: null })}`}>Read the registry</TextLink><KeepFocus /></p> : null}
+        {lost.length && !followsLost ? <p ref={lostLine}>{`We don't know if the request for ${lost.length > 1 ? `${lost.length} tickers` : lost[0].split('|')[0]} was sent.`} <TextLink href={`${PATH}${changedSearch(search.toString(), { [FOLLOW_PARAM]: lost, [CHECK_PARAM]: null, selected: null })}`}>Read the registry</TextLink><KeepFocus /></p> : null}
         {failed ? <p><UnreadText name="The registry" reading={failed.failure ?? { state: 'unavailable' }} /></p> : null}
         {judged?.verdict.blocked.length ? <ul className={styles.blocked}>
           {judged.verdict.active.length ? <li>{`${judged.verdict.active.length} already active, not included.`}</li> : null}
@@ -143,7 +143,7 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
         // They may be on their way, so they are not left ready to be sent again.
         select([])
         answered.current = true
-        if (reason !== 'accepted') return setLost(open.judged.verdict.send)
+        if (reason !== 'accepted') return keepLost(keysOf(open.judged.verdict.send))
         if (unsent.current) setNothing(unsent.current)
         // The address is already the one that follows it, so going there would read nothing.
         else if (same(search.getAll(FOLLOW_PARAM), keysOf(open.judged.verdict.send))) readPage()

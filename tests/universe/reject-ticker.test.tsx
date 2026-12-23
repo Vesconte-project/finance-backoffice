@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { AdminPermissionsProvider } from '@/components/admin/AdminPermissions'
 import RejectTicker from '@/components/universe/RejectTicker'
 import { parseTickerRequests } from '@/lib/answers/tickers-requests'
-import { keepRequest, keptRequest, parseRequest, type SentRequest } from '@/lib/universe/follow'
+import { forgetRequest, keepRequest, keptRequest, parseRequest, type SentRequest } from '@/lib/universe/follow'
 import { rejection } from '@/lib/universe/requests'
 
 // Synthetic answers of the backend.
@@ -154,4 +154,42 @@ test('sent again while the one before is followed, the page is read again', asyn
   await user.click(button('Reject ARM'))
   await waitFor(() => expect(refresh).toHaveBeenCalledOnce())
   expect(push).not.toHaveBeenCalled()
+})
+
+test('one that is already rejected started nothing, and the page is read again', async () => {
+  write = () => Response.json({ result: 'already_rejected', removal_flow_run_id: null })
+  const user = await confirm()
+  refresh.mockClear()
+  await user.click(button('Reject ARM'))
+  await screen.findByText('ARM is already rejected. Nothing was started.')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(sessionStorage.length).toBe(0)
+  expect(refresh).toHaveBeenCalledOnce()
+  expect(push).not.toHaveBeenCalled()
+})
+
+test('a refusal says why and names the run in the way', async () => {
+  write = () => Response.json({ message: 'ticker_removal_not_allowed onboarding_not_over onboard-arm-us-nasdaq' }, { status: 409 })
+  const user = await confirm()
+  await user.click(button('Reject ARM'))
+  await screen.findByText(/The onboarding of ARM is not over and would undo the rejection/)
+  expect(screen.getByRole('dialog').textContent).toContain('onboard-arm-us-nasdaq')
+  expect(screen.getByRole('dialog').textContent).not.toMatch(/_/)
+  expect(sessionStorage.length).toBe(0)
+})
+
+test('a browser that does not keep it still has the button off after it was accepted', async () => {
+  const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError') })
+  try {
+    const user = await confirm()
+    await user.click(button('Reject ARM'))
+    await waitFor(() => expect(push).toHaveBeenCalled())
+    expect(sessionStorage.length).toBe(0)
+    expect(button('Reject ticker').disabled).toBe(true)
+    expect(parseRequest(keptRequest(KEY), KEY)?.answered).toBe(true)
+  } finally {
+    refuse.mockRestore()
+    forgetRequest(KEY)
+  }
+  expect(keptRequest(KEY)).toBeNull()
 })
