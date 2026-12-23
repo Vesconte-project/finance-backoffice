@@ -110,6 +110,7 @@ test('without Prefect there is one item with the number of pipelines', () => {
 test('the parts leave the zeros out and add up with the title', () => {
   const data = answer([quiet, pipeline('dataops-daily', 'run_failed', FAILED), pipeline('event-observations-daily', 'run_cancelled'), pipeline('macro-daily', 'waiting_for_parent')])
   assert.deepEqual(homeParts(data), ['1 ran, freshness not proven', '1 running or waiting', '1 other not verified'])
+  assert.deepEqual(homeParts(answer([pipeline('fx-daily', 'run_source_unavailable', { last_run: null }), pipeline('macro-daily', 'run_source_unavailable', { last_run: null, critical: false }), pipeline('event-observations-daily', 'disabled_on_purpose', { headline: 'NOT_DUE', last_run: null, schedule: { live_state: 'inactive' } })])), ['1 off'])
   assert.equal(headline(data.pipelines, data).total, 4)
 })
 

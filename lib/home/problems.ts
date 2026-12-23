@@ -66,9 +66,9 @@ function hostProblem({ key, kind, seen }: StuckNotice, now: Date): HomeProblem {
   return { ...host, since: { at: seen, served: true }, elapsed: ago && ago.state === 'ok' ? `seen ${ago.text}` : null }
 }
 
-// What the title leaves out, without zeros.
+// What the title leaves out, without zeros. When nothing was verified, the title already speaks of all of them.
 export function homeParts(answer: OpsPipelines): string[] {
-  const { groups } = headline(answer.pipelines, answer)
-  const parts = [[groups.ran, 'ran, freshness not proven'], [groups.progress, 'running or waiting'], [groups.unverified, 'other not verified'], [groups.off, 'off']] as const
+  const { groups, nothingVerified } = headline(answer.pipelines, answer)
+  const parts = [[groups.ran, 'ran, freshness not proven'], [groups.progress, 'running or waiting'], [nothingVerified ? 0 : groups.unverified, 'other not verified'], [groups.off, 'off']] as const
   return parts.filter(([count]) => count > 0).map(([count, words]) => `${count} ${words}`)
 }
