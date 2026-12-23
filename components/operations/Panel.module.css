@@ -49,6 +49,19 @@
   }
 }
 
+/* A sentence that takes two lines of a row without making it taller. */
+@media (min-width: 768px) {
+  .effect {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 14px;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
 .small {
   margin: 2px 0 0;
   color: var(--text-muted);

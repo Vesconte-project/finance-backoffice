@@ -1,13 +1,25 @@
+import ErrorText from '@/components/ui/ErrorText'
 import FactList, { type Fact } from '@/components/ui/FactList'
 import MissingValue, { QuietFact } from '@/components/ui/MissingValue'
 import Timestamp from '@/components/ui/Timestamp'
 import { jobRows, type DataOpsJob } from '@/lib/data-ops-jobs'
-import { jobParts, modeOf, scopeOf } from '@/lib/data/jobs'
+import { failureLines, jobParts, modeOf, scopeOf } from '@/lib/data/jobs'
 import { shortId } from '@/lib/ui/palette'
+import styles from './Data.module.css'
 
 export function JobRows({ job }: { job: DataOpsJob }) {
   const { kind, show } = jobRows(job)
   return kind === 'number' ? show : kind === 'quiet' ? <QuietFact fact="Not counted" /> : <MissingValue reason="not_known" />
+}
+
+/** What is known of the failure, and then the words of the worker. `withheld`: they are only on the page of the job. */
+export function JobError({ job, withheld = false }: { job: DataOpsJob; withheld?: boolean }) {
+  return (
+    <>
+      {failureLines(job).map(line => <p key={line} className={styles.failure}>{line}</p>)}
+      {job.errorMessage ? <ErrorText>{job.errorMessage}</ErrorText> : withheld ? 'The error is on the job page.' : <MissingValue reason="not_recorded" />}
+    </>
+  )
 }
 
 const SCOPES: Record<string, string> = { ticker: 'Ticker', region: 'Region', series_key: 'Series' }

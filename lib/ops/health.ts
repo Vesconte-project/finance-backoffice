@@ -121,6 +121,8 @@ export type Headline = {
   unread: number
   // The summary is bad, or new, and nothing listed explains it. The title says so in words.
   unexplained: boolean
+  // No state of any pipeline is known, and nothing says that there is a problem.
+  nothingVerified: boolean
 }
 
 // The title of Home. It speaks of pipelines and of runs that are stuck, and of nothing else.
@@ -140,11 +142,15 @@ export function headline(rows: readonly HealthRow[], { alarms, hostRead, summary
   const parts = [...some(problems, 'pipeline problem'), ...some(suspected, 'possible pipeline problem'), ...(refused ? [`${refused} refused`] : []), ...(unverified ? [`${unverified} not verified`] : [])]
   // A bad summary, or one with a word not known here, that nothing in the list explains.
   const unexplained = !problems && !suspected && !NOT_BAD.includes(summary) && !(summary === 'FAILED' && refused)
+  const counts = { groups, total: rows.length, problems, suspected, refused, unverified, unread, unexplained, nothingVerified: false }
+  // What is known of a run: it went well, it is in progress or it was refused.
+  const verified = groups.ran + groups.progress + refused
   if (!problems && !suspected) {
     const clean = !parts.length && allSourcesRead && rows.length > 0 && rows.every((row, index) => classes[index].group === 'off' || (classes[index].group === 'ran' && row.headline === 'HEALTHY'))
+    if (!unexplained && !clean && !verified) return { ...counts, h1: 'Pipelines not verified', nothingVerified: true }
     parts.unshift(unexplained ? 'Pipeline problem reported, not listed' : clean ? 'No pipeline problems' : 'No known pipeline problems')
   }
-  return { h1: parts.join(', '), groups, total: rows.length, problems, suspected, refused, unverified, unread, unexplained }
+  return { ...counts, h1: parts.join(', ') }
 }
 
 // ---- Next step: one closed table by reason. The values in braces come from the backend.

@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
-import ReadPrompt from '@/components/customers/ReadPrompt'
 import ModelList from '@/components/models/ModelList'
 import LinkButton from '@/components/ui/LinkButton'
 import PromptPanel from '@/components/ui/PromptPanel'
+import Unread from '@/components/ui/Unread'
+import WaitAndRead from '@/components/ui/WaitAndRead'
 import { requireAdminUser } from '@/lib/admin-auth'
 import { parsePointers } from '@/lib/models/pointers'
 import { readState } from '@/lib/ops/read'
@@ -16,8 +17,13 @@ export default async function ModelsPage() {
   const admin = await requireAdminUser()
   const now = new Date().toISOString()
   const reading = await readState('models.active-pointers', {}, parsePointers, admin)
-  if (reading.state === 'ok') return <ModelList pointers={reading.data} now={now} />
-  return <ModelList pointers={[]} now={now} failed={reading.state === 'no_permission' || reading.state === 'not_served' || reading.state === 'not_found'
-    ? <PromptPanel tone="empty" icon="minus" label="Not available" title="Models are not read here" description={GONE[reading.state]} action={<LinkButton href="/">Go home</LinkButton>} />
-    : <ReadPrompt failure={reading} name="Production models" now={now} clearHref="/models" unavailable="The model registry did not answer or is not set up." />} />
+  const gone = reading.state === 'no_permission' || reading.state === 'not_served' || reading.state === 'not_found'
+  return (
+    <>
+      <WaitAndRead readings={[reading]} />
+      {reading.state === 'ok' ? <ModelList pointers={reading.data} now={now} /> : <ModelList pointers={[]} now={now} failed={gone
+        ? <PromptPanel tone="empty" icon="minus" label="Not available" title="Models are not read here" description={GONE[reading.state]} action={<LinkButton href="/">Go home</LinkButton>} />
+        : <Unread form="page" name="Production models" reading={reading} unavailable="The model registry did not answer or is not set up." />} />}
+    </>
+  )
 }

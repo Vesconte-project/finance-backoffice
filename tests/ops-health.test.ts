@@ -94,7 +94,6 @@ test('no problems needs every source, and HEALTHY everywhere', () => {
   assert.equal(title(healthy, { summary: 'HEALTHY' }).h1, 'No pipeline problems')
   assert.equal(title(healthy, { summary: 'HEALTHY', allSourcesRead: false }).h1, 'No known pipeline problems')
   assert.equal(title([...healthy, ...ok], { summary: 'HEALTHY' }).h1, 'No known pipeline problems')
-  assert.equal(title([]).h1, 'No known pipeline problems')
   // HEALTHY over a reason that does not prove it.
   for (const reason of ['run_failed', 'a_new_code', 'run_in_progress', 'waiting_for_parent', 'partial_output', 'run_refused']) for (const critical of [true, false])
     assert.doesNotMatch(title([...healthy, row(reason, 'HEALTHY', critical)], { summary: 'HEALTHY' }).h1, /^No pipeline problems/, reason)
@@ -105,6 +104,22 @@ test('without Prefect the pipelines count once, and the groups keep them all', (
   const answer = title([...unread, row('run_source_unavailable', 'UNKNOWN', false), row('run_source_unavailable', 'STALE', true)], { hostRead: false })
   assert.equal(answer.h1, '1 pipeline problem, 2 not verified')
   assert.deepEqual([answer.unread, answer.groups.attention, answer.groups.unverified, answer.total], [3, 4, 1, 5])
+})
+
+test('without one pipeline verified the title does not speak of problems', () => {
+  const unread = ['a', 'b', 'c'].map(key => row('run_source_unavailable', 'UNKNOWN', true, { key })), off = row('disabled_on_purpose', 'NOT_DUE', true)
+  for (const rows of [[], unread, [...unread, off], [row('run_source_unavailable', 'UNKNOWN', false)]]) for (const hostRead of [true, false]) {
+    const { h1, nothingVerified } = title(rows, { hostRead })
+    assert.deepEqual([h1, nothingVerified], ['Pipelines not verified', true])
+  }
+  for (const one of [row('run_returned_rows', 'UNKNOWN', true), row('run_in_progress', 'UNKNOWN', false, { last_run: run({ started_at: AT }) })]) {
+    const { h1, nothingVerified } = title([...unread, one])
+    assert.deepEqual([h1, nothingVerified], ['No known pipeline problems, 1 not verified', false])
+  }
+  assert.equal(title([...unread, row('run_refused', 'UNKNOWN', true)]).h1, 'No known pipeline problems, 1 refused, 1 not verified')
+  // What is known of a problem is said first, whatever the pipelines say.
+  assert.equal(title(unread, { alarms: [alarm('suspected')] }).h1, '1 possible pipeline problem, 1 not verified')
+  assert.equal(title(unread, { summary: 'STALE' }).h1, 'Pipeline problem reported, not listed, 1 not verified')
 })
 
 // --- The state of a run that has not ended
@@ -135,7 +150,7 @@ test('a run in progress is running only when its own state says so', () => {
     assert.deepEqual(classify(one), { group, part }, name)
     assert.equal(classify({ ...one, critical: false }).group, other, name)
     assert.equal(isRunning(one), running, name)
-    assert.equal(title([one]).h1, part ? 'No known pipeline problems, 1 not verified' : 'No known pipeline problems', name)
+    assert.equal(title([one]).h1, part ? 'Pipelines not verified' : 'No known pipeline problems', name)
     assert.equal(order([one]).length, group === 'attention' ? 1 : 0, name)
     assert.equal(classify({ ...one, headline: 'STALE' }).part, 'problem', name)
     assert.equal(statusOf({ ...one, headline: 'STALE' }).label, 'Behind', name)
@@ -181,7 +196,7 @@ test('a headline that is not known is not verified, whatever the reason says', (
     assert.deepEqual(classify(one), critical ? { group: 'attention', part: 'unverified' } : { group: 'unverified', part: null }, reason)
     assert.deepEqual(statusOf(one), { status: 'unknown', label: 'Not verified' }, reason)
   }
-  assert.equal(title([row('run_returned_rows', 'DEGRADED', true)]).h1, 'No known pipeline problems, 1 not verified')
+  assert.equal(title([...ok, row('run_returned_rows', 'DEGRADED', true)]).h1, 'No known pipeline problems, 1 not verified')
   assert.equal(classify(row('disabled_on_purpose', 'DEGRADED', true)).group, 'off')
 })
 

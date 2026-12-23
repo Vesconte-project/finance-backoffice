@@ -13,6 +13,8 @@ export const jobView = ({ status }: DataOpsJob): StatusView => status === 'compl
 
 export const domainOf = ({ domain }: DataOpsJob): Name | null => domain === null ? null : jobDomainName(domain)
 
+const count = (value: number) => value.toLocaleString('en-US')
+
 /** Without the dates. The worker takes a range of dates as the whole domain. */
 export function scopeOf({ scope }: DataOpsJob): Name | null {
   if (scope?.type === 'ticker') return scope.ticker === null ? null : { text: scope.ticker, code: false }
@@ -46,6 +48,26 @@ export function jobSentence(job: DataOpsJob): string {
   if (job.status === 'queued' || job.status === 'running') return 'This job has not finished.'
   return (job.status === 'completed' && jobRows(job).note) || 'The state of this job is not known.'
 }
+
+/** Null when the job does not say that any was missing. */
+export function withoutDataText({ withoutData }: DataOpsJob): string | null {
+  if (withoutData === null) return null
+  const { items: { length }, total } = withoutData
+  return total === null ? `No data for ${count(length)}. The total is not known.` : `No data for ${count(length)} of ${count(total)}`
+}
+
+/** What is known of a failed job before the words of its error. */
+export function failureLines({ status, errorKind, rowsDeleted }: DataOpsJob): string[] {
+  if (status !== 'failed') return []
+  return [
+    ...(errorKind === 'no_data' ? ['No data was received.'] : []),
+    ...(rowsDeleted ? [`${count(rowsDeleted)} ${rowsDeleted === 1 ? 'row was' : 'rows were'} deleted before this failed.`] : []),
+  ]
+}
+
+/** A worker that did not answer in time is not an error: the job is queued, and its message is not shown as one. */
+export const workerNote = ({ status, errorKind }: DataOpsJob): string | null => status === 'queued' && errorKind === 'no_answer' ? 'The worker did not answer in time. The job may still start.' : null
+export const hasError = ({ status, errorKind, errorMessage, errorWithheld }: DataOpsJob & { errorWithheld?: boolean }): boolean => status === 'failed' || ((errorMessage !== null || errorWithheld === true) && errorKind !== 'no_answer')
 
 /** The parts of a write that ended. Null when there are none to speak of: a dry run, or a write that did not end. */
 export function jobParts({ dryRun, status, preview, partsDone }: DataOpsJob): { done: number | null; all: number | null } | null {

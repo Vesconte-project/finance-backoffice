@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import AccountList, { AccountListFailed } from '@/components/customers/AccountList'
-import ReadPrompt from '@/components/customers/ReadPrompt'
+import Unread from '@/components/ui/Unread'
+import WaitAndRead from '@/components/ui/WaitAndRead'
 import type { OperationInput } from '@/lib/admin-api/operations'
 import { requireAdminUser } from '@/lib/admin-auth'
 import { parseAccounts } from '@/lib/customers/accounts'
@@ -16,9 +17,12 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   // As they came: the operation refuses what the backend would not take.
   const query = { status: status || undefined, type: type || undefined, cursor: readCursor(cursor) ?? undefined, limit: 50 }
   const reading = await readState('accounts.list', { query } as OperationInput<'accounts.list'>, parseAccounts, admin)
-  if (reading.state !== 'ok') {
-    const invalid = reading.state === 'invalid' ? reading.message?.replace(/^status/, 'State').replace(/^type/, 'Type') : undefined
-    return <AccountListFailed prompt={<ReadPrompt failure={reading} name="Accounts" now={now} clearHref="/customers" invalid={invalid} />} />
-  }
-  return <AccountList page={reading.data} now={now} filtered={Boolean(status || type)} deep={query.cursor !== undefined} />
+  const invalid = reading.state === 'invalid' ? reading.message?.replace(/^status/, 'State').replace(/^type/, 'Type') : undefined
+  return (
+    <>
+      <WaitAndRead readings={[reading]} />
+      {reading.state === 'ok' ? <AccountList page={reading.data} now={now} filtered={Boolean(status || type)} deep={query.cursor !== undefined} />
+        : <AccountListFailed prompt={<Unread form="page" name="Accounts" reading={reading} clearHref={status || type || cursor ? '/customers' : undefined} invalid={invalid} />} />}
+    </>
+  )
 }

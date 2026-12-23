@@ -1,9 +1,9 @@
-import { ReadingLine } from '@/components/operations/Reading'
 import { ShellData } from '@/components/shell/ShellContext'
 import { HomeSection } from '@/components/ui/HomePage'
 import PromptPanel from '@/components/ui/PromptPanel'
 import RowList from '@/components/ui/RowList'
 import Timestamp from '@/components/ui/Timestamp'
+import Unread from '@/components/ui/Unread'
 import { readAccessRoles, readCoverage, readSuspended } from '@/lib/home/readings'
 import { everythingIsZero, waitingRows, type WaitingRow } from '@/lib/home/waiting'
 import { JOBS_QUERY, navigationCounts } from '@/lib/ops/counters'
@@ -33,7 +33,7 @@ export default async function Waiting({ userId, now }: { userId: string; now: st
       {everythingIsZero(readings) ? <div data-notices><PromptPanel size="line" tone="warning" title="Every source returned zero." description="Check permissions." /></div>
         : rows.length ? null : <p className={styles.fact}>Nothing waiting</p>}
       {rows.length ? <RowList items={rows.map(({ label, href, value }) => ({ label, href, value: valueOf(value, now), mono: value !== null }))} /> : null}
-      {failures.map(([name, reading]) => reading.state === 'ok' ? null : <ReadingLine key={name} name={name} failure={reading} />)}
+      {failures.map(([name, reading]) => reading.state === 'ok' ? null : <div data-notices key={name}><Unread form="line" name={name} reading={reading} /></div>)}
     </HomeSection>
   )
 }

@@ -179,20 +179,20 @@ test('the filters and the page go to the backend, and an unknown one is refused 
   for (const query of [{ status: 'open' }, { status: ['active', 'closed'] }, { type: 'team' }] as Record<string, string | string[]>[]) {
     cleanup()
     await list(query)
-    expect(text()).toMatch(/These filters can't be used(?:State|Type) (?:must be one of|was sent more than once)/)
+    expect(text()).toMatch(/These filters can’t be used(?:State|Type) (?:must be one of|was sent more than once)/)
     expect(text()).not.toContain('No accounts')
   }
   expect(calls).toEqual([])
 })
 
 test('each failure of the list has its own words', async () => {
-  for (const [response, words] of [
-    [refuse(404, 'Not Found'), 'Not on this backend yet'], [refuse(403), "You can't open this pageAsk the owner for this permission.GET /v1/admin/accounts"], [refuse(503), 'Accounts could not be read'],
-    [() => Response.json({ items: [] }), 'The answer could not be read'], [refuse(422, 'Invalid cursor'), "These filters can't be usedInvalid cursor"],
+  for (const [response, words, query] of [
+    [refuse(404, 'Not Found'), 'Not on this backend yet'], [refuse(403), "You can’t open this pageAsk the owner for this permission.GET /v1/admin/accounts"], [refuse(503), 'Accounts could not be read'],
+    [() => Response.json({ items: [] }), 'The answer could not be read'], [refuse(422, 'Invalid cursor'), "These filters can’t be usedInvalid cursor", { cursor: 'gone' }],
     [refuse(429), 'Wait a minute'], [refuse(429, 'x', { 'Retry-After': '1' }), 'Wait 1 second'],
   ] as const) {
     answer = response
-    await list()
+    await list(query)
     expect(text()).toContain(words)
     expect(text()).not.toMatch(/private text|No accounts/)
     cleanup()
@@ -243,9 +243,33 @@ test('one visit reads the account once and says that it was recorded', async () 
   expect(text()).toContain('No usage period recorded.')
 })
 
+test('a second metric of an account is named in the header of its column', async () => {
+  const large = { ...period, quota_milli: 9_999_999_999, reserved_milli: 9_999_999_999, consumed_milli: 9_999_999_999 }
+  answer = () => Response.json(detail({ usage_periods: [large, { ...large, metric: 'model_minutes' }] }))
+  await open()
+  const table = within(screen.getByRole('region', { name: 'Usage' })).getByRole('table')
+  expect(within(table).getAllByRole('columnheader').map(header => header.textContent)).toEqual(['Period, UTC', 'Plan, metric', 'Quota', 'Reserved', 'Consumed'])
+  expect(within(table).getAllByRole('row').slice(1).map(row => within(row).getAllByRole('cell')[0].textContent)).toEqual(['Pro, Stripe, Research credits', 'Pro, Stripe, model_minutes'])
+  expect(within(table).getAllByText('9,999,999.999').length).toBeGreaterThan(3)
+  // The plan takes what the others leave, and an amount has the width that it has in the usage of every account.
+  const widths = [...table.querySelectorAll('col')].map(col => col.style.width || col.style.getPropertyValue('--width'))
+  expect(widths).toEqual(['168px', '', '134', '134', '104'])
+  cleanup()
+  answer = () => Response.json(detail())
+  await open()
+  expect(screen.getByRole('columnheader', { name: 'Plan' })).toBeTruthy()
+})
+
+test('without filters, a refusal does not offer to clear them', async () => {
+  answer = refuse(400)
+  await list()
+  expect(text()).toContain('Accounts could not be readThe backend refused what was asked.')
+  expect(screen.queryByRole('link', { name: 'Clear filters' })).toBeNull()
+})
+
 test('the visit is only called recorded when the backend proves it', async () => {
   for (const [response, words, recorded] of [
-    [refuse(404, 'Account not found'), 'Account not found', true], [refuse(404, 'Not Found'), 'Not on this backend yet', false], [refuse(403), "You can't open this page", false],
+    [refuse(404, 'Account not found'), 'Account not found', true], [refuse(404, 'Not Found'), 'Not on this backend yet', false], [refuse(403), "You can’t open this page", false],
     [refuse(429), 'Wait a minute', false], [refuse(503), "Account could not be readWe don't know if this visit was recorded.", false],
   ] as const) {
     answer = response
@@ -309,7 +333,7 @@ test('a backend that does not group the customers only shows the caps', async ()
 })
 
 test('months that cannot be asked for are refused before the backend', async () => {
-  for (const query of [{ to: '2026-13' }, { months: '13' }, { months: '0' }, { to: '2000-01', months: '3' }] as Record<string, string>[]) { await use(query); expect(text()).toContain("These filters can't be used"); cleanup() }
+  for (const query of [{ to: '2026-13' }, { months: '13' }, { months: '0' }, { to: '2000-01', months: '3' }] as Record<string, string>[]) { await use(query); expect(text()).toContain("These filters can’t be used"); cleanup() }
   expect(calls).toEqual([])
 })
 

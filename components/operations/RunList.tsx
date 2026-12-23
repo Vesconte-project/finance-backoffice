@@ -2,6 +2,7 @@ import LinkButton from '@/components/ui/LinkButton'
 import ListPage from '@/components/ui/ListPage'
 import MissingValue from '@/components/ui/MissingValue'
 import PromptPanel from '@/components/ui/PromptPanel'
+import ReadAgain from '@/components/ui/ReadAgain'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
 import type { Column } from '@/components/ui/table-view'
@@ -11,7 +12,6 @@ import type { FilterSpec } from '@/lib/ui/filters'
 import { PhoneWords, RunTime } from './cells'
 import ForgetSelected from './ForgetSelected'
 import { PhoneReading } from './Reading'
-import RefreshButton from './RefreshButton'
 import RunningNotice from './RunningNotice'
 import RunPanel from './RunPanel'
 import panel from './Panel.module.css'
@@ -46,7 +46,7 @@ export default function RunList({ page, now, selected, flow }: { page: RunsPage;
         {notices.map(({ title, description }) => <PromptPanel key={title} size="line" tone="warning" title={title} description={description} />)}
         {latest !== null ? <RunningNotice flows={running} latest={latest} action={uiUrl ? <LinkButton href={uiUrl} external>Open Prefect</LinkButton> : undefined} /> : null}
       </>}
-      failed={!rows.length && latest === null ? <PromptPanel tone="error" label="Error" title="Runs could not be read" description="No list that came back proves anything." action={<RefreshButton variant="primary" />} /> : undefined}
+      failed={!rows.length && latest === null ? <PromptPanel tone="error" label="Error" title="Runs could not be read" description="No list that came back proves anything." action={<ReadAgain>Try again</ReadAgain>} /> : undefined}
       empty={<PromptPanel tone="empty" label="Runs" title="No runs returned" description="Prefect returned no recent run." />}
       noMatch={{ title: 'No run matches', description: latest === null ? 'The latest runs were not read.' : 'Only the latest runs were read.' }}
       footer={<p className={styles.notes}>{rows.length} {rows.length === 1 ? 'run' : 'runs'} read{more ? ', more may exist' : ''}. Filters apply to the runs read, not to all history. Completed means the run ended. It does not prove new data.</p>}

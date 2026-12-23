@@ -9,6 +9,9 @@ import styles from './customers.module.css'
 
 export const PLAN_NOTE = 'The plan is a grant on record. It does not prove access.'
 
+/** The width of an amount: whole up to 9,999,999.999. The last column of a table has less space after it. */
+export const AMOUNT = 134, LAST_AMOUNT = 104
+
 // Null is a value the backend could not decide, or a word this page does not know.
 const said = (text: string | null) => text === null ? <StatusBadge status="unknown" /> : text === 'None' ? <QuietFact fact="None" /> : text
 

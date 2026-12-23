@@ -9,7 +9,7 @@ import AuditLogPage from '@/app/(admin)/access/audit/page'
 import PrivateAccessPage from '@/app/(admin)/access/private/page'
 import { auditChips, auditRequest, eventName, findMore, hiddenNotes, parseAudit, reasonText, shortRoute, targetOf, type AuditItem } from '@/lib/access/audit'
 import { fileName, readDraft, RESOURCE_TYPES } from '@/lib/access/resource'
-import { effectOf, endingNotices, ignoredRoles } from '@/lib/access/roles'
+import { brief, effectOf, endingNotices, ignoredRoles } from '@/lib/access/roles'
 import { parseAccessRoles } from '@/lib/answers/access-roles'
 
 // The three pages of access, with answers as the backend contract writes them.
@@ -51,7 +51,8 @@ test('the reason of a read has one form, and any other text is withheld', () => 
     const line = item(name, { reason })
     assert.deepEqual([targetOf(line).kind, reasonText(line)], ['not_readable', null])
   }
-  assert.deepEqual(['administrative_rbac', 'agent_token:abc', 'For the lab review'].map(reason => reasonText(item('grant.created', { reason }))?.text), ['Permission check', 'Agent token check', 'For the lab review'])
+  assert.deepEqual([item('account.read', { reason: `account=${ACCOUNT}` }), item('ticker.read', { reason: 'ticker=BRK-B' })].map(reasonText), ['Account read', 'Ticker read'])
+  assert.deepEqual(['administrative_rbac', 'agent_token:abc', 'For the lab review'].map(reason => reasonText(item('grant.created', { reason }))), ['Permission check', 'Agent token check', 'For the lab review'])
 })
 
 test('a line that cannot be read makes the whole answer malformed', () => {
@@ -129,6 +130,18 @@ test('a role that was not read does not turn into a grant that opens the backoff
     assert.equal(note(true, [role('narrow', { missing_backoffice_access: true })], cut), NO)
     assert.equal(note(true, [role('narrow')], cut), null)
   }
+})
+
+test('the table has a short form of each effect, with the same meaning', () => {
+  assert.deepEqual([
+    'The user is suspended', 'The user is deleted', 'Adds nothing to an administrator', 'Written for another policy version', 'Its contents do not match its signature',
+    'Has a permission this backend does not know', 'Its permissions could not be read', 'Does not open the backoffice on its own', 'Not known if it opens the backoffice',
+    // Short enough already, and one that nobody wrote a short form for.
+    'Cause not known', 'A new cause',
+  ].map(brief), [
+    'User suspended', 'User deleted', 'Adds nothing to an admin', 'Other policy version', 'Signature does not match',
+    'Unknown permission', 'Permissions not readable', 'Not enough for the backoffice', 'In effect, role not read', 'Cause not known', 'A new cause',
+  ])
 })
 
 test('each reason to ignore a role has its words', () => {
@@ -223,6 +236,9 @@ test('an open line has the whole values, and a read of an account leads to it', 
   expect(panel().getByRole('link', { name: '6ab3311b…14c2' }).getAttribute('href')).toBe(`/customers/${ACCOUNT}`)
   expect(panel().getByText(ME)).toBeTruthy()
   expect(panel().queryByText('Same target')).toBeNull()
+  // The list has the target in its own column. The panel has the reason as it came.
+  expect(screen.getAllByRole('row').find(row => row.textContent!.includes('account 6ab3311b'))!.textContent).toMatch(/Account read$/)
+  expect(panel().getByText(`account=${ACCOUNT}`)).toBeTruthy()
   expect(text()).not.toContain(PRIVATE)
   cleanup()
   await log({ selected: id(2) })
@@ -247,7 +263,7 @@ test('the next page keeps the window of the first one', async () => {
 
 test('no events, a refusal and a failure of the log have their own words', async () => {
   for (const [response, query, words] of [
-    [() => Response.json(audit([])), {}, 'No events in this periodNothing matches these filters.'], [refuse(503), {}, 'Audit log could not be readA shorter period may work.'], [refuse(403), {}, "You can't open this page"],
+    [() => Response.json(audit([])), {}, 'No events in this periodNothing matches these filters.'], [refuse(503), {}, 'Audit log could not be readA shorter period may work.'], [refuse(403), {}, "You can’t open this page"],
     [refuse(404), {}, 'Not on this backend yet'], [refuse(429, { 'Retry-After': '20' }), {}, 'Wait 20 seconds'], [() => Response.json({}), {}, 'The answer could not be read'], [() => Response.json(audit([])), { event: 'role.created' }, 'Clear filters'],
   ] as [() => Response, Record<string, string>, string][]) {
     answer = response
@@ -258,7 +274,7 @@ test('no events, a refusal and a failure of the log have their own words', async
   }
   calls = []
   await log({ start: '2026-12-05', end: '2026-12-01' })
-  expect(text()).toContain("These filters can't be usedThe first day is after the last day.")
+  expect(text()).toContain("These filters can’t be usedThe first day is after the last day.")
   await log({ actor: 'someone' })
   expect(calls).toEqual([])
   expect(screen.getAllByLabelText('First day')).toHaveLength(1)
@@ -331,7 +347,7 @@ test('a cut or empty answer about access is never taken as whole', async () => {
   // The ones that ended were cut, so a list of them is refused and not swapped for another.
   for (const state of ['expired', 'scheduled', 'revoked']) {
     await admins({ state })
-    expect(text()).toContain("These filters can't be used")
+    expect(text()).toContain("These filters can’t be used")
     expect(screen.queryAllByRole('rowheader')).toEqual([])
     expect(screen.getByRole('link', { name: 'Clear filters' }).getAttribute('href')).toBe('/access/admins')
     cleanup()
@@ -349,7 +365,7 @@ test('a cut or empty answer about access is never taken as whole', async () => {
   cleanup()
   calls = []
   await admins({ state: 'other' })
-  expect(text()).toContain("These filters can't be used")
+  expect(text()).toContain("These filters can’t be used")
   expect(calls).toEqual([])
   answer = refuse(503)
   await admins()

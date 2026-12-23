@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { waitText } from '@/components/customers/TryAgain'
 import Button from '@/components/ui/Button'
 import FactList from '@/components/ui/FactList'
 import LinkButton from '@/components/ui/LinkButton'
@@ -13,6 +12,8 @@ import StatusMark from '@/components/ui/StatusMark'
 import TextField from '@/components/ui/TextField'
 import { NOT_KNOWN, NOT_READ, fileSize, readDraft, readOpened, readRefusal, REASON_LIMIT, RESOURCE_TYPES, usesUuid, type Draft, type DraftErrors, type Opened, type Refusal } from '@/lib/access/resource'
 import { openResource } from '@/lib/admin-api/client'
+import { waitText } from '@/lib/ui/unread'
+import { useWait } from '@/lib/ui/use-wait'
 import styles from './access.module.css'
 
 const EMPTY: Draft = { type: '', id: '', reason: '' }
@@ -28,7 +29,6 @@ export default function PrivateAccess() {
   const [sending, setSending] = useState(false)
   const [refusal, setRefusal] = useState<Refusal | null>(null)
   const [opened, setOpened] = useState<Opened | null>(null)
-  const [waiting, setWaiting] = useState(false)
   // The request on its way. An answer to another one is thrown away.
   const request = useRef<object | null>(null)
   const form = useRef<HTMLFormElement>(null)
@@ -47,12 +47,7 @@ export default function PrivateAccess() {
     }
   }, [])
 
-  const seconds = refusal?.kind === 'wait' ? refusal.seconds ?? 60 : 0
-  useEffect(() => {
-    if (!waiting) return
-    const timer = setTimeout(() => setWaiting(false), seconds * 1000)
-    return () => clearTimeout(timer)
-  }, [seconds, waiting])
+  const waiting = useWait(refusal?.kind === 'wait' ? refusal.seconds ?? 60 : 0, refusal)
 
   const write = (name: keyof Draft, value: string) => { setDraft(current => ({ ...current, [name]: value })); setErrors(current => ({ ...current, [name]: undefined })) }
 
@@ -84,7 +79,6 @@ export default function PrivateAccess() {
     if (refused?.kind === 'fields') return show(refused.errors)
     setOpened(result)
     setRefusal(refused)
-    setWaiting(refused?.kind === 'wait')
   }
 
   const submit = (event: FormEvent) => { event.preventDefault(); void send() }

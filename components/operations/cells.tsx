@@ -3,7 +3,7 @@ import MissingValue, { QuietFact } from '@/components/ui/MissingValue'
 import Timestamp from '@/components/ui/Timestamp'
 import type { PipelineRow } from '@/lib/answers/ops-pipelines'
 import { classify, dataDate, isRunning } from '@/lib/ops/health'
-import { pipelineName } from '@/lib/ops/pipelines'
+import { effectOnReaders, pipelineName } from '@/lib/ops/pipelines'
 import { runDuration } from '@/lib/ops/runs'
 import type { RunRow } from '@/lib/operations/runs'
 import { elapsedSeconds } from '@/lib/ui/format'
@@ -13,6 +13,12 @@ import styles from './Panel.module.css'
 
 /** What the header of a column says on a wide screen, where a value alone would mislead. */
 export const PhoneWords = ({ children }: { children: string }) => <span className={styles.onPhone}>{children} </span>
+
+/** Two lines at most in a row of the list. */
+export function Effect({ pipeline }: { pipeline: string }) {
+  const effect = effectOnReaders(pipeline)
+  return <span className={styles.effect} title={effect}>{effect}</span>
+}
 
 /** When it started and how long it took. The run before it is not served. */
 export function LastRun({ row, now }: { row: PipelineRow; now: string }) {

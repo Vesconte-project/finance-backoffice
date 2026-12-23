@@ -12,9 +12,7 @@
 }
 
 .why {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
+  margin-top: 12px;
 }
 
 .end {

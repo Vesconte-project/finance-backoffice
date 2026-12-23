@@ -1,0 +1,6 @@
+.permission {
+  color: var(--text-small);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

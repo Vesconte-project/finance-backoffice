@@ -10,6 +10,12 @@ export type DataOpsJobScope = { type: string; ticker: string | null; region: str
 // What a finished job says it covers. A null was not said; an empty list was.
 export type DataOpsJobPreview = { symbols: string[] | null; startDate: string | null; endDate: string | null; parts: number | null }
 
+// What the first word of the error says. `no_answer`: the backend sent the job and its worker did not answer in time.
+export type DataOpsJobErrorKind = 'no_answer' | 'no_data'
+
+// The tickers or series that gave no data, each with the reason of the worker, and how many were asked for.
+export type DataOpsJobWithoutData = { items: { name: string; reason: string | null }[]; total: number | null; isSeries: boolean }
+
 // Null always means that the job does not say.
 export type DataOpsJob = {
   jobId: string
@@ -26,11 +32,15 @@ export type DataOpsJob = {
   rows: number | null
   // The parts a finished write went through. A dry run has none.
   partsDone: number | null
+  // Only recent jobs say these two, so a null says nothing about the job.
+  withoutData: DataOpsJobWithoutData | null
+  rowsDeleted: number | null
   createdAt: string | null
   startedAt: string | null
   finishedAt: string | null
   // Free text of the worker, only for the panel and the page of the job.
   errorMessage: string | null
+  errorKind: DataOpsJobErrorKind | null
   workerJobId: string | null
 }
 
@@ -75,7 +85,7 @@ export function parseDataOpsJob(payload: unknown): DataOpsJob {
   if (!row || !jobId) throw new Error('DATA_OPS_JOB_INVALID')
   const params = asRecord(row.params), result = asRecord(row.result)
   const output = asRecord(result?.output), plan = asRecord(result?.plan), draft = asRecord(result?.preview)
-  const summary = asRecord(output?.run_summary)
+  const summary = asRecord(output?.run_summary), errorMessage = text(row.error_message)
   const dryRun = [params?.dry_run, output?.dry_run].find(value => typeof value === 'boolean')
   return {
     jobId,
@@ -91,10 +101,13 @@ export function parseDataOpsJob(payload: unknown): DataOpsJob {
     preview: readPreview(output?.preview),
     rows: count(summary?.rows_written_total),
     partsDone: Array.isArray(summary?.batch_results) ? summary.batch_results.length : null,
+    withoutData: readWithoutData(summary ?? result),
+    rowsDeleted: count(result?.rows_deleted_total),
     createdAt: text(row.created_at),
     startedAt: text(row.started_at),
     finishedAt: text(row.finished_at),
-    errorMessage: text(row.error_message),
+    errorMessage,
+    errorKind: errorMessage?.startsWith('worker_answer_unknown:') ? 'no_answer' : errorMessage?.startsWith('no_data:') ? 'no_data' : null,
     workerJobId: text(row.worker_job_id),
   }
 }
@@ -111,6 +124,18 @@ function readScope(value: unknown): DataOpsJobScope | null {
   const scope = asRecord(value), type = text(scope?.scope_type)
   if (!scope || !type) return null
   return { type, ticker: text(scope.ticker), region: text(scope.region), seriesKey: text(scope.series_key), startDate: day(scope.start_date), endDate: day(scope.end_date) }
+}
+
+// The total is what the parts that were loaded asked for. A job that stopped halfway has none.
+function readWithoutData(source: Record<string, unknown> | null): DataOpsJobWithoutData | null {
+  const reasons = asRecord(source?.without_data)
+  if (!reasons) return null
+  const items = Object.entries(reasons).map(([name, reason]) => ({ name, reason: text(reason) })).sort((a, b) => a.name < b.name ? -1 : 1)
+  if (items.length === 0) return null
+  const parts = Array.isArray(source?.batch_results) ? source.batch_results.map(asRecord) : []
+  const touched = (key: string) => new Set(parts.flatMap(part => Array.isArray(part?.[key]) ? part[key] as unknown[] : []))
+  const series = touched('touched_series').size, total = touched('touched_symbols').size + series
+  return { items, total: total >= items.length ? total : null, isSeries: series > 0 }
 }
 
 function readPreview(value: unknown): DataOpsJobPreview | null {

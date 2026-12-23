@@ -1,10 +1,14 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import NotInThisList from '@/components/operations/NotInThisList'
 import PipelineList from '@/components/operations/PipelineList'
-import { ReadingPage } from '@/components/operations/Reading'
+import { FailedPage } from '@/components/operations/Reading'
 import { ShellData } from '@/components/shell/ShellContext'
+import Unread from '@/components/ui/Unread'
+import { WaitAndReadLater } from '@/components/ui/WaitAndRead'
 import { requireAdminUser } from '@/lib/admin-auth'
 import { navigationCounts } from '@/lib/ops/counters'
+import { readAtlas } from '@/lib/operations/readings'
 import { readPipelines } from '@/lib/ops/shell-readings'
 import { pipelineSources } from '@/lib/ops/sources'
 
@@ -17,9 +21,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <ShellData counts={navigationCounts({ pipelines })} sources={pipelineSources(pipelines)} />
+      <Suspense fallback={null}><WaitAndReadLater readings={[readPipelines(), readAtlas()]} /></Suspense>
       {pipelines.state === 'ok'
         ? <PipelineList answer={pipelines.data} now={now} selected={[selected].flat()[0] || null} />
-        : <ReadingPage name="Pipelines" failure={pipelines}><NotInThisList answer={null} now={now} /></ReadingPage>}
+        : <FailedPage reason={<Unread form="page" name="Pipelines" reading={pipelines} />}><NotInThisList answer={null} now={now} /></FailedPage>}
     </>
   )
 }

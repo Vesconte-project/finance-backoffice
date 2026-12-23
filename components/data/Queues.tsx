@@ -4,11 +4,11 @@ import MissingValue, { QuietFact } from '@/components/ui/MissingValue'
 import PromptPanel from '@/components/ui/PromptPanel'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
+import Unread from '@/components/ui/Unread'
 import { buildView, dayText, groupName } from '@/lib/data/names'
 import type { DerivedHistory, PriceQueue, Quality, Section, UnjudgedGroup } from '@/lib/data/quality'
 import { interruptedYears, newerQueueBuild, unjudgedFirst, unjudgedReason, yearsFailing } from '@/lib/data/quality-view'
 import { PartLine } from './QualityPart'
-import { UnreadLine } from './Unread'
 import styles from './Data.module.css'
 
 /** Three sections in one list. Each one can be missing without the others. */
@@ -36,7 +36,7 @@ const Count = ({ value, children }: { value: number | null; children?: ReactNode
 function PartNotice({ name, section, date }: { name: string; section: Section<unknown>; date?: string | null }) {
   if (section.state === 'read') return section.part ? <PartLine part={section.part} date={date} /> : null
   if (section.state === 'no_rows') return <PromptPanel size="line" tone="warning" title={`${name} returned no rows.`} description="Check permissions." />
-  return section.state === 'not_recorded' ? null : <UnreadLine name={name} reading={{ state: section.state }} />
+  return section.state === 'not_recorded' ? null : <Unread form="line" name={name} reading={{ state: section.state }} />
 }
 
 function queueFacts(queue: PriceQueue | null, state: Section<unknown>['state'], now: string) {

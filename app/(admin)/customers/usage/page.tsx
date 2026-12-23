@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
-import ReadPrompt from '@/components/customers/ReadPrompt'
 import UsageFilters from '@/components/customers/UsageFilters'
 import UsageSections from '@/components/customers/UsageSections'
 import MessageScreen from '@/components/shell/MessageScreen'
 import ObjectPage from '@/components/ui/ObjectPage'
+import Unread from '@/components/ui/Unread'
+import WaitAndRead from '@/components/ui/WaitAndRead'
 import type { OperationInput } from '@/lib/admin-api/operations'
 import { requireAdminUser } from '@/lib/admin-auth'
 import { FIRST_MONTH, lastClosedMonth, monthsUpTo, parseMonthlyUsage, type MonthlyUsage } from '@/lib/customers/usage'
@@ -26,8 +27,9 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
       to={invalid ? '' : String(to)} months={invalid ? '3' : String(months)} latest={now.toISOString().slice(0, 7)}
       note={reading.state === 'ok' ? `Credits, not money.${reading.data.provisional ? ' Provisional pricing.' : ''}` : ''}
     />}>
+      <WaitAndRead readings={[reading]} />
       {reading.state === 'ok' ? <UsageSections usage={reading.data} asked={requested()} />
-        : <MessageScreen><ReadPrompt failure={reading} name="Usage" now={now.toISOString()} clearHref="/customers/usage" invalid={invalid ? reading.message?.replace(/^to_month/, 'Final month') : undefined} /></MessageScreen>}
+        : <MessageScreen><Unread form="page" name="Usage" reading={reading} clearHref={asked.to || asked.months ? '/customers/usage' : undefined} invalid={invalid ? reading.message?.replace(/^to_month/, 'Final month') : undefined} /></MessageScreen>}
     </ObjectPage>
   )
 }

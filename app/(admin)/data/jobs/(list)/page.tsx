@@ -1,28 +1,28 @@
 import { redirect } from 'next/navigation'
 import { ShellData } from '@/components/shell/ShellContext'
 import Duration from '@/components/ui/Duration'
-import ErrorText from '@/components/ui/ErrorText'
 import LinkButton from '@/components/ui/LinkButton'
 import ListPage from '@/components/ui/ListPage'
 import MissingValue from '@/components/ui/MissingValue'
 import Pagination from '@/components/ui/Pagination'
 import PromptPanel from '@/components/ui/PromptPanel'
+import ReadAgain from '@/components/ui/ReadAgain'
 import SidePanel, { PanelSection } from '@/components/ui/SidePanel'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
+import Unread from '@/components/ui/Unread'
+import WaitAndRead from '@/components/ui/WaitAndRead'
 import type { Column } from '@/components/ui/table-view'
 import { pageOf } from '@/components/data/BatchPages'
 import DryRunForm, { type JobCopies } from '@/components/data/DryRunForm'
 import { DryRunButton } from '@/components/data/DryRunLink'
-import { JobRows, JobSettings } from '@/components/data/JobFacts'
-import ReadAgain from '@/components/data/ReadAgain'
-import Unread, { WaitAndRead } from '@/components/data/Unread'
+import { JobError, JobRows, JobSettings } from '@/components/data/JobFacts'
 import styles from '@/components/data/Data.module.css'
 import { requireAdminUser } from '@/lib/admin-auth'
 import { isPermitted, OPERATIONS } from '@/lib/admin-api/operations'
 import { parseDataOpsJobList, type DataOpsJob } from '@/lib/data-ops-jobs'
 import { copyJob } from '@/lib/data/dry-run'
-import { canDryRun, domainOf, JOBS_LIMIT, jobSentence, jobTitle, jobView, modeOf, needsDates, onlyErrorOf, targetOf, tookSeconds, type ListedJob } from '@/lib/data/jobs'
+import { canDryRun, domainOf, hasError, JOBS_LIMIT, jobSentence, jobTitle, jobView, modeOf, needsDates, onlyErrorOf, targetOf, tookSeconds, withoutDataText, workerNote, type ListedJob } from '@/lib/data/jobs'
 import { navigationCounts } from '@/lib/ops/counters'
 import { readState } from '@/lib/ops/read'
 import { answerSource } from '@/lib/ops/sources'
@@ -63,7 +63,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const copied = [...rows, ...jobs.filter(({ jobId }) => jobId === get('job'))].filter(canDryRun)
   const copies: JobCopies = Object.fromEntries(copied.map(job => [job.jobId, { values: copyJob(job), failed: job.status === 'failed' }]))
 
-  const failed = !read ? <Unread page name="Repair jobs" reading={reading} />
+  const failed = !read ? <Unread form="page" name="Repair jobs" reading={reading} />
     : values.state === 'failed' && !values.q && failures === 0 && jobs.length > 0
       ? <PromptPanel tone="empty" label="None" title="No failed jobs" description={cut ? `None of the newest ${JOBS_LIMIT} jobs has failed.` : 'None of the jobs read has failed.'} /> : null
   return (
@@ -100,16 +100,15 @@ const columnsAt = (now: string): Column<DataOpsJob>[] => [
 ]
 
 function JobPanel({ job, now }: { job: ListedJob; now: string }) {
-  const { jobId, status, errorMessage, errorWithheld, createdAt } = job, again = canDryRun(job)
+  const { jobId, createdAt } = job, again = canDryRun(job), notes = [workerNote(job), withoutDataText(job)].filter(note => note !== null)
   return (
     <SidePanel
       title={jobTitle(job, now)} status={jobView(job)} meta={<>created <Timestamp value={createdAt} format="datetime" now={now} missing="not_recorded" /></>}
       next={{ text: jobSentence(job), action: <LinkButton variant="primary" href={`/data/jobs/${encodeURIComponent(jobId)}`}>Open job</LinkButton>, secondary: again ? <DryRunButton job={jobId}>Dry run</DryRunButton> : null }}
     >
       {needsDates(job) ? <p className={styles.listNote}>A new dry run needs its dates.</p> : null}
-      {status === 'failed' || errorMessage || errorWithheld ? (
-        <PanelSection title="Error">{errorMessage ? <ErrorText>{errorMessage}</ErrorText> : errorWithheld ? 'The error is on the job page.' : <MissingValue reason="not_recorded" />}</PanelSection>
-      ) : null}
+      {notes.map(note => <p key={note} className={styles.listNote}>{note}</p>)}
+      {hasError(job) ? <PanelSection title="Error"><JobError job={job} withheld={job.errorWithheld} /></PanelSection> : null}
       <PanelSection title="Settings"><JobSettings job={job} now={now} whole /></PanelSection>
     </SidePanel>
   )

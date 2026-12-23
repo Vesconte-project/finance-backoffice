@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import PromptPanel from '@/components/ui/PromptPanel'
+import Unread from '@/components/ui/Unread'
 import type { ReadState } from '@/lib/ops/read'
 import type { Quality, Section } from '@/lib/data/quality'
-import Unread, { NoRows } from './Unread'
+import NoRows from './NoRows'
 
 type QualityPartProps<T> = {
   /** What the block shows, as in "Exchange coverage". */

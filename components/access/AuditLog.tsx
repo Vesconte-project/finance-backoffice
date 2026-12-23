@@ -46,7 +46,7 @@ function TargetText({ item }: { item: AuditItem }) {
 function Reason({ item }: { item: AuditItem }) {
   const reason = reasonText(item)
   if (!reason) return NOT_READABLE
-  return reason.code ? <Mono title={reason.text}>{reason.text}</Mono> : reason.text === item.reason ? <span title={reason.text}>{reason.text}</span> : <Muted>{reason.text}</Muted>
+  return reason === item.reason ? <span title={reason}>{reason}</span> : <Muted>{reason}</Muted>
 }
 
 const columns = (me: string): Column<AuditItem>[] => [
@@ -127,7 +127,7 @@ function Detail({ item, asked, now, me }: { item: AuditItem; asked: AuditSearch;
           // In a request it is the person who asked, again.
           ...(event.startsWith('access.') ? [] : given('User', subject)),
           ...(target.kind === 'account' ? [{ label: 'Account', value: <TextLink kind="object" href={`/customers/${target.account}`}>{shortId(target.account)}</TextLink>, copy: target.account, mono: true }] : []),
-          { label: 'Reason', value: reason ? item.reason : NOT_READABLE, mono: reason !== null && (reason.code || reason.text !== item.reason) },
+          { label: 'Reason', value: reason ? item.reason : NOT_READABLE, mono: reason !== null && reason !== item.reason },
           fact('Line id', item.id),
         ]} />
         {event === 'access.allowed' ? <p className={`${styles.text} ${styles.gap}`}>This shows that the request was allowed, not its result.</p> : null}
