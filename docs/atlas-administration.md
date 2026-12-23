@@ -1,6 +1,6 @@
 # Weekly Atlas administration
 
-`/relationship-map` reads only the weekly Atlas contracts, through the parsers in
+`/data/atlas` reads only the weekly Atlas contracts, through the parsers in
 `lib/atlas-weekly-admin.ts`. They refuse any other response shape, and there is no
 fallback to older tables or fields.
 

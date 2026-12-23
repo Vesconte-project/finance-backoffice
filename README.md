@@ -13,25 +13,26 @@ application, separate from the public site, and talks only to `finance-backend`.
 | `/universe/requests` | The registry of requested tickers, with the rejection of a pending one |
 | `/universe/onboarding` | Search of the companies that can be added, and the start and follow-up of 1 to 60 of them |
 | `/tickers/[symbol]` | One ticker: price and sessions, coverage, identity, timeline, and its five lists of data |
-| `/data-control` | Tracked-universe coverage, event calendar, disclosures, pipelines and sources |
 | `/data` | Rows per day, coverage by exchange and session, queues, active tickers with a price, domains and duplicates |
-| `/data/entities` | Listings without a company, review queue and sources |
+| `/data/entities` | Listings without a company, review queue and sources (read-only) |
 | `/data/atlas` | Health and coverage of the weekly map |
 | `/data/jobs`, `/data/jobs/[id]` | Repair jobs, what each one covered, and dry runs |
-| `/entity-layer` | Entity identity, deduplication and review queue (read-only) |
-| `/relationship-map` | Weekly Atlas health and coverage, ticker onboarding and removal |
-| `/filings`, `/financial-statements`, `/market-metrics`, `/earnings-events`, `/corporate-actions` | Data of one ticker |
-| `/production`, `/production/daily-inference` | Published model pointers and inference jobs |
 | `/operations` | Health of each pipeline, with its evidence and next step (read-only) |
 | `/operations/runs` | The latest Prefect runs, failures and refusals (read-only) |
 | `/operations/system` | State of the server, backups, releases, backend contract and configuration (read-only) |
-| `/contracts`, `/diagnostics` | Backend contract and connectivity checks |
-| `/research` | Exceptional access to one private resource, with a mandatory reason |
+| `/models` | Published model of each strategy and universe (read-only) |
+| `/customers`, `/customers/[id]` | Accounts, and the plan, credits and usage of one of them (read-only) |
+| `/customers/usage` | Usage of each month, by plan and customer (read-only) |
+| `/access/audit` | The audit log of the backend (read-only) |
+| `/access/admins` | Who has administrative access, until when, and what each role allows (read-only) |
+| `/access/private` | Exceptional access to one private resource, with a mandatory reason |
+| `/account` | Your own access, and the only sign-out |
+| `/filings`, `/financial-statements`, `/market-metrics`, `/earnings-events`, `/corporate-actions` | The old pages of one ticker |
 
-The old pages are in `app/(admin)/(old)`, with their own sheet, always light. The new pages
-replace them one by one: a new page deletes the old one at its address. The shell around
-them (`components/shell`) already lists the new addresses, so a link can open "No page at
-this address".
+The old pages are in `app/(admin)/(old)`, with their own sheet, always light. They are not in
+the navigation: a tab of `/tickers/[symbol]` links to one when the backend does not serve its
+data yet. `lib/ops/redirects.ts` sends the addresses of the pages that are gone to the ones that
+took their place, and has the five redirects that replace the old pages, not in use.
 
 ## Access and privacy
 
@@ -42,7 +43,8 @@ this address".
   backend: path, accepted query and body, and required permissions of each operation.
   Nothing outside it leaves the server. A new operation is one line there.
   `/api/admin` answers a read only when its line says `browser: true`, because the answer
-  goes to the browser as the backend wrote it. The other reads are for server pages.
+  goes to the browser as the backend wrote it. Only the `market.*` reads say so. The
+  administrative reads are for server pages.
   A write sends the browser only the fields that its line lists in `answer`.
 - Browser code uses `lib/admin-api/client.ts`, which calls `/api/admin/<operation>`.
   Server components use `lib/admin-api/server.ts`. Both verify the administrator with
@@ -70,8 +72,8 @@ this address".
   422. Every other failure has a fixed message, so no upstream body reaches a page.
 - With `PLATFORM_API_ENABLED=false` in the backend the console is unavailable. There is
   no fallback.
-- Private resources have no list, search or batch view. `/research` opens one resource
-  by ID, and the backend records the audit entry before it returns the content.
+- Private resources have no list, search or batch view. `/access/private` opens one
+  resource by ID, and the backend records the audit entry before it returns the content.
 - Grants are explicit, expire and are managed only with the backend's audited CLI.
 
 `next.config.ts` sets the security headers. Its content policy covers framing, plugins
