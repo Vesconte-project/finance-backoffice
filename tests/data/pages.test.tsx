@@ -137,6 +137,21 @@ test('a session says Settled only when the build checked it, and unjudged ones h
   expect(says(COVERAGE)).toContain('A newer build has no coverage recorded.')
 })
 
+test('a provisional session has no counts, also when the backend sends a zero', async () => {
+  answers[`${DATA}/quality`] = sample.quality({ technical_coverage: sample.coverage({ exchange_coverage: [{ group: 'mic:XNYS', sessions: [{ date: '2026-12-21', state: 'provisional', expected: 0, usable_price: 0, written: 0 }] }] }) })
+  await show(DomainsPage(NO_SEARCH))
+  const [, row] = section(COVERAGE).getAllByRole('row')
+  expect(row.textContent).toMatch(/Counts not knownNot knownNot knownNot known/)
+  expect(row.textContent).not.toMatch(/\b0\b|Expected 0/)
+})
+
+test('coverage without one exchange is rows that did not come, not a filter without a match', async () => {
+  answers[`${DATA}/quality`] = sample.quality({ technical_coverage: sample.coverage({ exchange_coverage: [] }) })
+  await show(DomainsPage(NO_SEARCH))
+  expect(says(COVERAGE)).toContain('No rows were returnedCheck permissions.')
+  expect(says(COVERAGE)).not.toMatch(/No sessions for this exchange|Clear filters/)
+})
+
 test('the queues keep apart what is zero, what is not known and what is too short to say', async () => {
   answers[`${DATA}/quality`] = sample.quality({ adjusted_price_queue: sample.queue({ queue_total: 0, blocked_in_queue: null, newer_unfinished: 'running_stale' }), derived_history: { covers_two_laps: false, years: [] } })
   await show(DomainsPage(NO_SEARCH))

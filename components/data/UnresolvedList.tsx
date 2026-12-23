@@ -83,7 +83,7 @@ export function FoundList({ entities, filters, ...frame }: ListProps & { entitie
   const read = entities.state === 'ok' && entities.data.published ? entities.data : null
   const rows = foundRows(read?.rows ?? [])
   let failed: ReactNode = null
-  if (entities.state !== 'ok') failed = <Unread name="Entities" reading={entities} />
+  if (entities.state !== 'ok') failed = <Unread name="Entities" reading={entities} clearHref="/data/entities" invalid={entities.state === 'invalid' ? entities.message?.replace(/\bq\b/, 'Search') : undefined} />
   else if (!read) failed = <NotPublished />
   else if (read.total === 0) failed = <PromptPanel tone="empty" label="No match" title="No entity matches this search" action={<ClearButton params={['q']} mode="server" />} />
   return (

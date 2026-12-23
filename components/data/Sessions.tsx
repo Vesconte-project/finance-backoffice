@@ -7,6 +7,7 @@ import { groupName } from '@/lib/data/names'
 import type { SettledPrices, TechnicalCoverage } from '@/lib/data/quality'
 import { sessionRows, type SessionRow } from '@/lib/data/quality-view'
 import ClearButton from './ClearButton'
+import NoRows from './NoRows'
 import PagedTable, { type TableFilter } from './PagedTable'
 import SessionPanel from './SessionPanel'
 import styles from './Data.module.css'
@@ -36,17 +37,18 @@ export default function Sessions({ coverage, now }: { coverage: TechnicalCoverag
     { key: 'written', label: 'Written', width: 100, align: 'end', mono: true, phone: 'hidden', hideBelow: 640, render: ({ written }) => written },
     { key: 'state', label: 'State', width: 104, phone: 'badge', render: ({ view }) => <State view={view} /> },
   ]
-  const { build, unrecognizedGroups } = coverage
+  const { build, unrecognizedGroups } = coverage, sessions = sessionRows(coverage)
   return (
     <>
       {build.settlement === 'ok' ? null : <PromptPanel size="line" tone="warning" title="The build did not check which sessions were provisional." />}
       {build.newerWithoutCoverage === null ? null : <PromptPanel size="line" tone="warning" title="A newer build has no coverage recorded." />}
-      <PagedTable
+      {/* Without a filter in the way, an answer without sessions is one that should have some. */}
+      {sessions.length === 0 ? <NoRows title="No rows were returned" /> : <PagedTable
         caption="Coverage of each exchange and session, the newest session first" selectable filter={exchangeFilter(coverage)}
         columns={toColumnViews(columns)}
-        rows={toRowViews({ columns, rows: sessionRows(coverage), rowKey: ({ key }) => key }, ({ group }) => ({ values: { exchange: group } }))}
+        rows={toRowViews({ columns, rows: sessions, rowKey: ({ key }) => key }, ({ group }) => ({ values: { exchange: group } }))}
         empty={<PromptPanel tone="empty" label="No match" title="No sessions for this exchange" action={<ClearButton params={['exchange']} />} />}
-      />
+      />}
       <p className={styles.note}>Expected means companies with a recent price, not the whole universe. Usable price leaves out companies with an invalid price in their history.</p>
       <p className={styles.note}>An exchange that is missing here, or only shows Not judged, may still have a problem. See Groups not judged and Active tickers with a price.</p>
       {unrecognizedGroups === 0 ? null : <p className={styles.note}>{unrecognizedGroups === null ? 'Unread groups: Not known.' : `${unrecognizedGroups} ${unrecognizedGroups === 1 ? 'group' : 'groups'} could not be read.`}</p>}
