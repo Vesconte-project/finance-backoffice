@@ -95,13 +95,6 @@
   color: var(--text-muted);
 }
 
-.alone {
-  width: 100%;
-  max-width: 512px;
-  margin: 32px auto;
-  padding: 0 16px;
-}
-
 .mono {
   color: var(--text-small);
   font: 400 12px/18px var(--font-mono);

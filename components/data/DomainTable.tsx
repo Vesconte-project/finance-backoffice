@@ -3,12 +3,13 @@ import MissingValue, { QuietFact } from '@/components/ui/MissingValue'
 import PromptPanel from '@/components/ui/PromptPanel'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
+import Unread from '@/components/ui/Unread'
 import type { Coverage } from '@/lib/answers/data-control-coverage'
 import type { DomainRow } from '@/lib/data/domains'
 import { buildView } from '@/lib/data/names'
 import { domainCount, isWhole } from '@/lib/ops/coverage'
 import type { ReadState } from '@/lib/ops/read'
-import { NoRows, UnreadLine } from './Unread'
+import NoRows from './NoRows'
 import styles from './Data.module.css'
 
 export default function DomainTable({ rows, coverage, now }: { rows: readonly DomainRow[]; coverage: ReadState<Coverage>; now: string }) {
@@ -34,7 +35,7 @@ export default function DomainTable({ rows, coverage, now }: { rows: readonly Do
   const unread = rows.flatMap(({ name, domain }) => domain && read?.unavailableDomains.includes(domain) ? [name] : [])
   return (
     <>
-      {coverage.state === 'ok' ? null : <UnreadLine name="Coverage" reading={coverage} rest="The other columns were." />}
+      {coverage.state === 'ok' ? null : <Unread form="line" name="Coverage" reading={coverage} rest="The other columns were." />}
       {read && !isWhole(read) ? <PromptPanel size="line" tone="warning" title="Not every ticker was read." description="Coverage is not known." /> : null}
       {unread.length > 0 ? <PromptPanel size="line" tone="error" title={`${unread.join(' and ')} could not be read in the coverage.`} /> : null}
       <DataTable embedded caption="Newest record, coverage and last build of each domain" columns={columns} rows={rows} rowKey={({ key }) => key} empty={null} />

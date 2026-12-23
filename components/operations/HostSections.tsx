@@ -6,13 +6,13 @@ import { TextLink } from '@/components/ui/LinkButton'
 import MissingValue, { QuietFact } from '@/components/ui/MissingValue'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
+import Unread from '@/components/ui/Unread'
 import { noUnitFailed } from '@/lib/operations/host'
 import type { Component, FailedUnit, HostBackups, HostSection, MonitorItem, Release, SystemState } from '@/lib/operations/operational-state'
 import { readSystemState } from '@/lib/operations/readings'
 import { alarmKinds, capacityText, hostOrder, isOpen, matchState, releaseState, type AlarmFact, type HostSectionName } from '@/lib/operations/system'
 import type { StatusView } from '@/lib/ui/status'
 import { NoHostState, OldHostState, SectionLines } from './Host'
-import { ReadingLine } from './Reading'
 import { Backup, Restore } from './Recovery'
 import { SystemSection, titleOf, type SystemPart } from './SystemLoading'
 import styles from './System.module.css'
@@ -134,7 +134,7 @@ export async function HostSections({ now }: { now: string }) {
   const reading = await readSystemState()
   if (reading.state !== 'ok' || !reading.data.system) return (
     <SystemSection part="host">
-      {reading.state === 'ok' ? <NoHostState /> : <ReadingLine name="Host state" failure={reading} />}
+      {reading.state === 'ok' ? <NoHostState /> : <div data-notices><Unread form="line" name="Host state" reading={reading} /></div>}
       <p className={styles.note}>Failed units, alarms, recovery, releases, components and capacity are not known.</p>
     </SystemSection>
   )

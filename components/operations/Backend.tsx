@@ -1,9 +1,9 @@
 import DataTable, { type Column } from '@/components/ui/DataTable'
 import FactList from '@/components/ui/FactList'
+import Unread from '@/components/ui/Unread'
 import { readConfiguration, readContract } from '@/lib/operations/readings'
 import { notGranted, notServed, type Setting } from '@/lib/operations/system'
 import { Commit } from './HostSections'
-import { ReadingLine } from './Reading'
 import { SystemSection } from './SystemLoading'
 import styles from './System.module.css'
 
@@ -29,7 +29,7 @@ export async function ContractSection({ permissions }: { permissions: readonly s
           ]} />
           <Names title="Not on this backend yet" names={notServed(reading.data)} none="Every operation used here is served." />
         </>
-      ) : <ReadingLine name="Backend contract" failure={reading} />}
+      ) : <div data-notices><Unread form="line" name="Backend contract" reading={reading} /></div>}
       <Names title="Not granted to you" names={notGranted(permissions)} none="Every permission used here is granted." />
     </SystemSection>
   )
@@ -42,7 +42,7 @@ const settingColumns: Column<Setting>[] = [
 
 export async function ConfigurationSection() {
   const reading = await readConfiguration()
-  if (reading.state !== 'ok') return <SystemSection part="configuration"><ReadingLine name="Configuration" failure={reading} /></SystemSection>
+  if (reading.state !== 'ok') return <SystemSection part="configuration"><div data-notices><Unread form="line" name="Configuration" reading={reading} /></div></SystemSection>
   const groups = reading.data
   return (
     <SystemSection part="configuration">

@@ -4,10 +4,10 @@ import { useEffect } from 'react'
 import Button from '@/components/ui/Button'
 import DataTable from '@/components/ui/DataTable'
 import StatusBadge from '@/components/ui/StatusBadge'
+import Unread from '@/components/ui/Unread'
 import type { Duplicates } from '@/lib/data/domains'
 import type { ReadState } from '@/lib/ops/read'
 import { useUrlParams } from '@/lib/ui/use-url-params'
-import Unread from './Unread'
 import styles from './Data.module.css'
 
 /**
@@ -29,7 +29,7 @@ export default function PriceDuplicates({ answer }: { /** Null until it is asked
 }
 
 function Result({ answer }: { answer: ReadState<Duplicates> }) {
-  if (answer.state !== 'ok') return <Unread name="Duplicates" reading={answer} asked />
+  if (answer.state !== 'ok') return <Unread name="Duplicates" reading={answer} again={false} />
   if (answer.data.state === 'not_verified') return <p className={styles.result}><StatusBadge status="unknown" /></p>
   const { total, groups } = answer.data
   if (total === 0) return <p className={styles.result}>None found in the rows read.</p>

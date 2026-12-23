@@ -11,10 +11,10 @@ const LABELS: Record<keyof EvidenceSources, string> = {
 // These have no news while they are read.
 const ONLY_WHEN_MISSING: readonly (keyof EvidenceSources)[] = ['watermarks', 'cadence', 'research_dataset']
 
-/** One line for a whole answer: why it is missing, or nothing once it was read. */
+/** One line for a whole answer: why it is missing, or nothing once it came. That an object does not exist is an answer. */
 export function answerSource(id: string, label: string, reading: ReadState<unknown>): SourceReading {
   const { state } = reading
-  return { id, label, readAt: null, state: state === 'ok' ? 'answered' : state === 'not_served' || state === 'no_permission' ? state : 'unavailable' }
+  return { id, label, readAt: null, state: state === 'ok' || state === 'not_found' ? 'answered' : state === 'not_served' || state === 'no_permission' ? state : 'unavailable' }
 }
 
 export function pipelineSources(reading: ReadState<OpsPipelines>): SourceReading[] {

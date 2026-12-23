@@ -56,7 +56,7 @@ test('the page says who, which role and until when, with one line for each grant
 })
 
 test('a failure of the roles leaves the permissions and the way out', async () => {
-  for (const [status, words] of [[403, 'Needs GET /v1/admin/access/roles'], [404, 'Not on this backend yet'], [503, 'Roles and access could not be read.'], [429, 'Too many requests.']] as const) {
+  for (const [status, words] of [[403, 'You can’t read Roles and access. GET /v1/admin/access/roles'], [404, 'Not on this backend yet'], [503, 'Roles and access could not be read.'], [429, 'Roles and access could not be read. Wait a minute.']] as const) {
     const text = await open(() => Response.json({ detail: 'private text' }, { status }))
     expect(text).toContain(words)
     expect(text).toContain('GET /v1/admin/mebackoffice.access')
@@ -78,10 +78,10 @@ test('a limit of requests is waited for once, and then only a click reads again'
     for (let reading = 0; reading < 3; reading++) {
       await act(async () => { vi.advanceTimersByTime(61_000) })
       expect(router.refresh).toHaveBeenCalledTimes(1)
-      expect(document.body.textContent).toContain('Too many requests. You can try again.')
+      expect(document.body.textContent).toContain('Roles and access could not be read. You can try again.')
       const next = await served()
       await act(async () => { rerender(next) })
-      expect(document.body.textContent).toContain('Too many requests. Wait 60 seconds.')
+      expect(document.body.textContent).toContain('Roles and access could not be read. Wait 60 seconds.')
     }
     await act(async () => { vi.advanceTimersByTime(61_000) })
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))

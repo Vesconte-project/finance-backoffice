@@ -247,7 +247,7 @@ test('the next page keeps the window of the first one', async () => {
 
 test('no events, a refusal and a failure of the log have their own words', async () => {
   for (const [response, query, words] of [
-    [() => Response.json(audit([])), {}, 'No events in this periodNothing matches these filters.'], [refuse(503), {}, 'Audit log could not be readA shorter period may work.'], [refuse(403), {}, "You can't open this page"],
+    [() => Response.json(audit([])), {}, 'No events in this periodNothing matches these filters.'], [refuse(503), {}, 'Audit log could not be readA shorter period may work.'], [refuse(403), {}, "You can’t open this page"],
     [refuse(404), {}, 'Not on this backend yet'], [refuse(429, { 'Retry-After': '20' }), {}, 'Wait 20 seconds'], [() => Response.json({}), {}, 'The answer could not be read'], [() => Response.json(audit([])), { event: 'role.created' }, 'Clear filters'],
   ] as [() => Response, Record<string, string>, string][]) {
     answer = response
@@ -258,7 +258,7 @@ test('no events, a refusal and a failure of the log have their own words', async
   }
   calls = []
   await log({ start: '2026-12-05', end: '2026-12-01' })
-  expect(text()).toContain("These filters can't be usedThe first day is after the last day.")
+  expect(text()).toContain("These filters can’t be usedThe first day is after the last day.")
   await log({ actor: 'someone' })
   expect(calls).toEqual([])
   expect(screen.getAllByLabelText('First day')).toHaveLength(1)
@@ -331,7 +331,7 @@ test('a cut or empty answer about access is never taken as whole', async () => {
   // The ones that ended were cut, so a list of them is refused and not swapped for another.
   for (const state of ['expired', 'scheduled', 'revoked']) {
     await admins({ state })
-    expect(text()).toContain("These filters can't be used")
+    expect(text()).toContain("These filters can’t be used")
     expect(screen.queryAllByRole('rowheader')).toEqual([])
     expect(screen.getByRole('link', { name: 'Clear filters' }).getAttribute('href')).toBe('/access/admins')
     cleanup()
@@ -349,7 +349,7 @@ test('a cut or empty answer about access is never taken as whole', async () => {
   cleanup()
   calls = []
   await admins({ state: 'other' })
-  expect(text()).toContain("These filters can't be used")
+  expect(text()).toContain("These filters can’t be used")
   expect(calls).toEqual([])
   answer = refuse(503)
   await admins()

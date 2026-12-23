@@ -5,11 +5,11 @@ import MissingValue from '@/components/ui/MissingValue'
 import PromptPanel from '@/components/ui/PromptPanel'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
+import Unread from '@/components/ui/Unread'
 import type { WorkPool } from '@/lib/answers/prefect-overview'
 import { readConfiguration, readContract, readSystemState, readWorkPools } from '@/lib/operations/readings'
 import type { ReadState } from '@/lib/ops/read'
 import { answerSource } from '@/lib/ops/sources'
-import { ReadingLine } from './Reading'
 import { SystemSection } from './SystemLoading'
 import styles from './System.module.css'
 
@@ -48,7 +48,7 @@ const poolColumns: Column<WorkPool>[] = [
 
 export async function WorkPoolsSection({ now }: { now: string }) {
   const reading = await readWorkPools()
-  if (reading.state !== 'ok') return <SystemSection part="pools"><ReadingLine name="Work pools" failure={reading} /></SystemSection>
+  if (reading.state !== 'ok') return <SystemSection part="pools"><div data-notices><Unread form="line" name="Work pools" reading={reading} /></div></SystemSection>
   const { pools, missing, unnamed, generatedAt } = reading.data
   return (
     <SystemSection part="pools" note={<>Read <Timestamp value={generatedAt} format="time" now={now} /></>}>

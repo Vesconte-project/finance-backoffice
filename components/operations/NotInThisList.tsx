@@ -4,12 +4,12 @@ import MissingValue from '@/components/ui/MissingValue'
 import RowList, { type RowListItem } from '@/components/ui/RowList'
 import Skeleton from '@/components/ui/Skeleton'
 import Timestamp from '@/components/ui/Timestamp'
+import Unread from '@/components/ui/Unread'
 import type { OpsPipelines } from '@/lib/answers/ops-pipelines'
 import { newNotCovered } from '@/lib/operations/list'
 import { NOT_SERVED } from '@/lib/operations/panel'
 import { readAtlas } from '@/lib/operations/readings'
 import AtlasWeek from './Atlas'
-import { ReadingLine } from './Reading'
 import styles from './NotInThisList.module.css'
 
 async function Atlas({ now }: { now: string }) {
@@ -17,7 +17,7 @@ async function Atlas({ now }: { now: string }) {
   return (
     <>
       <RowList items={[{ label: 'Weekly Atlas', href: '/data/atlas', value: <AtlasWeek reading={atlas} now={now} /> }]} />
-      {atlas.state === 'ok' ? null : <ReadingLine name="Weekly Atlas" failure={atlas} />}
+      {atlas.state === 'ok' ? null : <div data-notices><Unread form="line" name="Weekly Atlas" reading={atlas} /></div>}
     </>
   )
 }

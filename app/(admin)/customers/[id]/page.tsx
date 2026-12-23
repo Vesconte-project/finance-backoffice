@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
 import AccountDetails from '@/components/customers/AccountDetails'
-import ReadPrompt from '@/components/customers/ReadPrompt'
 import MessageScreen from '@/components/shell/MessageScreen'
 import LinkButton from '@/components/ui/LinkButton'
 import PromptPanel from '@/components/ui/PromptPanel'
+import Unread from '@/components/ui/Unread'
 import { uuid } from '@/lib/admin-api/input'
 import { requireAdminUser } from '@/lib/admin-auth'
 import { parseAccountDetail } from '@/lib/customers/accounts'
@@ -20,9 +20,10 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
   const reading = await readState('accounts.detail', { params: { account_id: id } }, parseAccountDetail, admin)
   if (reading.state === 'ok') return <AccountDetails detail={reading.data} now={now} />
   if (reading.state === 'not_found') return <NotFound recorded />
+  // Each reading is recorded, so only a click repeats it.
   return (
     <MessageScreen>
-      <ReadPrompt failure={reading} name="Account" now={now} clearHref="/customers" recorded unavailable="We don't know if this visit was recorded." headingLevel={1} />
+      <Unread form="page" name="Account" reading={reading} unavailable="We don't know if this visit was recorded." headingLevel={1} />
     </MessageScreen>
   )
 }

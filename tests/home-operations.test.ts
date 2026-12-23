@@ -10,9 +10,8 @@ import { otherAlarms, stuckNotices } from '../lib/operations/host'
 import { listGroups, listOrder, newNotCovered, sourceNotices } from '../lib/operations/list'
 import { parseHostState } from '../lib/operations/operational-state'
 import { evidenceLines, lastDays, lastSuccess, panelCodes, partialStreak, rowsReturned, unknownRunState, weekdaysText } from '../lib/operations/panel'
-import { lineText, pageText, readsAgainIn } from '../lib/operations/reading-text'
 import { headline } from '../lib/ops/health'
-import type { ReadFailure, ReadState } from '../lib/ops/read'
+import type { ReadState } from '../lib/ops/read'
 
 // Answers of the backend made up for the tests of Home and Operations.
 
@@ -203,14 +202,6 @@ test('zero in every source is a warning, and one source that failed is not zero'
 })
 
 const row = (key: string, reason: string, overrides: Json = {}, whole: Json = {}) => answer([pipeline(key, reason, overrides)], whole).pipelines[0]
-
-test('every state of a reading has its own words, and none of them is a zero', () => {
-  const failures: ReadFailure[] = [{ state: 'not_served' }, { state: 'no_permission', permissions: ['GET /x'] }, { state: 'unavailable' }, { state: 'malformed' }, { state: 'rate_limited', retryAfter: 60 }, { state: 'rate_limited', retryAfter: null }]
-  assert.deepEqual(failures.map(failure => lineText('Coverage', failure).title), ['Not on this backend yet.', 'You can’t read Coverage', 'Coverage could not be read', 'The answer could not be read.', 'Wait 60 seconds.', 'Wait a minute.'])
-  assert.deepEqual(failures.map(failure => pageText('Pipelines', failure).title), ['Not on this backend yet', 'You can’t open this page', 'Pipelines could not be read', 'The answer could not be read', 'Wait 60 seconds', 'Wait a minute'])
-  assert.deepEqual(failures.map(readsAgainIn), [null, null, null, null, 60, 60])
-  assert.deepEqual(lineText('Coverage', failures[1]).permissions, ['GET /x'])
-})
 
 test('the state of the server is read from its own emitter only', () => {
   assert.equal(parseHostState({ emitters: [] }), null)

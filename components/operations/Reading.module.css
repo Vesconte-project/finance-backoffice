@@ -1,20 +1,9 @@
-.permission {
-  color: var(--text-small);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-
 .page {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
   overflow: auto;
-}
-
-.band {
-  padding: 16px;
 }
 
 /* The status bar says it on wider screens. */

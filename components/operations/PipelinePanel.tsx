@@ -3,6 +3,7 @@ import Duration from '@/components/ui/Duration'
 import FactList, { type Fact } from '@/components/ui/FactList'
 import LinkButton, { TextLink } from '@/components/ui/LinkButton'
 import MissingValue, { QuietFact } from '@/components/ui/MissingValue'
+import ReadAgain from '@/components/ui/ReadAgain'
 import Relations, { type Relation } from '@/components/ui/Relations'
 import SidePanel, { PanelSection } from '@/components/ui/SidePanel'
 import StatusBadge from '@/components/ui/StatusBadge'
@@ -14,7 +15,6 @@ import { pipelineSources } from '@/lib/ops/sources'
 import { evidenceLines, lastDays, lastSuccess, liveState, NOT_SERVED, panelCodes, partialStreak, rowsReturned, unknownRunState, weekdaysText, type HistoryFact } from '@/lib/operations/panel'
 import { writtenAt } from '@/lib/operations/written'
 import { DataDate, NextRun } from './cells'
-import RefreshButton from './RefreshButton'
 import styles from './Panel.module.css'
 
 type PanelProps = { row: PipelineRow; answer: OpsPipelines; now: string }
@@ -26,7 +26,7 @@ const Code = ({ children }: { children: string }) => <span className={styles.mon
 const NotServed = () => <MissingValue reason="not_available" label={NOT_SERVED} />
 
 function StepAction({ to, label, row }: { to: 'run' | 'runs' | 'parent' | 'reload'; label: string; row: PipelineRow }) {
-  if (to === 'reload') return <RefreshButton variant="primary">{label}</RefreshButton>
+  if (to === 'reload') return <ReadAgain variant="primary">{label}</ReadAgain>
   if (to === 'parent' && row.triggered_by) return <LinkButton variant="primary" href={pipelineHref(row.triggered_by)}>{label}</LinkButton>
   const url = to === 'run' ? row.last_run?.url : null
   return <LinkButton variant="primary" href={url ?? runsHref(row.key)} external={Boolean(url)}>{label}</LinkButton>

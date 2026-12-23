@@ -1,6 +1,5 @@
 import AtlasWeek from '@/components/operations/Atlas'
 import { NoHostState, OldHostState, SectionLines } from '@/components/operations/Host'
-import { ReadingLine } from '@/components/operations/Reading'
 import Recovery from '@/components/operations/Recovery'
 import CoverageBar from '@/components/ui/CoverageBar'
 import { HomeSection } from '@/components/ui/HomePage'
@@ -8,6 +7,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import RowList from '@/components/ui/RowList'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
+import Unread from '@/components/ui/Unread'
 import { readCoverage } from '@/lib/home/readings'
 import { domainCount } from '@/lib/ops/coverage'
 import { DOMAIN_NAMES } from '@/lib/ops/names'
@@ -22,7 +22,7 @@ const REQUIRED = ['financialStatements', 'marketMetrics', 'earningsEvents'] as c
 
 export async function Coverage() {
   const coverage = await readCoverage()
-  if (coverage.state !== 'ok') return <HomeSection {...sectionOf('coverage')}><ReadingLine name="Coverage" failure={coverage} /></HomeSection>
+  if (coverage.state !== 'ok') return <HomeSection {...sectionOf('coverage')}><div data-notices><Unread form="line" name="Coverage" reading={coverage} /></div></HomeSection>
   const { data } = coverage
   if (!data.total) return <HomeSection {...sectionOf('coverage')}><p className={styles.fact}>No tracked tickers</p></HomeSection>
   return (
@@ -37,7 +37,7 @@ export async function Coverage() {
 
 export async function RecoverySection({ now }: { now: string }) {
   const host = await readHostState()
-  if (host.state !== 'ok') return <HomeSection {...sectionOf('recovery')}><ReadingLine name="Host state" failure={host} /></HomeSection>
+  if (host.state !== 'ok') return <HomeSection {...sectionOf('recovery')}><div data-notices><Unread form="line" name="Host state" reading={host} /></div></HomeSection>
   if (!host.data) return <HomeSection {...sectionOf('recovery')}><NoHostState /></HomeSection>
   const { backups } = host.data
   return (
@@ -73,7 +73,7 @@ export async function OutsidePipelines({ now }: { now: string }) {
         ...(alarms.state === 'none' ? [] : [{ label: 'Host alarms', href: '/operations/system', value: <HostAlarms alarms={alarms} /> }]),
         { label: 'Alerts', value: <MissingValue reason="not_read" /> },
       ]} />
-      {atlas.state === 'ok' ? null : <ReadingLine name="Weekly Atlas" failure={atlas} />}
+      {atlas.state === 'ok' ? null : <div data-notices><Unread form="line" name="Weekly Atlas" reading={atlas} /></div>}
     </HomeSection>
   )
 }

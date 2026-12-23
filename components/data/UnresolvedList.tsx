@@ -5,6 +5,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import PromptPanel from '@/components/ui/PromptPanel'
 import SidePanel, { PanelSection } from '@/components/ui/SidePanel'
 import StatusBadge from '@/components/ui/StatusBadge'
+import Unread from '@/components/ui/Unread'
 import type { Column } from '@/components/ui/table-view'
 import { foundRows, groupReason, groupTail, isGrouped, largestName, reasonName, resolvedText, stateName, type Entities, type EntityRow, type Published, type Tail } from '@/lib/data/entities'
 import { countryName } from '@/lib/data/names'
@@ -14,7 +15,6 @@ import { shortId } from '@/lib/ui/palette'
 import BatchPages, { pageOf } from './BatchPages'
 import ClearButton from './ClearButton'
 import NotPublished from './NotPublished'
-import Unread, { UnreadLine } from './Unread'
 import styles from './Data.module.css'
 
 type ListProps = { filters: FilterSpec; actions: ReactNode; offset: number }
@@ -59,7 +59,7 @@ export function UnresolvedList({ tail, entities, chosen, filters, ...frame }: Li
       mode="server" caption="Companies with two or more unmatched listings, the largest first" filters={{ ...filters, selects }} toolbarActions={frame.actions}
       notices={read && groups.length > 0 ? <>
         {read.whole ? null : <PromptPanel size="line" tone="warning" title="Only part of the listings was read." />}
-        {entities.state === 'ok' ? null : <UnreadLine name="The companies" reading={entities} rest="Listings could not be grouped by company." />}
+        {entities.state === 'ok' ? null : <Unread form="line" name="The companies" reading={entities} rest="Listings could not be grouped by company." />}
         {companies && !isGrouped(groups, read.unresolved) ? <PromptPanel size="line" tone="warning" title={cut ? 'Only the first 1,000 entities were read.' : 'Not every entity could be grouped.'} description={cut ? 'Some listings are not grouped.' : undefined} /> : null}
       </> : undefined}
       columns={[

@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
-import { ReadingPage } from '@/components/operations/Reading'
 import RunList from '@/components/operations/RunList'
+import MessageScreen from '@/components/shell/MessageScreen'
 import { ShellData } from '@/components/shell/ShellContext'
+import Unread from '@/components/ui/Unread'
+import WaitAndRead from '@/components/ui/WaitAndRead'
 import { requireAdminUser } from '@/lib/admin-auth'
 import { readRunsPage } from '@/lib/operations/readings'
 import { answerSource } from '@/lib/ops/sources'
@@ -15,7 +17,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <ShellData sources={[runs.state === 'ok' ? { id: 'runs', label: 'Runs', state: 'read', readAt: runs.data.generatedAt } : answerSource('runs', 'Runs', runs)]} />
-      {runs.state === 'ok' ? <RunList page={runs.data} now={now} selected={first(selected)} flow={first(flow)} /> : <ReadingPage name="Runs" failure={runs} />}
+      <WaitAndRead readings={[runs]} />
+      {runs.state === 'ok' ? <RunList page={runs.data} now={now} selected={first(selected)} flow={first(flow)} /> : <MessageScreen><Unread form="page" name="Runs" reading={runs} /></MessageScreen>}
     </>
   )
 }
