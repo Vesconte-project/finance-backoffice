@@ -9,7 +9,7 @@ import AuditLogPage from '@/app/(admin)/access/audit/page'
 import PrivateAccessPage from '@/app/(admin)/access/private/page'
 import { auditChips, auditRequest, eventName, findMore, hiddenNotes, parseAudit, reasonText, shortRoute, targetOf, type AuditItem } from '@/lib/access/audit'
 import { fileName, readDraft, RESOURCE_TYPES } from '@/lib/access/resource'
-import { effectOf, endingNotices, ignoredRoles } from '@/lib/access/roles'
+import { brief, effectOf, endingNotices, ignoredRoles } from '@/lib/access/roles'
 import { parseAccessRoles } from '@/lib/answers/access-roles'
 
 // The three pages of access, with answers as the backend contract writes them.
@@ -51,7 +51,8 @@ test('the reason of a read has one form, and any other text is withheld', () => 
     const line = item(name, { reason })
     assert.deepEqual([targetOf(line).kind, reasonText(line)], ['not_readable', null])
   }
-  assert.deepEqual(['administrative_rbac', 'agent_token:abc', 'For the lab review'].map(reason => reasonText(item('grant.created', { reason }))?.text), ['Permission check', 'Agent token check', 'For the lab review'])
+  assert.deepEqual([item('account.read', { reason: `account=${ACCOUNT}` }), item('ticker.read', { reason: 'ticker=BRK-B' })].map(reasonText), ['Account read', 'Ticker read'])
+  assert.deepEqual(['administrative_rbac', 'agent_token:abc', 'For the lab review'].map(reason => reasonText(item('grant.created', { reason }))), ['Permission check', 'Agent token check', 'For the lab review'])
 })
 
 test('a line that cannot be read makes the whole answer malformed', () => {
@@ -129,6 +130,18 @@ test('a role that was not read does not turn into a grant that opens the backoff
     assert.equal(note(true, [role('narrow', { missing_backoffice_access: true })], cut), NO)
     assert.equal(note(true, [role('narrow')], cut), null)
   }
+})
+
+test('the table has a short form of each effect, with the same meaning', () => {
+  assert.deepEqual([
+    'The user is suspended', 'The user is deleted', 'Adds nothing to an administrator', 'Written for another policy version', 'Its contents do not match its signature',
+    'Has a permission this backend does not know', 'Its permissions could not be read', 'Does not open the backoffice on its own', 'Not known if it opens the backoffice',
+    // Short enough already, and one that nobody wrote a short form for.
+    'Cause not known', 'A new cause',
+  ].map(brief), [
+    'User suspended', 'User deleted', 'Adds nothing to an admin', 'Other policy version', 'Signature does not match',
+    'Unknown permission', 'Permissions not readable', 'Not enough for the backoffice', 'In effect, role not read', 'Cause not known', 'A new cause',
+  ])
 })
 
 test('each reason to ignore a role has its words', () => {
@@ -223,6 +236,9 @@ test('an open line has the whole values, and a read of an account leads to it', 
   expect(panel().getByRole('link', { name: '6ab3311b…14c2' }).getAttribute('href')).toBe(`/customers/${ACCOUNT}`)
   expect(panel().getByText(ME)).toBeTruthy()
   expect(panel().queryByText('Same target')).toBeNull()
+  // The list has the target in its own column. The panel has the reason as it came.
+  expect(screen.getAllByRole('row').find(row => row.textContent!.includes('account 6ab3311b'))!.textContent).toMatch(/Account read$/)
+  expect(panel().getByText(`account=${ACCOUNT}`)).toBeTruthy()
   expect(text()).not.toContain(PRIVATE)
   cleanup()
   await log({ selected: id(2) })

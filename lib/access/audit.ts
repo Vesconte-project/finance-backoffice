@@ -67,13 +67,13 @@ export function targetOf({ event, permission, role_key: role, subject_user_id: s
   return said(permission ?? role ?? user)
 }
 
-/** The backend writes the reason of a read by itself. One without the usual form is null: it is text of unknown origin. */
-export function reasonText(item: AuditItem): { text: string; code: boolean } | null {
+/** For the list, which has the target beside it. The backend writes the reason of a read by itself: it only repeats that target. One without the usual form is null: it is text of unknown origin. */
+export function reasonText(item: AuditItem): string | null {
   const { event, reason } = item
-  if (event === 'account.read' || event === 'ticker.read') return targetOf(item).kind === 'not_readable' ? null : { text: reason, code: true }
-  if (reason === 'administrative_rbac') return { text: 'Permission check', code: false }
-  if (reason.startsWith('agent_token:')) return { text: 'Agent token check', code: false }
-  return { text: reason, code: false }
+  if (event === 'account.read' || event === 'ticker.read') return targetOf(item).kind === 'not_readable' ? null : event === 'account.read' ? 'Account read' : 'Ticker read'
+  if (reason === 'administrative_rbac') return 'Permission check'
+  if (reason.startsWith('agent_token:')) return 'Agent token check'
+  return reason
 }
 
 /** `POST …/rebuild-jobs/{job_id}/retry`: the end of a long route tells it apart. */
