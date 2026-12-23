@@ -94,8 +94,8 @@ export default function PrivateAccess() {
     <PageSection title="Open one private resource">
       {/* The fields have no name, so not even a submit before the page is ready can write them in the address. */}
       <form ref={form} className={styles.form} onSubmit={submit} noValidate autoComplete="off">
-        <WithProblem error={errors.type}>{note => <SelectField label="Type" className={styles.field} data-field="type" options={TYPES} value={draft.type} disabled={sending} aria-invalid={errors.type ? true : undefined} aria-describedby={note}
-          onChange={event => write('type', event.target.value)} />}</WithProblem>
+        <SelectField label="Type" className={styles.field} data-field="type" options={TYPES} value={draft.type} disabled={sending} error={errors.type}
+          onChange={event => write('type', event.target.value)} />
         <TextField label="Resource id" className={styles.field} mono data-field="id" value={draft.id} disabled={sending} hint={usesUuid(draft.type) ? 'A UUID' : undefined} error={errors.id} autoComplete="off" autoCapitalize="none" spellCheck={false}
           onChange={event => write('id', event.target.value)} />
         <Reason value={draft.reason} error={errors.reason} disabled={sending} onChange={value => write('reason', value)} />
@@ -117,11 +117,6 @@ export default function PrivateAccess() {
 
 function Problem({ id, children }: { id: string; children: ReactNode }) {
   return <span id={id} className={styles.error}><StatusMark mark="failed" size={12} />{children}</span>
-}
-
-function WithProblem({ error, children }: { error?: string; children: (note: string | undefined) => ReactNode }) {
-  const id = useId()
-  return <div className={styles.area}>{children(error ? id : undefined)}{error ? <span className={styles.below}><Problem id={id}>{error}</Problem></span> : null}</div>
 }
 
 function Reason({ value, error, disabled, onChange }: { value: string; error?: string; disabled: boolean; onChange: (value: string) => void }) {

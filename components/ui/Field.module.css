@@ -117,7 +117,6 @@
 .native {
   flex: 1;
   width: auto;
-  max-width: 150px;
   padding: 0 24px 0 5px;
   border-radius: var(--radius-control);
   appearance: none;
@@ -142,7 +141,18 @@
   margin: 0;
   color: var(--text-small);
   font: 400 13px/18px var(--font-sans);
+  white-space: nowrap;
   cursor: pointer;
+}
+
+/* The option stays on one line. Its reason can take more. */
+.reason {
+  white-space: normal;
+}
+
+.check:has(:disabled) {
+  color: var(--text-muted);
+  cursor: not-allowed;
 }
 
 .checkInput {
@@ -170,10 +180,6 @@
   .input,
   .native {
     font-size: 16px;
-  }
-
-  .native {
-    max-width: none;
   }
 
   .shortcut {

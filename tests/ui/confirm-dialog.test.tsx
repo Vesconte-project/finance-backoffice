@@ -142,6 +142,37 @@ test('a lost answer says so, leads to the list and does not offer to send again'
   expect(onConfirm).toHaveBeenCalledTimes(1)
 })
 
+test('a page can say in its own words what to do after a lost answer', async () => {
+  render(<Page onConfirm={async () => ({ outcome: 'unknown' })} lostText="Check the list before starting another." />)
+  const user = await open()
+  await user.click(button('Start dry run'))
+  expect(screen.getByRole('alert').textContent).toBe('We don\'t know if it was sentCheck the list before starting another.')
+})
+
+test('after too many requests nothing can be sent until the wait ends, also in a new opening', async () => {
+  vi.useFakeTimers({ now: new Date('2026-12-22T09:02:00Z') })
+  const onConfirm = vi.fn<() => Promise<ConfirmOutcome>>(async () => ({ outcome: 'refused', message: 'Wait 20 seconds.', retryAfter: 20 }))
+  render(<Page onConfirm={onConfirm} />)
+  const click = (name: string) => act(async () => { fireEvent.click(button(name)) })
+  await click('Dry run')
+  await click('Start dry run')
+  const confirm = button('Start dry run')
+  expect([confirm.disabled, document.getElementById(confirm.getAttribute('aria-describedby')!)?.textContent]).toEqual([true, 'The request was refusedWait 20 seconds.'])
+  expect(document.activeElement).toBe(button('Cancel'))
+  await click('Cancel')
+  await act(async () => { vi.advanceTimersByTime(5000) })
+  await click('Dry run')
+  expect([button('Start dry run').disabled, screen.getByRole('alert').textContent]).toEqual([true, 'The request was refusedWait 15 seconds.'])
+  fireEvent.submit(document.querySelector('form')!)
+  await act(async () => { vi.advanceTimersByTime(15_000) })
+  expect([button('Start dry run').disabled, screen.getByRole('alert').textContent]).toEqual([false, 'The request was refusedYou can try again.'])
+  expect(onConfirm).toHaveBeenCalledTimes(1)
+  // Another refusal has its own words.
+  onConfirm.mockResolvedValueOnce({ outcome: 'refused', message: 'Ask the owner.' })
+  await click('Start dry run')
+  expect([button('Start dry run').disabled, screen.getByRole('alert').textContent]).toEqual([false, 'The request was refusedAsk the owner.'])
+})
+
 test('the way to the list closes the dialog, also when the list is this page', async () => {
   const onClose = vi.fn()
   window.history.replaceState(null, '', '/data/jobs')

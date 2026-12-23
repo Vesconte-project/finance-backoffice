@@ -340,13 +340,14 @@ test('a 429 waits before another click can send', async () => {
   await showJobs(FULL)
   await userEvent.click(button('Start dry run'))
   await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Wait 20 seconds.'))
+  expect(button('Start dry run').disabled).toBe(true)
+  // The wait is of the page, not of one opening of the dialog.
+  await userEvent.click(button('Cancel'))
   vi.setSystemTime('2026-12-22T09:02:05Z')
-  await userEvent.click(button('Start dry run'))
+  await userEvent.click(button('Review dry run'))
   await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Wait 15 seconds.'))
+  expect(button('Start dry run').disabled).toBe(true)
   expect(sent).toHaveLength(1)
-  vi.setSystemTime('2026-12-22T09:02:21Z')
-  await userEvent.click(button('Start dry run'))
-  expect(sent).toHaveLength(2)
 })
 
 test('without the permission every way in is off and names it', async () => {
