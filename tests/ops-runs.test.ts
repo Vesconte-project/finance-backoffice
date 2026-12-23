@@ -196,9 +196,11 @@ test('without every run that waits to start, nothing says that a rejection is no
     assert.deepEqual(rejected({ ...LATE, lateRunsTruncated: true, lateRuns: many(50, id => waiting(id)) }), open)
     assert.deepEqual(rejected({ ...LATE, lateRunsTruncated: true, lateRuns: many(50, id => waiting(id, { expectedStartTime: READ_AT })) }), none)
     for (const lateRunsFrom of [null, AFTER]) assert.deepEqual(rejected({ ...LATE, lateRunsFrom }), open, 'the list starts after the request')
+    assert.deepEqual(rejected({ ...LATE, lateRunsTruncated: null }), open, 'nothing says that the list is whole')
     // Another rejection of the ticker is still on its way.
     assert.deepEqual(rejected({ ...LATE, lateRuns: [waiting('z', { name: NAME, expectedStartTime: READ_AT })] }), open)
     assert.deepEqual(rejected({ ...LATE, recentRuns: [run('z', { name: NAME, stateType: 'RUNNING', startTime: READ_AT, endTime: null })] }), open)
+    assert.deepEqual(rejected({ ...LATE, recentRuns: [run('z', { name: NAME, stateType: 'NEW', startTime: READ_AT })] }), open, 'nor is it known that the other one ended')
     assert.deepEqual(rejected({ ...LATE, recentRuns: [run('z', { name: NAME, startTime: READ_AT })] }), none)
   }
 })

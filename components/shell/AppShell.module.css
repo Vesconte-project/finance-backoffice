@@ -16,6 +16,12 @@
   --status-height: 48px;
 }
 
+@media (max-width: 1199px) {
+  .shell:has(.bottom [data-long]) {
+    --status-height: 48px;
+  }
+}
+
 .skip {
   position: fixed;
   top: -60px;

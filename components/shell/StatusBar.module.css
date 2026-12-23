@@ -59,6 +59,12 @@
   .shortcuts {
     display: none;
   }
+
+  .bar[data-long] {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 0;
+  }
 }
 
 @media (max-width: 767px) {

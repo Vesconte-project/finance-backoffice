@@ -77,6 +77,13 @@
     padding: 0 6px;
     font-size: 13px;
   }
+
+  /* A finger can land on the edge of the box. */
+  .option::after {
+    position: absolute;
+    inset: -2px 0;
+    content: '';
+  }
 }
 
 @media (forced-colors: active) {
