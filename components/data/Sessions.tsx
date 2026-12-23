@@ -30,11 +30,11 @@ export default function Sessions({ coverage, now }: { coverage: TechnicalCoverag
     { key: 'exchange', label: 'Exchange', phone: 'title', render: ({ group }) => <GroupName group={group} /> },
     { key: 'session', label: 'Session', width: 76, phone: 'start', render: ({ date }) => <Timestamp value={date} format="day" now={now} /> },
     // The three counts are one line on the phone.
-    { key: 'counts', label: 'Expected', width: 104, align: 'end', mono: true, phone: 'start', render: item => (
+    { key: 'counts', label: 'Expected', width: 112, align: 'end', mono: true, phone: 'start', render: item => (
       <><span className={styles.onPhone}>{countsLine(item)}</span><span className={styles.offPhone}>{item.expected ?? <NotKnown />}</span></>
     ) },
     { key: 'usable', label: 'Usable price', width: 112, align: 'end', mono: true, phone: 'hidden', render: ({ usablePrice }) => usablePrice },
-    { key: 'written', label: 'Written', width: 100, align: 'end', mono: true, phone: 'hidden', hideBelow: 640, render: ({ written }) => written },
+    { key: 'written', label: 'Written', width: 112, align: 'end', mono: true, phone: 'hidden', hideBelow: 640, render: ({ written }) => written },
     { key: 'state', label: 'State', width: 104, phone: 'badge', render: ({ view }) => <State view={view} /> },
   ]
   const { build, unrecognizedGroups } = coverage, sessions = sessionRows(coverage)

@@ -25,7 +25,7 @@
 
 /* A long name of a choice would push the others to another line. */
 .select select {
-  max-width: 150px;
+  max-width: 140px;
 }
 
 .end {

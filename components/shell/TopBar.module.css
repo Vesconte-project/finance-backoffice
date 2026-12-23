@@ -12,7 +12,7 @@
   display: none;
 }
 
-/* The name of a page is never cut. The one of an object can be, after the search gave its room. */
+/* The name of a page is never cut, and the id of an object already is: the search gives its room. */
 .breadcrumb {
   display: flex;
   flex: none;
@@ -21,10 +21,6 @@
   min-width: 0;
   color: var(--text-muted);
   white-space: nowrap;
-}
-
-.breadcrumb[data-object] {
-  flex: 0 1 auto;
 }
 
 .step {
@@ -150,12 +146,22 @@
     line-height: 20px;
   }
 
+  /* The page has the name of an object in full. Here its id fits, and a longer one is cut. */
+  .breadcrumb[data-object] {
+    flex: 0 1 auto;
+  }
+
+  .breadcrumb[data-object] .last {
+    font-size: 13px;
+  }
+
   .search {
     flex: none;
     justify-content: center;
     width: 44px;
     min-width: 0;
     height: 44px;
+    margin-right: -8px;
     padding: 0;
     border: 0;
     color: var(--text);
