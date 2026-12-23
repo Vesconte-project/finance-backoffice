@@ -48,9 +48,21 @@ function summaryOf(items: readonly { row: PipelineRow; run: NightRun }[], scale:
   ].join(' ')
 }
 
+// In the order of the answer, with each pipeline after the one that starts it. The chart keeps this order within a minute.
+function parentFirst(rows: readonly PipelineRow[]): PipelineRow[] {
+  const byKey = new Map(rows.map(row => [row.key, row])), placed = new Set<PipelineRow>()
+  const place = (row: PipelineRow, below: readonly PipelineRow[]) => {
+    const parent = byKey.get(row.triggered_by ?? '')
+    if (parent && !below.includes(parent)) place(parent, [...below, row])
+    placed.add(row)
+  }
+  for (const row of rows) place(row, [row])
+  return [...placed]
+}
+
 export function nightRows(pipelines: readonly PipelineRow[], now: Date): Night {
   const { from, to } = nightWindow(now), scale = timeScale(from, to)!
-  const all = pipelines.filter(row => classify(row).group !== 'off').map(row => ({ row, run: nightRun(row) }))
+  const all = parentFirst(pipelines).filter(row => classify(row).group !== 'off').map(row => ({ row, run: nightRun(row) }))
   // Only what ran well leaves the figure: any other end keeps its row and its word.
   const isEarlier = ({ run }: typeof all[number]) => run.state === 'ran' && Date.parse(run.end ?? run.start!) < Date.parse(from)
   const shown = all.filter(item => !isEarlier(item))

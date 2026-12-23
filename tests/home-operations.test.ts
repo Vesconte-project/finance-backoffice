@@ -146,6 +146,13 @@ test('what ran before the window is said below, and only what ran well', () => {
   assert.equal(earlierText(Array(4).fill(night.earlier[0]), now), null)
 })
 
+test('the pipeline that starts another one comes before it, whatever the order of the answer', () => {
+  const child = pipeline('feature-build', 'not_triggered_or_not_seen', { last_run: null, expected_at: '2026-12-21T23:10:00Z', schedule: { kind: 'triggered', triggered_by: 'dataops-daily' } })
+  const looped = pipeline('fx-daily', 'run_returned_rows', { schedule: { triggered_by: 'fx-daily' } })
+  const rows = answer([child, looped, pipeline('dataops-daily', 'run_failed', FAILED)]).pipelines
+  assert.deepEqual(nightRows(rows, now).rows.map(({ key }) => key), ['dataops-daily', 'feature-build', 'fx-daily'])
+})
+
 test('the words of the night count since its start only what is in it', () => {
   const said = (rows: Json[], at = now) => nightRows(answer(rows).pipelines, at).summary
   const friday = (reason: string, overrides: Json = {}) => pipeline('fx-daily', reason, { last_run: run({ started_at: '2026-12-18T18:00:00Z', ended_at: '2026-12-18T18:20:00Z', ...overrides }) })

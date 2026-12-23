@@ -67,6 +67,9 @@ test('rows go by their first run and the last column by the last one', () => {
   const lost = { key: 'lost', runs: [{ state: 'failed', start: null }] as NightRun[] }
   const none = { key: 'none', runs: [] as NightRun[] }
   expect(byFirstRun([lost, macro, none, us]).map(row => row.key)).toEqual(['us', 'macro', 'lost', 'none'])
+  // In the same minute the seconds say nothing: the order given stays.
+  const at = (key: string, start: string) => ({ key, runs: [{ state: 'ran', start, end: null } satisfies NightRun] })
+  expect(byFirstRun([at('parent', '2026-12-21T23:10:40Z'), at('child', '2026-12-21T23:10:00Z'), at('before', '2026-12-21T23:09:59Z')]).map(row => row.key)).toEqual(['before', 'parent', 'child'])
   expect(lastRun(macro.runs)?.start).toBe('2026-12-22T06:15:00Z')
   expect(lastRun([])).toBeNull()
 })

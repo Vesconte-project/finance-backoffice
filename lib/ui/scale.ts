@@ -110,9 +110,9 @@ export function placeRun(run: NightRun, scale: TimeScale): PlacedRun | null {
   return { left, width: Math.min(1, share(end)) - left }
 }
 
-/** Rows by their first run. Rows without a readable time go last, in the order they came. */
+/** Rows by the minute of their first run. In the same minute, and without a readable time, they stay in the order they came. */
 export function byFirstRun<Row extends { runs: readonly NightRun[] }>(rows: readonly Row[]): Row[] {
-  const first = (row: Row) => Math.min(...row.runs.map(run => instant(run.start) ?? Infinity))
+  const first = (row: Row) => Math.floor(Math.min(...row.runs.map(run => instant(run.start) ?? Infinity)) / 60_000)
   return rows.map(row => ({ row, start: first(row) })).sort((a, b) => (a.start === b.start ? 0 : a.start - b.start)).map(({ row }) => row)
 }
 
