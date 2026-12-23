@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCan } from '@/components/admin/AdminPermissions'
 import Button from '@/components/ui/Button'
 import ConfirmDialog, { type ConfirmOutcome } from '@/components/ui/ConfirmDialog'
+import { TextLink } from '@/components/ui/LinkButton'
 import { writeOperation } from '@/lib/admin-api/client'
 import { changedSearch } from '@/lib/ui/url'
 import { forgetRequest, keepRequest, type SentRequest } from '@/lib/universe/follow'
@@ -43,6 +44,8 @@ async function reject({ registryKey, body }: Rejection, updatedAt: string, readA
 export default function RejectTicker({ rejection, updatedAt, readAt, permission, environment, now }: RejectTickerProps) {
   const allowed = useCan()('tickers.remove')
   const [asked, setAsked] = useState<string | null>(null)
+  // The question was closed without knowing if the request arrived.
+  const [lost, setLost] = useState(false)
   const [reading, startReading] = useTransition()
   const router = useRouter(), pathname = usePathname(), search = useSearchParams()
   if (!allowed || 'refused' in rejection) {
@@ -53,11 +56,14 @@ export default function RejectTicker({ rejection, updatedAt, readAt, permission,
   }
   const { ticker, listing, registryKey } = rejection
   const followHref = `${pathname}${changedSearch(search.toString(), { follow: registryKey })}`
+  // The followed request says it from here on.
+  if (lost && search.getAll('follow').includes(registryKey)) setLost(false)
   return <>
     <Button pending={reading} pendingLabel="Reading" onClick={() => {
       setAsked(now)
       startReading(() => router.refresh())
     }}>Reject ticker</Button>
+    {lost ? <p className={styles.why} role="status">We don&apos;t know if it was sent. <TextLink href={followHref}>Read the registry</TextLink></p> : null}
     <ConfirmDialog
       open={asked !== null && asked !== now} title={`Reject ${ticker} (${listing})?`} target={`${ticker}, ${listing}`} environment={environment}
       effect="This marks the ticker as rejected in the registry."
@@ -65,6 +71,7 @@ export default function RejectTicker({ rejection, updatedAt, readAt, permission,
       confirmLabel={`Reject ${ticker}`} onConfirm={() => reject(rejection, updatedAt, readAt)} check={{ href: followHref, label: 'Read the registry' }}
       onClose={reason => {
         setAsked(null)
+        if (reason === 'unknown') setLost(true)
         if (reason === 'accepted') router.push(followHref)
       }}
     />

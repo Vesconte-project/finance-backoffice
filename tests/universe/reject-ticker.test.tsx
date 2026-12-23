@@ -100,6 +100,9 @@ test('a lost answer is not a failure, is not sent again and can still be followe
     expect(screen.getByRole('link', { name: 'Read the registry' }).getAttribute('href')).toContain('follow=ARM')
     expect(calls).toHaveLength(1)
     expect(parseRequest(keptRequest(KEY), KEY)?.answered).toBe(false)
+    await user.click(button('Close'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Read the registry' }).getAttribute('href')).toContain('follow=ARM')
     cleanup(); calls = []; refresh.mockClear(); sessionStorage.clear()
   }
 })

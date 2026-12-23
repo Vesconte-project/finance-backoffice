@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import MissingValue from '@/components/ui/MissingValue'
 import StatusBadge from '@/components/ui/StatusBadge'
 import type { Column } from '@/components/ui/table-view'
@@ -5,13 +6,16 @@ import type { Candidate } from '@/lib/universe/onboarding'
 import { SelectTicker } from './OnboardingSelection'
 import styles from './Universe.module.css'
 
+// A long code takes another line between its words.
+const wordsOf = (code: string) => code.split(/(?<=[_:])/).map((part, index) => <Fragment key={index}>{index ? <wbr /> : null}{part}</Fragment>)
+
 export function CandidateState({ state }: { state: Candidate['state'] }) {
   if (typeof state === 'object' && 'registry' in state) return state.registry
   switch (state) {
     case 'ready': return 'Ready to add'
     case 'tracked': return 'Already tracked'
     case 'no_region': return <MissingValue reason="not_recorded" label="Region not recorded" />
-    default: return state.blocked ? <span className={`${styles.mono} ${styles.whole}`}>{state.blocked}</span> : <StatusBadge status="unknown" label="Can't be added" />
+    default: return state.blocked ? <span className={`${styles.mono} ${styles.whole}`}>{wordsOf(state.blocked)}</span> : <StatusBadge status="unknown" label="Can't be added" />
   }
 }
 

@@ -94,6 +94,12 @@ test('nothing is searched before there is something to search', async () => {
   expect(calls).toEqual([])
 })
 
+test('a long code breaks between its words', async () => {
+  answers[PREVIEW] = json(preview([found('ARM', { is_onboardable: false, not_onboardable_reason: 'provider_symbol_unresolved' })]))
+  expect(await show({ q: 'a' })).toContain('provider_symbol_unresolved')
+  expect(document.querySelector('td [class*="whole"]')?.innerHTML).toBe('provider_<wbr>symbol_<wbr>unresolved')
+})
+
 test('no match is not said to be proof, and each failure has its own words', async () => {
   answers[PREVIEW] = json(preview([], 'no_canonical_identity_match'))
   expect(await show({ q: 'a' })).toContain("The search also returns nothing when its source can't be read.")
@@ -277,7 +283,13 @@ test('the page that is read again does not take away the question or a lost answ
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(document.body.textContent).toContain('0 of 60 selected')
   expect(button('Onboard').disabled).toBe(true)
+  expect(document.body.textContent).toContain("We don't know if the request for ARM was sent.")
+  expect(screen.getByRole('link', { name: 'Read the registry' }).getAttribute('href')).toBe('/universe/onboarding?q=a&follow=ARM%7Cus%7CNASDAQ')
   expect(sent).toHaveLength(1)
+  // The followed request says it from here on.
+  window.history.replaceState(null, '', '/universe/onboarding?q=a&follow=ARM%7Cus%7CNASDAQ')
+  await again()
+  expect(document.body.textContent).not.toContain('the request for ARM')
 })
 
 test('an answer that is not known is not taken for a request that was accepted', async () => {

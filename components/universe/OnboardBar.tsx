@@ -66,6 +66,8 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
   const [nothing, setNothing] = useState<string | null>(null)
   // The open question. The page can be read again under it, and that one has no check.
   const [open, setOpen] = useState<Asked | null>(null)
+  // A question that was closed without knowing if its request arrived.
+  const [lost, setLost] = useState<readonly Target[] | null>(null)
   // Read when the dialog closes, which is before this renders again.
   const unsent = useRef<string | null>(null)
   const keys = keysOf(targets)
@@ -82,6 +84,7 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
   if (!open && judged && question) {
     setOpen({ judged, question, followHref: `${PATH}${changedSearch(search.toString(), { [FOLLOW_PARAM]: keysOf(judged.verdict.send), [CHECK_PARAM]: null })}` })
   }
+  if (lost && same(search.getAll(FOLLOW_PARAM), keysOf(lost))) setLost(null)
   const many = targets.length > 1, mixed = !isOneListing(targets)
   const missing = targets.length && !can(many ? MANY : ONE) ? (many ? permissions.many : permissions.one) : null
 
@@ -92,6 +95,7 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
         {mixed ? <p>Choose one exchange at a time</p> : null}
         {missing ? <p>Needs <span className={styles.mono}>{missing}</span></p> : null}
         {nothing ? <p>{nothing}</p> : null}
+        {lost ? <p>{`We don't know if the request for ${lost.length > 1 ? `${lost.length} tickers` : lost[0].ticker} was sent.`} <TextLink href={`${PATH}${changedSearch(search.toString(), { [FOLLOW_PARAM]: keysOf(lost), [CHECK_PARAM]: null })}`}>Read the registry</TextLink></p> : null}
         {failed ? <p><UnreadText name="The registry" failure={failed.failure ?? { state: 'unavailable' }} /></p> : null}
         {judged?.verdict.blocked.length ? <ul className={styles.blocked}>
           {judged.verdict.active.length ? <li>{`${judged.verdict.active.length} already active, not included.`}</li> : null}
@@ -119,7 +123,7 @@ export default function OnboardBar({ check, permissions, environment, now }: Onb
         if (reason === 'cancelled') return select(targets.filter(target => !open.judged.verdict.active.includes(target)))
         // They may be on their way, so they are not left ready to be sent again.
         select([])
-        if (reason !== 'accepted') return
+        if (reason !== 'accepted') return setLost(open.judged.verdict.send)
         if (unsent.current) setNothing(unsent.current)
         else router.push(open.followHref)
       }}
