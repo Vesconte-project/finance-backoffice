@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useCan } from '@/components/admin/AdminPermissions'
 import Button from '@/components/ui/Button'
-import ConfirmDialog, { waitSentence, type ConfirmCloseReason, type ConfirmOutcome } from '@/components/ui/ConfirmDialog'
+import ConfirmDialog, { type ConfirmCloseReason, type ConfirmOutcome } from '@/components/ui/ConfirmDialog'
 import FactList from '@/components/ui/FactList'
 import LinkButton from '@/components/ui/LinkButton'
 import PromptPanel from '@/components/ui/PromptPanel'
@@ -13,6 +13,7 @@ import SidePanel from '@/components/ui/SidePanel'
 import TextField from '@/components/ui/TextField'
 import { AdminRequestError, writeOperation } from '@/lib/admin-api/client'
 import { describeDryRun, DOMAIN_OPTIONS, dryRunBody, dryRunErrors, dryRunHref, isComplete, readDryRun, REGION_OPTIONS, TARGET_OPTIONS, type DryRunValues } from '@/lib/data/dry-run'
+import { waitText } from '@/lib/ui/unread'
 import { useUrlParams } from '@/lib/ui/use-url-params'
 import { DRY_RUN_PERMISSION } from './DryRunLink'
 import styles from './Data.module.css'
@@ -134,7 +135,7 @@ function refusal({ state, statusCode, message, retryAfter }: AdminRequestError):
   if (state === 'unauthorized') return { outcome: 'failed', message: 'Your session ended. Sign in again.' }
   // The backend refused the session, which the sign-in would not change.
   if (statusCode === 401) return { outcome: 'refused', message: 'The backend did not accept your session. Nothing was sent.' }
-  if (state === 'rate-limited') return { outcome: 'refused', message: retryAfter === null ? 'Wait a minute.' : waitSentence(retryAfter), retryAfter: retryAfter ?? 60 }
+  if (state === 'rate-limited') return { outcome: 'refused', message: `${waitText(retryAfter, retryAfter !== 0)}.`, retryAfter: retryAfter ?? 60 }
   if (state === 'forbidden') return { outcome: 'refused', message: 'You can’t start a dry run. Ask the owner for this permission.', code: DRY_RUN_PERMISSION }
   if (statusCode === 410) return { outcome: 'refused', message: 'This domain can’t be repaired here.' }
   if (state === 'not-found') return { outcome: 'refused', message: 'This backend does not take dry runs.' }

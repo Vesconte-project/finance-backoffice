@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { waitText } from '@/lib/ui/unread'
+import { useWait } from '@/lib/ui/use-wait'
 import Button from './Button'
 import FactList, { type Fact } from './FactList'
 import Icon from './Icon'
@@ -67,31 +69,21 @@ type ConfirmDialogProps = {
 
 type Phase = { name: 'ready' } | { name: 'sending' } | { name: 'lost' } | { name: 'failed' | 'refused'; message: string; code?: string }
 
-type Wait = { until: number | null }
-
-export const waitSentence = (seconds: number) => `Wait ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`
+type Hold = { seconds: number; until: number }
 
 /** Confirms one write. Closed, it renders nothing, so each opening starts clean. */
 export default function ConfirmDialog({ open, ...props }: ConfirmDialogProps) {
-  // Here, because it lasts longer than one opening. `until` is null once the wait is over.
-  const [wait, setWait] = useState<Wait | null>(null)
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
-  /** Null forgets it: another request goes out. */
-  function hold(seconds: number | null) {
-    clearTimeout(timer.current)
-    if (seconds === null) return setWait(null)
-    setWait({ until: Date.now() + seconds * 1000 })
-    timer.current = setTimeout(() => setWait({ until: null }), seconds * 1000)
-  }
-  return open ? <OpenDialog {...props} wait={wait} onWait={hold} /> : null
+  // Here, because it lasts longer than one opening.
+  const [hold, setHold] = useState<Hold | null>(null)
+  const waiting = useWait(hold?.seconds ?? 0, hold)
+  return open ? <OpenDialog {...props} hold={hold} waiting={waiting} onHold={setHold} /> : null
 }
 
 function OpenDialog({
   title, target, effect, effectLabel = 'Effect', details = [], result, environment, unknowns = [], warnings = [],
   alternatives = [], typed, note, confirmLabel, onConfirm, onClose, check,
-  lostText = 'Check the list before you send it again.', timeoutSeconds = 60, wait, onWait,
-}: Omit<ConfirmDialogProps, 'open'> & { wait: Wait | null; onWait: (seconds: number | null) => void }) {
+  lostText = 'Check the list before you send it again.', timeoutSeconds = 60, hold, waiting, onHold,
+}: Omit<ConfirmDialogProps, 'open'> & { hold: Hold | null; waiting: boolean; /** Null forgets it: another request goes out. */ onHold: (hold: Hold | null) => void }) {
   const titleId = useId()
   const reasonId = useId()
   const cancel = useRef<HTMLButtonElement>(null)
@@ -102,8 +94,7 @@ function OpenDialog({
   const [phase, setPhase] = useState<Phase>({ name: 'ready' })
   const [word, setWord] = useState('')
   // The wait of an earlier opening, as it was when this one opened.
-  const [left] = useState(() => (wait?.until ? Math.max(1, Math.ceil((wait.until - Date.now()) / 1000)) : null))
-  const waiting = typeof wait?.until === 'number'
+  const [left] = useState(() => (hold && waiting ? Math.max(1, Math.ceil((hold.until - Date.now()) / 1000)) : null))
   const sending = phase.name === 'sending'
   const lost = phase.name === 'lost'
   const matches = typed === undefined || word === typed
@@ -127,7 +118,7 @@ function OpenDialog({
     if (outcome.outcome === 'accepted') return onClose('accepted')
     if (outcome.outcome === 'failed' || outcome.outcome === 'refused') {
       inFlight.current = false
-      if (outcome.outcome === 'refused' && outcome.retryAfter) onWait(outcome.retryAfter)
+      if (outcome.outcome === 'refused' && outcome.retryAfter) onHold({ seconds: outcome.retryAfter, until: Date.now() + outcome.retryAfter * 1000 })
       setPhase({ name: outcome.outcome, message: outcome.message, code: outcome.code })
       return
     }
@@ -141,7 +132,7 @@ function OpenDialog({
     if (inFlight.current || !matches || waiting) return
     // A ref, because a second click can arrive before the state is painted.
     inFlight.current = true
-    onWait(null)
+    onHold(null)
     setPhase({ name: 'sending' })
     timer.current = setTimeout(() => { if (mounted.current) setPhase({ name: 'lost' }) }, timeoutSeconds * 1000)
     let outcome: ConfirmOutcome
@@ -159,7 +150,7 @@ function OpenDialog({
   }
 
   const refused = phase.name === 'failed' || phase.name === 'refused' ? phase
-    : phase.name === 'ready' && left !== null ? { name: 'refused' as const, message: waitSentence(left), code: undefined } : null
+    : phase.name === 'ready' && left !== null ? { name: 'refused' as const, message: `${waitText(left, true)}.`, code: undefined } : null
 
   const facts: Fact[] = [
     { label: 'Target', value: target },
@@ -190,7 +181,7 @@ function OpenDialog({
           ))}
           <div role="alert">
             {refused ? (
-              <Note title={refused.name === 'failed' ? 'It was not sent' : 'The request was refused'} description={wait?.until === null ? 'You can try again.' : refused.message} code={refused.code} id={reasonId}>
+              <Note title={refused.name === 'failed' ? 'It was not sent' : 'The request was refused'} description={hold && !waiting ? `${waitText(null, false)}.` : refused.message} code={refused.code} id={reasonId}>
                 <StatusMark mark={refused.name} />
               </Note>
             ) : null}
