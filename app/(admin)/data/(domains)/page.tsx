@@ -1,10 +1,12 @@
 import { ShellData } from '@/components/shell/ShellContext'
+import MissingValue from '@/components/ui/MissingValue'
 import PageSection from '@/components/ui/PageSection'
 import PromptPanel from '@/components/ui/PromptPanel'
 import ReadAgain from '@/components/ui/ReadAgain'
 import Timestamp from '@/components/ui/Timestamp'
 import Unread from '@/components/ui/Unread'
 import WaitAndRead from '@/components/ui/WaitAndRead'
+import Cuts, { cutPanels } from '@/components/data/Cuts'
 import DataFrame from '@/components/data/DataFrame'
 import DomainTable from '@/components/data/DomainTable'
 import { TableFilterField } from '@/components/data/PagedTable'
@@ -18,11 +20,13 @@ import styles from '@/components/data/Data.module.css'
 import { requireAdminUser } from '@/lib/admin-auth'
 import { parseCoverage } from '@/lib/answers/data-control-coverage'
 import { DUPLICATES_QUERY, parseDomains, parseDuplicates } from '@/lib/data/domains'
+import { needsAttention } from '@/lib/data/history-cut-view'
 import { dayText } from '@/lib/data/names'
 import { parseQuality } from '@/lib/data/quality'
 import { everythingZero, scorecardWarning } from '@/lib/data/quality-view'
 import { readState } from '@/lib/ops/read'
 import { answerSource } from '@/lib/ops/sources'
+import { environmentName } from '@/lib/ui/environment'
 import { waitsOf } from '@/lib/ui/unread'
 
 export default async function DomainsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -41,8 +45,22 @@ export default async function DomainsPage({ searchParams }: { searchParams: Prom
   const scorecard = served && scorecardWarning(served.scorecard)
   const allZero = served && domains.state === 'ok' && everythingZero(served, domains.data)
 
+  const cuts = served?.cuts.state === 'read' ? served.cuts : null
+  // First while something waits for the owner, and among the quiet parts otherwise.
+  const cutsFirst = cuts?.data.some(cut => needsAttention(cut, now))
+  const cutSection = (
+    <PageSection key="cuts" title="Cut histories" note={readAt}>
+      {served?.cuts.state === 'not_served' ? <MissingValue reason="not_available" label="Not on this backend yet" /> : (
+        <QualityPart name="Cut histories" reading={quality} section={({ cuts }) => cuts}>{data => <Cuts cuts={data} partial={cuts?.part !== null} now={now} />}</QualityPart>
+      )}
+    </PageSection>
+  )
+
   return (
-    <DataFrame panels={sessions ? sessionPanels({ coverage: sessions, settled: served?.settled.state === 'read' ? served.settled.data : null, now }) : {}}>
+    <DataFrame panels={{
+      ...(sessions ? sessionPanels({ coverage: sessions, settled: served?.settled.state === 'read' ? served.settled.data : null, now }) : {}),
+      ...(cuts && served ? cutPanels(cuts.data, { environment: environmentName(), readAt: served.generatedAt, now }) : {}),
+    }}>
       <ShellData sources={[answerSource('quality', 'Quality', quality), answerSource('domains', 'Domains', domains), answerSource('coverage', 'Coverage', coverage)]} />
       <WaitAndRead readings={[quality, domains, coverage]} />
       {allZero || scorecard ? (
@@ -59,6 +77,7 @@ export default async function DomainsPage({ searchParams }: { searchParams: Prom
           <div className={styles.again}><ReadAgain waits={waitsOf([quality, domains, coverage, duplicates])} /></div>
         </div>
         <div className={styles.main}>
+          {cutsFirst ? cutSection : null}
           <PageSection title="Rows per day" note={readAt}>
             <QualityPart name="Rows per day" reading={quality} section={({ prices }) => prices}>{days => <PriceDays days={days} now={now} />}</QualityPart>
           </PageSection>
@@ -75,6 +94,7 @@ export default async function DomainsPage({ searchParams }: { searchParams: Prom
           <PageSection title="Active tickers with a price" note={readAt}>
             <QualityPart name="Active tickers with a price" reading={quality} section={({ settled }) => settled}>{data => <SettledTable settled={data} now={now} />}</QualityPart>
           </PageSection>
+          {cutsFirst ? null : cutSection}
           <PageSection title="Domains" note={domains.state === 'ok' ? <>Read <Timestamp value={now} format="time" now={now} /></> : null}>
             {domains.state === 'ok' ? <DomainTable rows={domains.data} coverage={coverage} now={now} /> : <Unread name="Domains" reading={domains} />}
           </PageSection>

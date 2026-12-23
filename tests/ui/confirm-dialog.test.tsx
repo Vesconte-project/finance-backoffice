@@ -229,3 +229,36 @@ test('a failure that was answered stays a failure after the time limit', async (
   expect(screen.getByText('It was not sent')).toBeTruthy()
   expect(screen.queryByText("We don't know if it was sent")).toBeNull()
 })
+
+test('a reason is asked for, counted and given without the spaces around it', async () => {
+  const onConfirm = vi.fn(async (): Promise<ConfirmOutcome> => ({ outcome: 'accepted' }))
+  render(<Page reason={{ limit: 20, note: 'It stays in the audit log.' }} typed="AF.PA" onConfirm={onConfirm} />)
+  const user = await open(), reason = screen.getByLabelText<HTMLTextAreaElement>('Reason')
+  expect(document.activeElement).toBe(reason)
+  await user.type(screen.getByLabelText('Type AF.PA to confirm'), 'AF.PA')
+  expect(button('Start dry run').disabled).toBe(true)
+  await user.type(reason, '   ')
+  expect(button('Start dry run').disabled).toBe(true)
+  await user.type(reason, 'x'.repeat(21))
+  expect(reason.getAttribute('aria-invalid')).toBe('true')
+  expect(screen.getByText('Use 20 characters or fewer.')).toBeTruthy()
+  expect(button('Start dry run').disabled).toBe(true)
+  await user.clear(reason)
+  await user.type(reason, ' Checked. ')
+  expect(screen.getByText('8 of 20')).toBeTruthy()
+  await user.click(button('Start dry run'))
+  expect(onConfirm).toHaveBeenCalledExactlyOnceWith('Checked.')
+})
+
+test('the answer of a refused request is brought into view, which the text before it can fill', async () => {
+  const seen = vi.fn(function (this: Element) { return this.textContent })
+  Element.prototype.scrollIntoView = seen
+  try {
+    render(<Page onConfirm={async () => ({ outcome: 'refused', message: 'The plan changed.' })} />)
+    const user = await open()
+    expect(seen).not.toHaveBeenCalled()
+    await user.click(button('Start dry run'))
+    await screen.findByText('The plan changed.')
+    expect(seen).toHaveReturnedWith(expect.stringContaining('The plan changed.'))
+  } finally { Reflect.deleteProperty(Element.prototype, 'scrollIntoView') }
+})

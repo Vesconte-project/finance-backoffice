@@ -1,6 +1,7 @@
 import { isRepairableDomain, jobRows, parseDataOpsJob, type DataOpsJob } from '../data-ops-jobs'
 import { jobDomainName, regionName, type Name } from '../ops/names'
 import { asRecord } from '../payload'
+import { restoreErrorText } from './history-cut-view'
 import { elapsedSeconds, type Clock } from '../ui/format'
 import type { StatusView } from '../ui/status'
 import { dayText } from './names'
@@ -9,7 +10,9 @@ import { dayText } from './names'
 
 export const JOBS_LIMIT = 300
 
-export const jobView = ({ status }: DataOpsJob): StatusView => status === 'completed' ? { status: 'normal', label: 'Completed' } : { status }
+/** The decision comes before the state: a rejection never ran, and without its decision a restoration that ended could be one. */
+export const jobView = ({ status, decision, errorKind }: DataOpsJob): StatusView => decision === 'reject' ? { status: 'refused', label: 'Rejected' }
+  : (decision === 'not_known' && status === 'completed') || (decision !== null && status === 'failed' && errorKind === 'no_answer') ? { status: 'unknown' } : status === 'completed' ? { status: 'normal', label: 'Completed' } : { status }
 
 export const domainOf = ({ domain }: DataOpsJob): Name | null => domain === null ? null : jobDomainName(domain)
 
@@ -35,6 +38,7 @@ const isSeries = ({ analysisType, scope }: DataOpsJob) => analysisType === 'data
 export function modeOf(job: DataOpsJob): string | null {
   if (job.dryRun) return 'Dry run'
   if (isSeries(job)) return 'Series update'
+  if (job.decision !== null) return 'Restore history'
   if (job.dryRun === null) return null
   return job.mode === 'wipe_rebuild' ? 'Delete and reload' : 'Fetch again'
 }
@@ -44,9 +48,15 @@ export const tookSeconds = ({ status, startedAt, finishedAt }: DataOpsJob, now: 
 
 /** A failed job whose worker may go on. One that received no data has ended. */
 export const mayStillRun = ({ status, errorKind }: DataOpsJob): boolean => status === 'failed' && errorKind !== 'no_data'
+/** Of a cut history. Its result is on the data page, by ticker. */
+export const cutOf = ({ decision, scope }: DataOpsJob): string | null => decision === null ? null : scope?.ticker ?? null
 
 export function jobSentence(job: DataOpsJob): string {
   if (job.suspended) return `No data was loaded. ${(job.scope?.type === 'ticker' && job.scope.ticker) || 'The ticker'} is suspended.`
+  if (job.decision === 'reject') return 'The restoration was rejected. This job never ran.'
+  if (job.decision !== null && job.status === 'failed') return job.errorKind === 'no_answer' ? 'We don’t know how this restoration ended.' : 'The restoration failed.'
+  if (job.decision === 'approve' && job.status === 'completed') return 'The job ended. This does not say that the prices were restored.'
+  if (job.decision === 'not_known' && job.status === 'completed') return 'We don’t know if this was approved or rejected.'
   if (job.status === 'failed') return `See what this job covers.${mayStillRun(job) ? ' The first attempt may still be running.' : ''}`
   if (job.status === 'queued' || job.status === 'running') return 'This job has not finished.'
   return (job.status === 'completed' && jobRows(job).note) || 'The state of this job is not known.'
@@ -63,9 +73,12 @@ export function withoutDataText(job: DataOpsJob): string | null {
 }
 
 /** What is known of a failed job before the words of its error. */
-export function failureLines({ status, errorKind, rowsDeleted }: DataOpsJob): string[] {
+export function failureLines({ status, errorKind, errorMessage, rowsDeleted, decision }: DataOpsJob): string[] {
   if (status !== 'failed') return []
+  // The code is the first word of the error, and has words only for a restoration.
+  const restoration = decision === null ? null : restoreErrorText(errorMessage?.split(':')[0] ?? '')
   return [
+    ...(restoration ? [restoration] : []),
     ...(errorKind === 'no_data' ? ['No data was received.'] : []),
     ...(rowsDeleted ? [`${count(rowsDeleted)} ${rowsDeleted === 1 ? 'row was' : 'rows were'} deleted before this failed.`] : []),
   ]
@@ -76,13 +89,13 @@ export const workerNote = ({ status, errorKind }: DataOpsJob): string | null => 
 export const hasError = ({ status, errorKind, errorMessage, errorWithheld }: DataOpsJob & { errorWithheld?: boolean }): boolean => status === 'failed' || ((errorMessage !== null || errorWithheld === true) && errorKind !== 'no_answer')
 
 /** The parts of a write that ended. Null when there are none to speak of: a dry run, or a write that did not end. */
-export function jobParts({ dryRun, status, preview, partsDone }: DataOpsJob): { done: number | null; all: number | null } | null {
-  if (dryRun !== false || (status !== 'completed' && preview === null && partsDone === null)) return null
+export function jobParts({ dryRun, status, preview, partsDone, decision }: DataOpsJob): { done: number | null; all: number | null } | null {
+  if (decision !== null || dryRun !== false || (status !== 'completed' && preview === null && partsDone === null)) return null
   return { done: partsDone, all: preview?.parts ?? null }
 }
 
 /** Whether the form can ask for the same settings without writing. */
-export const canDryRun = (job: DataOpsJob): boolean => isRepairableDomain(job.domain) && job.mode !== 'wipe_rebuild' && !isSeries(job)
+export const canDryRun = (job: DataOpsJob): boolean => isRepairableDomain(job.domain) && job.decision === null && job.mode !== 'wipe_rebuild' && !isSeries(job)
 
 /** The form asks for the dates that the job does not have. */
 export const needsDates = (job: DataOpsJob): boolean => canDryRun(job) && !(job.scope?.startDate && job.scope.endDate)

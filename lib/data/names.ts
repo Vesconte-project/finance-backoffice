@@ -35,3 +35,13 @@ export const dayText = (now: Clock) => (date: string): string => {
   const read = formatTimestamp(date, { format: 'day', now })
   return read.state === 'ok' ? read.text : date
 }
+
+/** One day with its year. */
+export const yearDayText = (date: string): string => `${dayText(date)(date)}, ${date.slice(0, 4)}`
+
+/** Always with the year, once when it is the same. */
+export function rangeText(from: string, to: string): string {
+  // Read from its own year, a day leaves the year out.
+  const day = (date: string) => dayText(date)(date), year = (date: string) => date.slice(0, 4)
+  return `${day(from)}${year(from) === year(to) ? '' : `, ${year(from)}`} to ${day(to)}, ${year(to)}`
+}

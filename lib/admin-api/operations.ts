@@ -1,7 +1,7 @@
 import { REPAIR_MODES, REPAIR_SCOPES, REPAIRABLE_DOMAINS, scopeRefusal } from '../data-ops-jobs'
 import { REGIONS } from '../ops/names'
 import {
-  AdminInputError, choice, date, exchange, flag, identifier, instant, integer, list, listedTicker, month, object, oneOf,
+  AdminInputError, choice, date, digest, exchange, flag, identifier, instant, integer, list, listedTicker, month, object, oneOf,
   onlyTrue, prose, region, registryTicker, repeated, requestRegion, required, string, symbol, text, uuid, type BodyOf, type Param, type Shape,
 } from './input'
 
@@ -115,6 +115,10 @@ export const OPERATIONS = {
       const refusal = scopeRefusal(scope)
       if (refusal) throw new AdminInputError(refusal)
     })),
+  } }),
+  // The one write of prices from here: it names the exact plan that was read.
+  'data-ops.history-restorations.decide': write('/v1/admin/analyst/data-ops/history-restorations', { answer: ['job_id', 'symbol', 'plan_digest', 'decision', 'attempt', 'status'], body: {
+    symbol: required(string(registryTicker)), plan_digest: required(string(digest)), decision: required(choice('approve', 'reject')), reason: required(string(prose(500))),
   } }),
 
   'entities.resolve': read('/v1/admin/entities/resolve', { query: { symbol: required(symbol) } }),

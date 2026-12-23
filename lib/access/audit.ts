@@ -26,6 +26,7 @@ export type AuditPage = {
 const WRITE = {
   job_id: /^dataops-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, ticker: /^[A-Z0-9][A-Z0-9.\-]{0,15}$/, region: /^[a-z][a-z0-9_-]{0,31}$/, exchange: /^[A-Z0-9][A-Z0-9 ._-]{0,31}$/,
   domain: /^[a-z][a-z-]{0,31}$/, mode: /^[a-z][a-z_]{0,31}$/, scope: /^[a-z][a-z_]{0,31}$/,
+  plan_digest: /^[0-9a-f]{64}$/, decision: /^(?:approve|reject)$/,
 }
 export type WriteTarget = Record<keyof typeof WRITE, string | null> & { dry_run: boolean | null; tickers: number | null }
 
@@ -38,7 +39,7 @@ function readTarget(value: unknown): AuditItem['target'] {
       if (said !== null && !WRITE[name].test(said)) throw new MalformedAnswer('Not a value of a write.')
       return said
     }
-    return { job_id: word('job_id'), ticker: word('ticker'), region: word('region'), exchange: word('exchange'), domain: word('domain'), mode: word('mode'), scope: word('scope'),
+    return { job_id: word('job_id'), ticker: word('ticker'), region: word('region'), exchange: word('exchange'), domain: word('domain'), mode: word('mode'), scope: word('scope'), plan_digest: word('plan_digest'), decision: word('decision'),
       dry_run: absent(flag)(target.dry_run), tickers: absent(count)(target.tickers) }
   } catch { return 'not_readable' }
 }
@@ -61,9 +62,12 @@ export function parseAudit(payload: unknown): AuditPage {
     allowed_filter: oneOf('none', 'writes', 'all')(page.allowed_filter), denied_filter: oneOf('administrators', 'all')(page.denied_filter), not_included: list(text)(page.not_included) }
 }
 
+/** Its reason is what the person typed. The request beside it has the ticker and the plan. */
+export const RESTORATION_DECIDED = 'history_restoration.decided'
 const EVENTS = new Map([
   ['access.denied', 'Request refused'], ['access.allowed', 'Request allowed'], ['account.read', 'Account page requested'], ['ticker.read', 'Ticker data requested'], ['write.requested', 'Write requested'], ['role.created', 'Role created'],
   ['grant.created', 'Access granted'], ['grant.revoked', 'Access revoked'], ['research.plan.provisioned', 'Plan set'], ['internal.plan.renewed', 'Internal plan renewed'], ['internal.plan.revoked', 'Internal plan removed'],
+  [RESTORATION_DECIDED, 'Restoration decided'],
 ])
 /** Null for an event this page does not know: its own name is shown. */
 export const eventName = (event: string): string | null => EVENTS.get(event) ?? null
@@ -81,15 +85,16 @@ export const writeOf = ({ event, target }: AuditItem): WriteTarget | null => eve
 
 const SCOPES = new Map([['whole_domain', 'every active ticker'], ['date_range', 'every active ticker']])
 /** `Prices, MC.PA, dry run`. */
-function writeText({ job_id: job, ticker, tickers, region, domain, scope, dry_run: dry }: WriteTarget): string {
+function writeText({ job_id: job, ticker, tickers, region, domain, scope, dry_run: dry, decision }: WriteTarget): string {
   const many = tickers === null ? null : `${tickers} ${tickers === 1 ? 'ticker' : 'tickers'}`
   const about = ticker ?? many ?? regionName(region)?.text ?? SCOPES.get(scope ?? '') ?? (job && `job ${shortId(job)}`)
-  return [domain && jobDomainName(domain).text, about, dry ? 'dry run' : null].filter(Boolean).join(', ')
+  return [domain && jobDomainName(domain).text, about, dry ? 'dry run' : null, decision].filter(Boolean).join(', ')
 }
 
 const WRITES = new Map([
   ['POST /v1/admin/tickers/request', 'Ticker request'], ['POST /v1/admin/tickers/backfill-bulk', 'Onboarding'], ['POST /v1/admin/tickers/remove', 'Ticker removal'],
   ['POST /v1/admin/analyst/data-ops/rebuild-jobs', 'Data job'], ['POST /v1/admin/analyst/data-ops/rebuild-jobs/{job_id}/retry', 'Data job repeat'],
+  ['POST /v1/admin/analyst/data-ops/history-restorations', 'History restoration'],
 ])
 
 export function targetOf({ event, permission, role_key: role, subject_user_id: subject, reason, target }: AuditItem): Target {

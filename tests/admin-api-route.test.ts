@@ -54,6 +54,7 @@ const INPUT: Partial<Record<OperationId, { path?: string; body?: unknown }>> = {
   'resource-access': { body: { resource_type: 'ai_run', resource_id: 'one', reason: 'Fixture' } },
   'data-ops.coverage': { path: '?domain=market&entity_key=SPY' },
   'data-ops.jobs.detail': { path: '/job-1' },
+  'data-ops.history-restorations.decide': { body: { symbol: 'AF.PA', plan_digest: 'a'.repeat(64), decision: 'approve', reason: 'Checked.' } },
   'data-ops.jobs.create': { body: { domain: 'market', mode: 'rebuild_from_start_date', dry_run: true, scope: { scope_type: 'ticker', ticker: 'SPY', start_date: '2026-01-02', end_date: '2026-01-02' } } },
   'entities.resolve': { path: '?symbol=SPY' },
   'tickers.onboarding-preview': { path: '?q=spy' },
@@ -83,6 +84,7 @@ const TARGETS: Record<OperationId, string> = {
   'data-ops.jobs.list': 'GET /v1/admin/analyst/data-ops/rebuild-jobs',
   'data-ops.jobs.detail': 'GET /v1/admin/analyst/data-ops/rebuild-jobs/job-1',
   'data-ops.jobs.create': 'POST /v1/admin/analyst/data-ops/rebuild-jobs',
+  'data-ops.history-restorations.decide': 'POST /v1/admin/analyst/data-ops/history-restorations',
   'data-ops.duplicates': 'GET /v1/admin/analyst/data-ops/duplicates',
   'entities.resolve': 'GET /v1/admin/entities/resolve?symbol=SPY',
   'entity-layer.tail': 'GET /v1/admin/analyst/entity-layer/tail',
@@ -344,6 +346,15 @@ test('a repair is a dry run with its scope and dates, and never wipes', async ()
   assert.equal((await post('data-ops.jobs.retry/job-1')).status, 404)
 })
 
+test('a decision about a cut history names one plan, one answer and why', async () => {
+  const decision = { symbol: 'AF.PA', plan_digest: 'a'.repeat(64), decision: 'approve', reason: 'Checked against\nthe filing.' }
+  for (const changed of [{ symbol: '../x' }, { symbol: undefined }, { plan_digest: 'A'.repeat(64) }, { plan_digest: 'a'.repeat(63) }, { plan_digest: undefined }, { decision: 'yes' }, { decision: undefined }, { reason: '  ' }, { reason: 'x'.repeat(501) }, { reason: undefined }, { attempt: 2 }])
+    assert.equal((await post('data-ops.history-restorations.decide', JSON.stringify({ ...decision, ...changed }))).status, 400, JSON.stringify(changed))
+  assert.deepEqual(bodies, [])
+  assert.equal((await post('data-ops.history-restorations.decide', JSON.stringify(decision))).status, 200)
+  assert.deepEqual(bodies, [decision])
+})
+
 test('only the status of the requests is a list, and each value is read', async () => {
   await onServer('tickers.requests?status=active&status=suspended&status=active&region=us')
   assert.equal(calls.at(-1), 'GET /v1/admin/tickers/requests?status=active&status=suspended&region=us')
@@ -398,6 +409,7 @@ const WRITTEN: Partial<Record<OperationId, { sent: Record<string, unknown>; kept
   'tickers.remove': { sent: { validation_reason: PRIVATE }, kept: { ...ENTRY, result: 'scheduled', status: 'pending_removal', removal_flow_run_id: 'run-3' } },
   'tickers.backfill-bulk': { sent: {}, kept: { result: 'scheduled', requested_count: 1, flow_run_id: null, region: 'us' } },
   'data-ops.jobs.create': { sent: { ticker: 'MARKET', analysis_type: 'data_ops_rebuild', error_message: PRIVATE, worker_job_id: 'w', params: { note: PRIVATE }, result: { summary: PRIVATE } }, kept: { job_id: 'dataops-1', status: 'queued' } },
+  'data-ops.history-restorations.decide': { sent: { reason: PRIVATE }, kept: { job_id: 'dataops-1', symbol: 'AF.PA', plan_digest: 'a'.repeat(64), decision: 'approve', attempt: 1, status: 'queued' } },
 }
 
 test.each(ALL.filter(({ operation }) => operation.access === 'write' && !operation.stream))('$id sends the browser only the declared fields of its answer', async item => {

@@ -81,6 +81,11 @@
   margin-top: 9px;
 }
 
+/* An action that shows nothing leaves no space. */
+.actions:empty {
+  display: none;
+}
+
 .section {
   padding: 12px 16px;
   border-bottom: 1px solid var(--line-soft);

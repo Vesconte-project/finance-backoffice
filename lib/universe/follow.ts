@@ -23,17 +23,17 @@ export function watchRequests(watcher: () => void): () => void {
 // What the storage refused to keep. It lasts until the page is loaded again.
 const memory = new Map<string, string>()
 
-function keep(key: string, text: string): void {
+export function keep(key: string, text: string): void {
   memory.delete(key)
   try { sessionStorage.setItem(key, text) } catch { memory.set(key, text) }
   changed()
 }
-function forget(key: string): void {
+export function forget(key: string): void {
   memory.delete(key)
   try { sessionStorage.removeItem(key) } catch { /* nothing was kept */ }
   changed()
 }
-function kept(key: string): string | null {
+export function kept(key: string): string | null {
   const held = memory.get(key)
   if (held !== undefined) return held
   try { return sessionStorage.getItem(key) } catch { return null }

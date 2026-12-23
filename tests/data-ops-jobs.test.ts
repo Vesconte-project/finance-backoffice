@@ -68,6 +68,12 @@ test('rows and parts are the ones of a finished write, and an absent value is no
   assert.deepEqual(parseDataOpsJob(row({ result: output({ preview: { resolved_symbols: [] } }) })).preview?.symbols, [])
 })
 
+test('only a restoration has a decision, and one that does not say it is not known', () => {
+  const decisionOf = (decision: unknown, mode = 'prefix_restore') => parseDataOpsJob(row({ status: 'completed', decision, params: { domain: 'market', mode, dry_run: false, scope: { scope_type: 'ticker', ticker: 'AF.PA' } } })).decision
+  assert.deepEqual([decisionOf('approve'), decisionOf('reject'), decisionOf(null), decisionOf(undefined), decisionOf('maybe')], ['approve', 'reject', 'not_known', 'not_known', 'not_known'])
+  assert.deepEqual([decisionOf(null, 'rebuild_from_start_date'), decisionOf(undefined, 'rebuild_from_start_date')], [null, null])
+})
+
 test('the failed jobs are the ones of the last 8 days, and a cut list may have more', () => {
   const now = new Date('2026-12-10T12:00:00Z')
   const failed = (dates: (string | null)[], limit = 100) => {
