@@ -1,0 +1,80 @@
+.note {
+  margin: 0 0 6px;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.evidence {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.sentence {
+  flex-basis: 100%;
+}
+
+/* Words beside a value in Mono. */
+.words {
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+}
+
+/* Beside an open panel the column would cut it, and the health of the row says that it is running. */
+@container data-table (max-width: 1000px) {
+  .soFar {
+    display: none;
+  }
+}
+
+.onPhone {
+  display: none;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+}
+
+@media (max-width: 767px) {
+  .onPhone {
+    display: inline;
+  }
+}
+
+/* A sentence that takes two lines of a row without making it taller. */
+@media (min-width: 768px) {
+  .effect {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 14px;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+.small {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+}
+
+/* Too long for the column of the names above, so the value only stands apart. */
+.delay time {
+  margin-left: 6px;
+}

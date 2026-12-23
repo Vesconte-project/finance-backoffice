@@ -1,0 +1,11 @@
+.icon {
+  flex: none;
+}
+
+/* Half filled, as in the approved drawing. */
+.icon[data-icon='theme'] path {
+  fill: currentColor;
+  stroke: none;
+  transform: scale(1.66);
+  transform-origin: 12px 12px;
+}

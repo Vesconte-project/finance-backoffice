@@ -1,0 +1,51 @@
+.muted {
+  color: var(--text-muted);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.subtitle {
+  margin: 0;
+  padding: 0 16px 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.fact {
+  margin: 0;
+  padding: 7px 16px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-muted);
+}
+
+.band {
+  padding: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.loading {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.loading li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 33px;
+  padding: 5px 16px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.problems {
+  border-bottom: 1px solid var(--line);
+}
+
+.problems li {
+  min-height: 56px;
+}

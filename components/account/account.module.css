@@ -1,0 +1,27 @@
+.mono {
+  color: var(--text-small);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.note {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.why {
+  margin-top: 12px;
+}
+
+.end {
+  margin-top: 14px;
+}
+
+.permissions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: 6px 24px;
+  overflow-wrap: anywhere;
+}

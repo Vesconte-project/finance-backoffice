@@ -1,0 +1,42 @@
+.symbol,
+.logo {
+  display: block;
+  flex: none;
+  height: auto;
+}
+
+.symbol {
+  width: 26px;
+}
+
+.logo {
+  width: 112px;
+}
+
+.disc {
+  fill: var(--brand-disc);
+}
+
+.rays {
+  fill: var(--brand-rays);
+}
+
+.wedges {
+  fill: var(--brand-wedges);
+}
+
+.word {
+  fill: var(--brand-word);
+}
+
+@media (forced-colors: active) {
+  .disc,
+  .rays {
+    fill: transparent;
+  }
+
+  .wedges,
+  .word {
+    fill: CanvasText;
+  }
+}

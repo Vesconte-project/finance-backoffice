@@ -1,8 +1,8 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
-import { asRecord, firstList, type RowRecord } from '@/lib/payload'
+import { readOperation } from '@/lib/admin-api/client'
+import { asRecord, firstList, NOT_READ, readRowCount, type RowRecord } from '@/lib/payload'
 
 type Props = { adminActor: string }
 
@@ -30,7 +30,8 @@ type FilingsResponse = {
   available: boolean | null
   reason: string | null
   symbol: string | null
-  count: number
+  // null when the rows were not read.
+  count: number | null
   rows: FilingRow[]
 }
 
@@ -60,15 +61,9 @@ export function FilingsWorkspace({ adminActor }: Props) {
     }
     setLoading(true)
     setError(null)
-    const params = new URLSearchParams({
-      symbol: normalizedSymbol,
-      latestOnly: String(nextLatestOnly),
-      limit: String(normalizeLimit(nextLimit)),
-    })
-    if (nextFormType.trim()) params.set('formType', nextFormType.trim().toUpperCase())
-    if (nextAsOf) params.set('asOf', nextAsOf)
     try {
-      setPayload(await requestClientJson(`/api/filings?${params.toString()}`))
+      setPayload(await readOperation('market.filings', { params: { ticker: normalizedSymbol }, query: {
+        latestOnly: nextLatestOnly, limit: normalizeLimit(nextLimit), formType: nextFormType.trim().toUpperCase(), asOf: nextAsOf } }))
     } catch (requestError) {
       setPayload(null)
       setError(errorMessage(requestError))
@@ -101,7 +96,7 @@ export function FilingsWorkspace({ adminActor }: Props) {
           <div className="small">Admin: {adminActor}</div>
         </div>
 
-        <form className="entity-layer-query" onSubmit={submit}>
+        <form className="query" onSubmit={submit}>
           <div>
             <label htmlFor="filings-symbol">Symbol</label>
             <input id="filings-symbol" onChange={(event) => setSymbol(event.target.value)} value={symbol} />
@@ -118,11 +113,11 @@ export function FilingsWorkspace({ adminActor }: Props) {
             <label htmlFor="filings-limit">Limit</label>
             <input id="filings-limit" max="500" min="1" onChange={(event) => setLimit(event.target.value)} type="number" value={limit} />
           </div>
-          <label className="entity-layer-query-action">
+          <label>
             <input checked={latestOnly} onChange={(event) => setLatestOnly(event.target.checked)} type="checkbox" />
             Latest snapshot per accession
           </label>
-          <div className="entity-layer-query-action">
+          <div>
             <button className="primary" disabled={loading} type="submit">{loading ? 'Loading' : 'Load'}</button>
           </div>
         </form>
@@ -132,7 +127,7 @@ export function FilingsWorkspace({ adminActor }: Props) {
         <div className="split-row">
           <div>
             <h2>Canonical filings</h2>
-            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count} rows`}</p>
+            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count ?? 'unknown'} rows`}</p>
           </div>
           <AvailabilityBadge available={response.available} />
         </div>
@@ -155,7 +150,7 @@ export function FilingsWorkspace({ adminActor }: Props) {
             </thead>
             <tbody>
               {loading ? <EmptyRow message="Loading canonical filings..." /> : null}
-              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Filings read model is unavailable.' : 'Sem filings canonical para este filtro.'} /> : null}
+              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Filings read model is unavailable.' : response.count === null ? NOT_READ : 'No canonical filings match these filters.'} /> : null}
               {!loading && !error ? response.rows.map((row) => (
                 <tr key={row.eventId}>
                   <td><strong>{row.formType ?? '-'}</strong><div className="small">{row.accessionNumber ?? '-'}</div></td>
@@ -194,7 +189,7 @@ function normalizeResponse(payload: unknown): FilingsResponse {
     available: typeof record?.available === 'boolean' ? record.available : null,
     reason: readString(record, ['reason']),
     symbol: readString(record, ['symbol']),
-    count: readNumber(record?.count) ?? rows.length,
+    count: readRowCount(payload),
     rows,
   }
 }
@@ -231,12 +226,6 @@ function readString(record: RowRecord | undefined | null, keys: string[]): strin
     const value = record?.[key]
     if (typeof value === 'string' && value.trim()) return value.trim()
   }
-  return null
-}
-
-function readNumber(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) return value
-  if (typeof value === 'string' && value.trim() && Number.isFinite(Number(value))) return Number(value)
   return null
 }
 

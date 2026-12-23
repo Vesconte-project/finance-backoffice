@@ -1,0 +1,198 @@
+/*
+ * The sheet of the five old pages of one ticker, only inside them: the shell around them has its
+ * own. They have no dark version, so their layout keeps them light. Goes away with this folder.
+ */
+@layer legacy {
+.old-pages {
+align-self: start;
+min-width: 0;
+min-height: 100%;
+
+.container {
+  width: min(100% - 32px, 1580px);
+  max-width: none;
+  margin: 0 auto;
+  padding: 0;
+}
+
+.page-stack {
+  display: grid;
+  gap: 16px;
+}
+
+.eyebrow {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 11px;
+  font-weight: 700;
+  color: #93c5fd;
+}
+
+.main {
+  padding-top: 24px;
+  padding-bottom: 40px;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid #dbe3f0;
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04);
+  min-width: 0;
+}
+
+label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+}
+
+input,
+select,
+button {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 9px 10px;
+  font-size: 14px;
+}
+
+button {
+  cursor: pointer;
+}
+
+button.primary {
+  background: #0f172a;
+  color: #fff;
+  border-color: #0f172a;
+}
+
+button.secondary {
+  background: #fff;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.query {
+  display: grid;
+  grid-template-columns: 180px minmax(240px, 1fr) 120px;
+  gap: 12px;
+  align-items: end;
+  margin: 16px 0;
+}
+
+.query > * {
+  min-width: 0;
+}
+
+.badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.badge.muted {
+  background: #f8fafc;
+  color: #64748b;
+  border-color: #e2e8f0;
+}
+
+.badge.completed {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.badge.failed {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.small {
+  color: #475569;
+  font-size: 12px;
+}
+
+.error {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.split-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #dbe3f0;
+  border-radius: 10px;
+}
+
+.registry-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.registry-table th,
+.registry-table td {
+  padding: 10px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.registry-table th {
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+}
+
+.registry-table tr:last-child td {
+  border-bottom: none;
+}
+
+.tabs {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+
+.tabs button {
+  width: auto;
+  min-height: 34px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .split-row {
+    display: block;
+  }
+
+  .query {
+    grid-template-columns: 1fr;
+  }
+}
+}
+}

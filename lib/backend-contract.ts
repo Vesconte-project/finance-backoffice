@@ -1,5 +1,3 @@
-import { requestBackendJson } from './backend-client'
-
 export type BackendContractOperation = {
   method: string
   path: string
@@ -19,14 +17,6 @@ export type BackendContract = {
   path_count: number
   operation_count: number
   operations: BackendContractOperation[]
-}
-
-export async function fetchBackendContract(): Promise<BackendContract> {
-  const { payload } = await requestBackendJson({
-    path: '/contracts',
-
-  })
-  return parseBackendContract(payload)
 }
 
 export function parseBackendContract(payload: unknown): BackendContract {

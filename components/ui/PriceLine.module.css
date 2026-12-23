@@ -1,0 +1,108 @@
+.chart {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(44px, auto);
+  column-gap: 8px;
+}
+
+.main {
+  min-width: 0;
+}
+
+.plot {
+  position: relative;
+  height: 132px;
+  /* A finger reads the line sideways and still scrolls the page. */
+  touch-action: pan-y;
+}
+
+.plot:focus-visible {
+  outline-offset: 2px;
+}
+
+.drawing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.line {
+  fill: none;
+  stroke: var(--text);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.line[data-alone] {
+  stroke-width: 4;
+}
+
+.rule {
+  stroke: var(--line-soft);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.cursor {
+  position: absolute;
+  top: 10px;
+  bottom: 0;
+  border-left: 1px solid var(--line-strong);
+  pointer-events: none;
+}
+
+.tip {
+  position: absolute;
+  top: -6px;
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-missing);
+  background: var(--surface-raised);
+  font: 400 11px/16px var(--font-mono);
+  pointer-events: none;
+  transform: translateX(-50%);
+  white-space: pre;
+}
+
+/* The width of the labels comes from the longest one, so a price in thousands fits. */
+.values {
+  display: grid;
+  position: relative;
+  color: var(--text-muted);
+  font: 400 11px/14px var(--font-mono);
+  text-align: right;
+}
+
+.values span {
+  position: relative;
+  grid-area: 1 / 1;
+  height: 0;
+  line-height: 0;
+}
+
+.strip {
+  margin-top: 8px;
+}
+
+.key {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+}
+
+.nothing {
+  display: grid;
+  place-items: center;
+  height: 132px;
+  margin-bottom: 8px;
+  border-block: 1px solid var(--line-soft);
+}
+
+@media (forced-colors: active) {
+  .line {
+    stroke: CanvasText;
+  }
+}

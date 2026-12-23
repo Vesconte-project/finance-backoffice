@@ -1,0 +1,29 @@
+.screen {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px 16px;
+  background: var(--surface);
+}
+
+.content {
+  width: 100%;
+  max-width: 400px;
+}
+
+.title {
+  margin: 32px 0 0;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 28px;
+  letter-spacing: -0.01em;
+}
+
+.sentence {
+  margin: 4px 0 0;
+  color: var(--text-body);
+}
+
+.action {
+  margin-top: 20px;
+}

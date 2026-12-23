@@ -1,8 +1,8 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
-import { asRecord, firstList, type RowRecord } from '@/lib/payload'
+import { readOperation } from '@/lib/admin-api/client'
+import { asRecord, firstList, NOT_READ, readRowCount, type RowRecord } from '@/lib/payload'
 
 type Props = { adminActor: string }
 
@@ -31,7 +31,8 @@ type CorporateActionsResponse = {
   available: boolean | null
   reason: string | null
   symbol: string | null
-  count: number
+  // null when the rows were not read.
+  count: number | null
   rows: CorporateActionRow[]
 }
 
@@ -61,15 +62,9 @@ export function CorporateActionsWorkspace({ adminActor }: Props) {
     }
     setLoading(true)
     setError(null)
-    const params = new URLSearchParams({
-      symbol: normalizedSymbol,
-      latestOnly: String(nextLatestOnly),
-      limit: String(normalizeLimit(nextLimit)),
-    })
-    if (nextActionType) params.set('actionType', nextActionType)
-    if (nextAsOf) params.set('asOf', nextAsOf)
     try {
-      setPayload(await requestClientJson(`/api/corporate-actions?${params.toString()}`))
+      setPayload(await readOperation('market.corporate-actions', { params: { ticker: normalizedSymbol }, query: {
+        latestOnly: nextLatestOnly, limit: normalizeLimit(nextLimit), actionType: nextActionType, asOf: nextAsOf } }))
     } catch (requestError) {
       setPayload(null)
       setError(errorMessage(requestError))
@@ -102,7 +97,7 @@ export function CorporateActionsWorkspace({ adminActor }: Props) {
           <div className="small">Admin: {adminActor}</div>
         </div>
 
-        <form className="entity-layer-query" onSubmit={submit}>
+        <form className="query" onSubmit={submit}>
           <div>
             <label htmlFor="corporate-actions-symbol">Symbol</label>
             <input id="corporate-actions-symbol" onChange={(event) => setSymbol(event.target.value)} value={symbol} />
@@ -123,11 +118,11 @@ export function CorporateActionsWorkspace({ adminActor }: Props) {
             <label htmlFor="corporate-actions-limit">Limit</label>
             <input id="corporate-actions-limit" max="500" min="1" onChange={(event) => setLimit(event.target.value)} type="number" value={limit} />
           </div>
-          <label className="entity-layer-query-action">
+          <label>
             <input checked={latestOnly} onChange={(event) => setLatestOnly(event.target.checked)} type="checkbox" />
             Latest snapshot per event
           </label>
-          <div className="entity-layer-query-action">
+          <div>
             <button className="primary" disabled={loading} type="submit">{loading ? 'Loading' : 'Load'}</button>
           </div>
         </form>
@@ -137,7 +132,7 @@ export function CorporateActionsWorkspace({ adminActor }: Props) {
         <div className="split-row">
           <div>
             <h2>Canonical actions</h2>
-            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count} rows`}</p>
+            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count ?? 'unknown'} rows`}</p>
           </div>
           <AvailabilityBadge available={response.available} />
         </div>
@@ -158,7 +153,7 @@ export function CorporateActionsWorkspace({ adminActor }: Props) {
             </thead>
             <tbody>
               {loading ? <EmptyRow message="Loading canonical corporate actions..." /> : null}
-              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Corporate actions read model is unavailable.' : 'Sem corporate actions canonical seguros para este filtro.'} /> : null}
+              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Corporate actions read model is unavailable.' : response.count === null ? NOT_READ : 'No safe canonical corporate actions match these filters.'} /> : null}
               {!loading && !error ? response.rows.map((row) => (
                 <tr key={row.eventId}>
                   <td><span className="badge muted">{row.actionType}</span></td>
@@ -195,7 +190,7 @@ function normalizeResponse(payload: unknown): CorporateActionsResponse {
     available: typeof record?.available === 'boolean' ? record.available : null,
     reason: readString(record, ['reason']),
     symbol: readString(record, ['symbol']),
-    count: readNumber(record?.count) ?? rows.length,
+    count: readRowCount(payload),
     rows,
   }
 }

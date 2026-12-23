@@ -1,0 +1,63 @@
+.mark {
+  --mark-bad: var(--down);
+  --mark-ink: var(--text);
+  --mark-muted: var(--text-muted);
+  --mark-cut: var(--surface);
+
+  display: inline-block;
+  flex: none;
+}
+
+.bad,
+.cut,
+.ink,
+.muted,
+.dashed {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bad {
+  stroke: var(--mark-bad);
+  stroke-width: 1.6;
+}
+
+.badFill {
+  fill: var(--mark-bad);
+}
+
+.cut {
+  stroke: var(--mark-cut);
+  stroke-width: 1.8;
+}
+
+.ink,
+.dashed {
+  stroke: var(--mark-ink);
+  stroke-width: 1.4;
+}
+
+.dashed {
+  stroke-dasharray: 2.1 1.7;
+  stroke-linecap: butt;
+}
+
+.inkFill {
+  fill: var(--mark-ink);
+}
+
+.muted {
+  stroke: var(--mark-muted);
+  stroke-width: 1.4;
+}
+
+/* The shapes still tell the states apart when the reader's palette replaces ours. */
+@media (forced-colors: active) {
+  .mark {
+    --mark-bad: CanvasText;
+    --mark-ink: CanvasText;
+    --mark-muted: CanvasText;
+    --mark-cut: Canvas;
+  }
+}

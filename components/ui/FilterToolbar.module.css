@@ -1,0 +1,85 @@
+.tools {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--toolbar-height);
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.search {
+  flex: 1 1 160px;
+  min-width: 160px;
+  max-width: 190px;
+}
+
+.select {
+  max-width: 100%;
+}
+
+/* A long name of a choice would push the others to another line. */
+.select select {
+  max-width: 140px;
+}
+
+/* Where the box can follow the choice, a long one is read whole. */
+@supports (field-sizing: content) {
+  .select select {
+    max-width: 260px;
+    field-sizing: content;
+  }
+}
+
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 100%;
+  gap: 8px;
+  margin-left: auto;
+}
+
+@media (max-width: 767px) {
+  .tools {
+    position: static;
+    padding: 10px 16px;
+  }
+
+  .search,
+  .end {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  /* Two on a line where the choice can be read. */
+  .select {
+    flex: 1 1 160px;
+    min-width: 160px;
+  }
+
+  .select select {
+    max-width: none;
+  }
+
+  /* The box is as wide as the choice, not as the longest one. Where that is more than half a line, it takes the line. */
+  @supports (field-sizing: content) {
+    .select {
+      min-width: fit-content;
+    }
+  }
+
+  .end {
+    justify-content: flex-start;
+  }
+
+  .segments {
+    flex: 1 1 100%;
+  }
+}

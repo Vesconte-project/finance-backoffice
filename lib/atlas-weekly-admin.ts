@@ -1,5 +1,7 @@
+const STATUSES = ['current', 'stale', 'missing', 'calendar_unavailable'] as const
 export type WeeklyHealth = {
-  generatedAt: string; status: 'current' | 'stale' | 'missing' | 'calendar_unavailable'
+  // A status the backend adds later is `unknown`, never a published week.
+  generatedAt: string; status: typeof STATUSES[number] | 'unknown'
   expectedWeekStart: string; expectedAsOf: string | null; latestAsOf: string | null
   companyCount: number; zoneCount: number
 }
@@ -24,13 +26,12 @@ function day(value: unknown): boolean {
 }
 export function parseWeeklyHealth(value: unknown): WeeklyHealth {
   const row = record(value)
-  if (typeof row.generatedAt !== 'string' ||
-      !['current', 'stale', 'missing', 'calendar_unavailable'].includes(String(row.status)) ||
+  if (typeof row.generatedAt !== 'string' || typeof row.status !== 'string' ||
       typeof row.expectedWeekStart !== 'string' || !day(row.expectedWeekStart) ||
       !day(row.expectedAsOf) || !day(row.latestAsOf) || !count(row.companyCount) || !count(row.zoneCount)) {
     throw Error('Weekly Atlas contract unavailable')
   }
-  return row as WeeklyHealth
+  return { ...row, status: STATUSES.find(status => status === row.status) ?? 'unknown' } as WeeklyHealth
 }
 export function parseWeeklyCoverage(value: unknown): WeeklyCoverage {
   const row = record(value)
@@ -52,8 +53,4 @@ export function parseWeeklyCoverage(value: unknown): WeeklyCoverage {
     if (!(reason.reason === null || typeof reason.reason === 'string') || !count(reason.count)) throw Error('Weekly Atlas contract unavailable')
   }
   return row as WeeklyCoverage
-}
-export const healthLabel: Record<WeeklyHealth['status'], string> = {
-  current: 'Up to date', stale: 'Behind expected week', missing: 'No closed week published',
-  calendar_unavailable: 'Expected close unavailable',
 }

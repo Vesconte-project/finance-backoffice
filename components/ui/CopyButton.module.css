@@ -1,0 +1,11 @@
+.copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-block: -1px;
+}
+
+.failed {
+  color: var(--text);
+  font-size: 12px;
+}

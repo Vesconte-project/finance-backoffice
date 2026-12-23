@@ -1,0 +1,10 @@
+.time {
+  color: var(--text-small);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--text-muted);
+}

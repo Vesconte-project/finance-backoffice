@@ -1,0 +1,17 @@
+.screen {
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.screen[data-full] {
+  min-height: 100dvh;
+  background: var(--surface);
+}
+
+.content {
+  display: grid;
+  gap: 24px;
+  width: 100%;
+  max-width: 400px;
+}

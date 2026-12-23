@@ -1,0 +1,64 @@
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 18px;
+  list-style: none;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.shape {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.shape:is([data-shape='ran'], [data-shape='stored']) {
+  background: var(--data);
+}
+
+.shape[data-shape='running'] {
+  border: 1.5px solid var(--data);
+  border-right: 0;
+  border-radius: 2px 0 0 2px;
+}
+
+.shape[data-shape='failed'] {
+  background: var(--down);
+}
+
+.shape[data-shape='unverified'] {
+  border: 1.5px solid var(--text);
+}
+
+.shape[data-shape='unseen'] {
+  width: 5px;
+  height: 14px;
+  border-radius: 0;
+  background: linear-gradient(var(--text) 60%, transparent 0) 50% 0 / 1.5px 5px repeat-y;
+}
+
+.shape[data-shape='missing'] {
+  border: 1.6px solid var(--down);
+}
+
+.shape[data-shape='unknown'] {
+  border: 1.4px dashed var(--text);
+}
+
+@media (forced-colors: active) {
+  .shape {
+    forced-color-adjust: none;
+  }
+}

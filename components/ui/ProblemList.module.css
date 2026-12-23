@@ -1,0 +1,195 @@
+.frame {
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.header,
+.row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) 112px 104px 224px 146px;
+  column-gap: 14px;
+  align-items: center;
+  padding: 0 16px;
+}
+
+.header {
+  min-height: 26px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.row {
+  position: relative;
+  min-height: 56px;
+  padding-block: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.row:hover {
+  background: var(--surface-soft);
+}
+
+.mark {
+  align-self: start;
+  height: 14px;
+  margin-top: 4px;
+}
+
+.mark > * {
+  display: block;
+}
+
+/* From this mark to the next one. */
+.row[data-cause]::after {
+  position: absolute;
+  z-index: 1;
+  top: 29px;
+  left: 22.25px;
+  height: calc(100% - 16px);
+  border-left: 1.5px solid var(--down);
+  content: '';
+}
+
+.effect {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.detail,
+.narrow {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.narrow {
+  display: none;
+}
+
+.subject {
+  color: var(--text-small);
+}
+
+.failure {
+  color: var(--down);
+  font-weight: 500;
+}
+
+.elapsed {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.owner,
+.clears {
+  color: var(--text-muted);
+}
+
+.clears {
+  font-size: 12px;
+}
+
+@media (max-width: 1199px) {
+  .owner,
+  .clears {
+    display: none;
+  }
+
+  .narrow {
+    display: block;
+  }
+
+  .mark {
+    margin-top: 3px;
+  }
+
+  .row[data-cause]::after {
+    top: 28px;
+    height: calc(100% - 17px);
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .header,
+  .row {
+    grid-template-columns: 14px minmax(0, 1fr) 104px 128px;
+  }
+
+  .header > :is(:nth-child(4), :nth-child(5)) {
+    display: none;
+  }
+
+}
+
+@media (max-width: 767px) {
+  .header {
+    display: none;
+  }
+
+  .row {
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    padding: 12px 16px;
+  }
+
+  .row:first-child {
+    border-top: 0;
+  }
+
+  .what {
+    grid-column: 2 / 4;
+  }
+
+  .effect {
+    font-size: 15px;
+  }
+
+  .detail,
+  .narrow {
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .since {
+    grid-column: 2;
+    font-size: 12px;
+  }
+
+  .elapsed {
+    display: inline;
+  }
+
+  .action {
+    grid-row: 2;
+    grid-column: 3;
+  }
+
+  .action > * {
+    min-height: 44px;
+  }
+
+  /* 44 px to touch, 28 px of the row. A button has an edge, which would cover the text above. */
+  .action > a {
+    margin-block: -8px;
+  }
+
+  .row[data-cause]::after {
+    top: 32px;
+  }
+}
+
+@media (forced-colors: active) {
+  .row[data-cause]::after {
+    border-color: CanvasText;
+  }
+}

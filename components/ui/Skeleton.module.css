@@ -1,0 +1,46 @@
+.skeleton {
+  display: block;
+  width: 60%;
+  height: 10px;
+  border-radius: var(--radius-missing);
+  background: var(--line-soft);
+  animation:
+    appear 0s linear var(--skeleton-delay) backwards,
+    pulse var(--motion-skeleton) ease-in-out var(--skeleton-delay) infinite alternate;
+}
+
+.skeleton[data-width='short'] {
+  width: 38%;
+}
+
+.skeleton[data-width='long'] {
+  width: 82%;
+}
+
+.skeleton[data-width='full'] {
+  width: 100%;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+
+@keyframes pulse {
+  from {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: appear 0s linear var(--skeleton-delay) backwards;
+  }
+}
+
+@media (forced-colors: active) {
+  .skeleton {
+    background: GrayText;
+  }
+}

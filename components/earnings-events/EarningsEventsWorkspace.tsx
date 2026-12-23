@@ -1,8 +1,8 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { requestClientJson } from '@/lib/client-json'
-import { asRecord, firstList, type RowRecord } from '@/lib/payload'
+import { readOperation } from '@/lib/admin-api/client'
+import { asRecord, firstList, NOT_READ, readRowCount, type RowRecord } from '@/lib/payload'
 
 type Props = { adminActor: string }
 type EarningsMode = 'pit' | 'latest'
@@ -31,7 +31,8 @@ type EarningsResponse = {
   available: boolean | null
   reason: string | null
   symbol: string | null
-  count: number
+  // null when the rows were not read.
+  count: number | null
   mode: string | null
   isPointInTime: boolean | null
   rows: EarningsRow[]
@@ -63,13 +64,11 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
     }
     setLoading(true)
     setError(null)
-    const params = new URLSearchParams({ symbol: normalizedSymbol, limit: '250' })
-    if (nextMode === 'pit') params.set('latestOnly', String(nextLatestOnly))
-    if (nextStatus) params.set('eventStatus', nextStatus)
-    if (nextPeriod.trim()) params.set('fiscalPeriod', nextPeriod.trim())
+    const params = { ticker: normalizedSymbol }
+    const query = { limit: 250, eventStatus: nextStatus, fiscalPeriod: nextPeriod.trim() }
     try {
-      const path = nextMode === 'latest' ? '/api/earnings-events/latest' : '/api/earnings-events'
-      setPayload(await requestClientJson(`${path}?${params.toString()}`))
+      setPayload(nextMode === 'latest' ? await readOperation('market.earnings-events.latest', { params, query })
+        : await readOperation('market.earnings-events', { params, query: { ...query, latestOnly: nextLatestOnly } }))
     } catch (requestError) {
       setPayload(null)
       setError(errorMessage(requestError))
@@ -109,12 +108,12 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
           <div className="small">Admin: {adminActor}</div>
         </div>
 
-        <div className="chart-tabs" role="tablist" aria-label="Earnings event read mode">
+        <div className="tabs" role="tablist" aria-label="Earnings event read mode">
           <button aria-selected={mode === 'pit'} className={mode === 'pit' ? 'primary' : 'secondary'} onClick={() => selectMode('pit')} role="tab" type="button">Temporal PIT</button>
           <button aria-selected={mode === 'latest'} className={mode === 'latest' ? 'primary' : 'secondary'} onClick={() => selectMode('latest')} role="tab" type="button">Latest enriched</button>
         </div>
 
-        <form className="entity-layer-query" onSubmit={submit}>
+        <form className="query" onSubmit={submit}>
           <div>
             <label htmlFor="earnings-events-symbol">Symbol</label>
             <input id="earnings-events-symbol" onChange={(event) => setSymbol(event.target.value)} value={symbol} />
@@ -133,11 +132,11 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
             <label htmlFor="earnings-events-period">Fiscal period</label>
             <input id="earnings-events-period" onChange={(event) => setFiscalPeriod(event.target.value)} placeholder="2026Q2" value={fiscalPeriod} />
           </div>
-          {mode === 'pit' ? <label className="entity-layer-query-action">
+          {mode === 'pit' ? <label>
             <input checked={latestOnly} onChange={(event) => setLatestOnly(event.target.checked)} type="checkbox" />
             Latest only
           </label> : null}
-          <div className="entity-layer-query-action">
+          <div>
             <button className="primary" disabled={loading} type="submit">{loading ? 'Loading' : 'Load'}</button>
           </div>
         </form>
@@ -147,7 +146,7 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
         <div className="split-row">
           <div>
             <h2>Observations</h2>
-            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count} rows`}{response.mode === 'latest' || response.isPointInTime === false ? ' | latest / non-PIT' : ''}</p>
+            <p className="small">{response.symbol ?? symbol.trim().toUpperCase()} {loading ? 'loading' : `${response.count ?? 'unknown'} rows`}{response.mode === 'latest' || response.isPointInTime === false ? ' | latest / non-PIT' : ''}</p>
           </div>
           <AvailabilityBadge available={response.available} />
         </div>
@@ -170,7 +169,7 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
             </thead>
             <tbody>
               {loading ? <EmptyRow message="Loading earnings event observations..." /> : null}
-              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Earnings events read model is unavailable.' : 'No earnings event observations match these filters.'} /> : null}
+              {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Earnings events read model is unavailable.' : response.count === null ? NOT_READ : 'No earnings event observations match these filters.'} /> : null}
               {!loading && !error ? response.rows.map((row) => (
                 <tr key={row.eventId}>
                   <td><strong>{row.fiscalPeriod}</strong></td>
@@ -209,7 +208,7 @@ function normalizeResponse(payload: unknown): EarningsResponse {
     available: typeof record?.available === 'boolean' ? record.available : null,
     reason: readString(record, ['reason']),
     symbol: readString(record, ['symbol']),
-    count: readNumber(record?.count) ?? rows.length,
+    count: readRowCount(payload),
     mode: readString(record, ['mode']),
     isPointInTime: typeof record?.isPointInTime === 'boolean' ? record.isPointInTime : typeof record?.is_point_in_time === 'boolean' ? record.is_point_in_time : null,
     rows,

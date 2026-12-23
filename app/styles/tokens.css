@@ -1,0 +1,138 @@
+/*
+ * The only file with literal colours, font families and shell measures.
+ * tests/ui/style-guard.test.ts refuses them anywhere else.
+ *
+ * The theme is data-theme="light|dark" on <html>, written by app/layout.tsx from the
+ * reader's cookie. Without a choice the attribute is absent and the system decides.
+ * CSS cannot share one block between a selector and a media query, so the dark values
+ * appear twice; tests/ui/tokens.test.ts keeps both copies equal.
+ */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f2f3f5;
+  --surface: #ffffff;
+  --line: #d3d8df;
+  --text: #0b1220;
+  --text-muted: #566173;
+  --accent: #2557d6;
+  --link: #2557d6;
+  --down: #c2362b;
+  --btn-bg: #2557d6;
+  --btn-fg: #ffffff;
+  --data: #7a879a;
+  --line-control: #808b9b;
+  --scrim: rgb(11 18 32 / 0.38);
+
+  --surface-soft: color-mix(in srgb, var(--surface) 55%, var(--bg));
+  --surface-raised: var(--surface);
+  --line-soft: color-mix(in srgb, var(--line) 65%, var(--bg));
+  --line-strong: color-mix(in srgb, var(--line) 72%, var(--text-muted));
+  --text-body: color-mix(in srgb, var(--text) 72%, var(--text-muted));
+  --text-small: color-mix(in srgb, var(--text) 80%, var(--text-muted));
+  --row-selected: color-mix(in srgb, var(--accent) 7%, var(--surface));
+
+  --brand-disc: transparent;
+  --brand-rays: transparent;
+  --brand-wedges: #1b437b;
+  --brand-word: #181d23;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0f1620;
+  --surface: #172130;
+  --line: #2a3444;
+  --text: #ece6da;
+  --text-muted: #a9b0bb;
+  --accent: #c99a48;
+  --link: #6e9ddb;
+  --down: #d07565;
+  --btn-bg: #ece6da;
+  --btn-fg: #0f1620;
+  --data: #8b97a8;
+  --line-control: #6e7a8c;
+  --scrim: rgb(4 8 14 / 0.62);
+
+  --surface-raised: color-mix(in srgb, var(--surface) 96%, var(--text));
+  --text-body: color-mix(in srgb, var(--text-muted) 85%, var(--text));
+  --text-small: color-mix(in srgb, var(--text-muted) 52%, var(--text));
+  --row-selected: color-mix(in srgb, var(--accent) 5%, var(--surface));
+
+  --brand-disc: #1b437b;
+  --brand-rays: #cbd3df;
+  --brand-wedges: transparent;
+  --brand-word: #cbd3df;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+
+    --bg: #0f1620;
+    --surface: #172130;
+    --line: #2a3444;
+    --text: #ece6da;
+    --text-muted: #a9b0bb;
+    --accent: #c99a48;
+    --link: #6e9ddb;
+    --down: #d07565;
+    --btn-bg: #ece6da;
+    --btn-fg: #0f1620;
+    --data: #8b97a8;
+    --line-control: #6e7a8c;
+    --scrim: rgb(4 8 14 / 0.62);
+
+    --surface-raised: color-mix(in srgb, var(--surface) 96%, var(--text));
+    --text-body: color-mix(in srgb, var(--text-muted) 85%, var(--text));
+    --text-small: color-mix(in srgb, var(--text-muted) 52%, var(--text));
+    --row-selected: color-mix(in srgb, var(--accent) 5%, var(--surface));
+
+    --brand-disc: #1b437b;
+    --brand-rays: #cbd3df;
+    --brand-wedges: transparent;
+    --brand-word: #cbd3df;
+  }
+}
+
+:root {
+  --font-sans: var(--font-plex-sans), 'IBM Plex Sans', sans-serif;
+  --font-mono: var(--font-plex-mono), 'IBM Plex Mono', monospace;
+
+  --radius-missing: 3px;
+  --radius-chip: 4px;
+  --radius-control: 6px;
+  --radius-dialog: 10px;
+
+  --sidebar-width: 232px;
+  --rail-width: 56px;
+  --bar-height: 48px;
+  --status-height: 28px;
+  --toolbar-height: 44px;
+  --pagination-height: 34px;
+  --tabbar-height: 56px;
+  --panel-width: 360px;
+  --panel-overlay-width: 400px;
+  --aside-width: 320px;
+  --dialog-width: 580px;
+  --palette-width: 600px;
+  --row: 32px;
+  --row-dense: 28px;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-fast: 120ms;
+  --motion-segment: 180ms;
+  --motion-skeleton: 1.4s;
+  --skeleton-delay: 300ms;
+}
+
+/* The delay stays: it avoids a flash of placeholders and moves nothing. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0s;
+    --motion-segment: 0s;
+    --motion-skeleton: 0s;
+  }
+}

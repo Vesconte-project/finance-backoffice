@@ -1,0 +1,48 @@
+.tabs {
+  position: relative;
+  display: flex;
+  gap: 24px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 36px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab[aria-current] {
+  box-shadow: inset 0 -2px var(--accent);
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* Followed, and its page is on its way. Without the accent: that one says where you are. */
+.tab:has([data-pending]) {
+  box-shadow: inset 0 -2px var(--line-control);
+  color: var(--text);
+}
+
+@media (max-width: 767px) {
+  .tab {
+    height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  .tab[aria-current] {
+    border-bottom: 2px solid Highlight;
+  }
+
+  .tab:has([data-pending]) {
+    border-bottom: 2px dashed Highlight;
+  }
+}

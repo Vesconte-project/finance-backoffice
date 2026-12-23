@@ -5,7 +5,18 @@ export function asRecord(value: unknown): RowRecord | null {
   return value as RowRecord
 }
 
-export function unwrapNested(payload: unknown, path: string[]): unknown {
+// The text of a table without rows when nothing proves that it is empty.
+export const NOT_READ = 'Not read, so this could not be confirmed.'
+
+// How many rows an answer of the shape {available, count, rows} has, or null when it
+// did not read them. Only a number, zero included, proves how many there are.
+export function readRowCount(payload: unknown): number | null {
+  const record = asRecord(payload)
+  if (!record || record.available === false || !Array.isArray(record.rows)) return null
+  return typeof record.count === 'number' && Number.isFinite(record.count) ? record.count : record.rows.length
+}
+
+function unwrapNested(payload: unknown, path: string[]): unknown {
   let current = payload
   for (const segment of path) {
     const record = asRecord(current)

@@ -1,0 +1,77 @@
+.list {
+  --toolbar-size: var(--toolbar-height);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.work {
+  --table-top: 0px;
+  --list-end: 0px;
+
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: auto;
+  /* Keeps the row in use clear of the fixed header and footer. */
+  scroll-padding-block: calc(var(--table-top) + 46px) var(--list-end);
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+}
+
+.work[data-toolbar] {
+  /* The list measures it: the filters can take two lines. */
+  --table-top: var(--toolbar-size);
+}
+
+.work[data-footer] {
+  --list-end: var(--pagination-height);
+}
+
+.side {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.absent {
+  margin: 0;
+  padding: 12px 16px;
+}
+
+@media (min-width: 1440px) {
+  .list[data-panel] {
+    grid-template-columns: minmax(0, 1fr) var(--panel-width);
+  }
+}
+
+@media (max-width: 1439px) {
+  .side {
+    display: contents;
+  }
+
+  /* The server cannot know the width, so it sends the panel and the sheet hides it. */
+  .list[data-offered] .side {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .list {
+    display: block;
+    height: auto;
+  }
+
+  .work {
+    overflow: visible;
+  }
+
+  /* The filters scroll away. */
+  .work[data-toolbar] {
+    --table-top: 0px;
+  }
+}

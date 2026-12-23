@@ -1,0 +1,194 @@
+.chart {
+  --label: 128px;
+  --word: 126px;
+  --row-height: 29px;
+}
+
+/* Without the note, which can take any number of lines. */
+.figure {
+  position: relative;
+}
+
+.axis,
+.row {
+  display: grid;
+  grid-template-columns: var(--label) minmax(0, 1fr) var(--word);
+  align-items: center;
+  padding: 0 16px;
+}
+
+.axis {
+  height: 22px;
+  color: var(--text-muted);
+}
+
+.axis .ended {
+  font-size: 12px;
+}
+
+.hours {
+  position: relative;
+  grid-column: 2;
+  height: 100%;
+  container-type: inline-size;
+}
+
+/* An hour is 34 px wide. Without 42 px up to the next one it has no width at all. */
+.hours > span {
+  --share-width: 1;
+
+  position: absolute;
+  top: 2px;
+  max-width: calc((100cqi * var(--share-width) - 42px) * 999);
+  overflow: hidden;
+  font: 400 11px/18px var(--font-mono);
+  transform: translateX(-50%);
+}
+
+.rows {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  border-top: 1px solid var(--line-soft);
+}
+
+.item:last-child {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.row {
+  /* The line above is part of the height. */
+  height: calc(var(--row-height) - 1px);
+}
+
+a.row:hover {
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+}
+
+/* One layer behind every row, so a line never breaks between them. */
+.grid {
+  position: absolute;
+  top: 22px;
+  right: calc(16px + var(--word));
+  bottom: 0;
+  left: calc(16px + var(--label));
+}
+
+.grid i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--line-soft);
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.run {
+  position: absolute;
+  top: calc(50% - 5px);
+  min-width: 5px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.run[data-state='ran'] {
+  background: var(--data);
+}
+
+.run[data-state='failed'] {
+  background: var(--down);
+}
+
+.run[data-state='unverified'] {
+  border: 1.5px solid var(--text);
+  background: var(--surface);
+}
+
+.run[data-state='running'] {
+  border: 1.5px solid var(--data);
+  border-right: 0;
+  border-radius: 2px 0 0 2px;
+  background: var(--surface);
+}
+
+.run[data-state='unseen'] {
+  top: calc(50% - 8px);
+  width: 5px;
+  height: 16px;
+  border-radius: 0;
+  background: linear-gradient(var(--text) 60%, transparent 0) 50% 0 / 1.5px 5px repeat-y var(--surface);
+}
+
+.ended {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.word {
+  font-weight: 500;
+}
+
+.word[data-bad] {
+  color: var(--down);
+}
+
+.short {
+  display: none;
+}
+
+.note {
+  margin: 0;
+  padding: 7px 16px 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 1199px) {
+  .chart {
+    --label: 118px;
+    --word: 92px;
+  }
+
+  /* Still read aloud in full. */
+  .long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .short {
+    display: inline;
+  }
+}
+
+@media (max-width: 767px) {
+  .chart {
+    --label: 122px;
+    --word: 106px;
+    /* 40 px to touch and the line. */
+    --row-height: 41px;
+  }
+}
+
+@media (forced-colors: active) {
+  .run {
+    forced-color-adjust: none;
+  }
+}
