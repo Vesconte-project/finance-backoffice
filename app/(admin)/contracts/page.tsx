@@ -14,6 +14,7 @@ const MISSING_CONTRACTS = [
   'queue depth',
   'worker heartbeat',
   'campaign preview/create/detail',
+  'model candidate approval (approve/decline)',
   'data-ops issue drilldown/repair preview',
 ]
 

@@ -160,6 +160,7 @@ do servidor quando a origem as exige. Não há alias FINANCE_BACKEND_URL, allowl
 ou service token. O mapa usa os contratos nativos com sessão. Proxies direcionais
 e leituras administrativas privadas gerais foram apagados.
 
-O inventário de chamadas está em `finance-infra/docs/eng196/consumidores.csv`.
+O inventário de chamadas feito para esse corte está em `finance-infra/docs/eng196/consumidores.csv`;
+as chamadas atuais são as de `lib/native-admin-client.ts` e `app/api/**`.
 O manifesto `finance-infra/docs/eng196/ATIVACAO.md` controla a promoção Production,
 a remoção final das variáveis e o rollback. Nenhuma execução no servidor neste PR.
