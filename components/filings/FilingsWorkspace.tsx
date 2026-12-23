@@ -96,7 +96,7 @@ export function FilingsWorkspace({ adminActor }: Props) {
           <div className="small">Admin: {adminActor}</div>
         </div>
 
-        <form className="entity-layer-query" onSubmit={submit}>
+        <form className="query" onSubmit={submit}>
           <div>
             <label htmlFor="filings-symbol">Symbol</label>
             <input id="filings-symbol" onChange={(event) => setSymbol(event.target.value)} value={symbol} />
@@ -113,11 +113,11 @@ export function FilingsWorkspace({ adminActor }: Props) {
             <label htmlFor="filings-limit">Limit</label>
             <input id="filings-limit" max="500" min="1" onChange={(event) => setLimit(event.target.value)} type="number" value={limit} />
           </div>
-          <label className="entity-layer-query-action">
+          <label>
             <input checked={latestOnly} onChange={(event) => setLatestOnly(event.target.checked)} type="checkbox" />
             Latest snapshot per accession
           </label>
-          <div className="entity-layer-query-action">
+          <div>
             <button className="primary" disabled={loading} type="submit">{loading ? 'Loading' : 'Load'}</button>
           </div>
         </form>

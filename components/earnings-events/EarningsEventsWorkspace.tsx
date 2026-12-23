@@ -108,12 +108,12 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
           <div className="small">Admin: {adminActor}</div>
         </div>
 
-        <div className="chart-tabs" role="tablist" aria-label="Earnings event read mode">
+        <div className="tabs" role="tablist" aria-label="Earnings event read mode">
           <button aria-selected={mode === 'pit'} className={mode === 'pit' ? 'primary' : 'secondary'} onClick={() => selectMode('pit')} role="tab" type="button">Temporal PIT</button>
           <button aria-selected={mode === 'latest'} className={mode === 'latest' ? 'primary' : 'secondary'} onClick={() => selectMode('latest')} role="tab" type="button">Latest enriched</button>
         </div>
 
-        <form className="entity-layer-query" onSubmit={submit}>
+        <form className="query" onSubmit={submit}>
           <div>
             <label htmlFor="earnings-events-symbol">Symbol</label>
             <input id="earnings-events-symbol" onChange={(event) => setSymbol(event.target.value)} value={symbol} />
@@ -132,11 +132,11 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
             <label htmlFor="earnings-events-period">Fiscal period</label>
             <input id="earnings-events-period" onChange={(event) => setFiscalPeriod(event.target.value)} placeholder="2026Q2" value={fiscalPeriod} />
           </div>
-          {mode === 'pit' ? <label className="entity-layer-query-action">
+          {mode === 'pit' ? <label>
             <input checked={latestOnly} onChange={(event) => setLatestOnly(event.target.checked)} type="checkbox" />
             Latest only
           </label> : null}
-          <div className="entity-layer-query-action">
+          <div>
             <button className="primary" disabled={loading} type="submit">{loading ? 'Loading' : 'Load'}</button>
           </div>
         </form>

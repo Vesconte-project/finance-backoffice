@@ -1,15 +1,12 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import OldPagesLayout from '@/app/(admin)/(old)/layout'
 import PageError from '@/app/(admin)/error'
 import PageNotFound from '@/app/(admin)/not-found'
 import RootError from '@/app/error'
 import RootNotFound from '@/app/not-found'
 import SignInPage from '@/app/sign-in/[[...sign-in]]/page'
 import AdminShell, { loadTickers } from '@/components/shell/AdminShell'
-import nextConfig from '@/next.config'
 import { environmentName } from '@/lib/ui/environment'
 
 let user: { fullName: string | null } | null = null
@@ -45,18 +42,6 @@ test('the entry has the brand, one title and the form of Clerk, and names no pag
   expect(screen.queryAllByRole('link')).toEqual([])
 })
 
-test('the old pages stay light inside the new shell', () => {
-  render(<OldPagesLayout><p>Old page</p></OldPagesLayout>)
-  expect(screen.getByText('Old page').closest('.old-pages')?.getAttribute('data-theme')).toBe('light')
-})
-
-// `1fr` is as wide as the table inside, and took the buttons off the screen.
-test('no width makes the frontier page as wide as its table', () => {
-  const sheet = readFileSync('app/(admin)/(old)/old.css', 'utf8')
-  const rules = [...sheet.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter(([, selector]) => selector.includes('.relationship-map-frontier-grid'))
-  expect(rules.flatMap(([, , body]) => body.match(/grid-template-columns: .*;/g) ?? [])).toEqual(['grid-template-columns: minmax(0, 1fr);'])
-})
-
 test('the name comes from the Clerk session, and without it nobody is invented', () => {
   const shell = () => <AdminShell permissions={[]} environment={null} now="2026-07-22T09:02:00Z">page</AdminShell>
   const { rerender } = render(shell())
@@ -90,5 +75,3 @@ test('an environment that nobody configured is not known', () => {
   expect(['production', 'preview', 'development'].map(environmentName)).toEqual(['Production', 'Preview', 'Development'])
   expect([environmentName(''), environmentName('staging')]).toEqual([null, null])
 })
-
-test('no old address is redirected', () => { expect(nextConfig.redirects).toBeUndefined() })

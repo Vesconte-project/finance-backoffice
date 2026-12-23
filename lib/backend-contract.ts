@@ -1,5 +1,3 @@
-import { readOperation } from './admin-api/server'
-
 export type BackendContractOperation = {
   method: string
   path: string
@@ -19,10 +17,6 @@ export type BackendContract = {
   path_count: number
   operation_count: number
   operations: BackendContractOperation[]
-}
-
-export async function fetchBackendContract(): Promise<BackendContract> {
-  return parseBackendContract(await readOperation('contracts.read', {}))
 }
 
 export function parseBackendContract(payload: unknown): BackendContract {

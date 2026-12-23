@@ -6,13 +6,11 @@ import { describe, expect, test } from 'vitest'
 type Rule = 'literal-colour' | 'inline-colour' | 'unknown-token' | 'font-family' | 'font-weight' | 'icon-set' | 'stylesheet' | 'remote-sheet' | 'native-dialog' | 'old-brand'
 
 /**
- * What the old pages still break. This list only shrinks: a new breach fails, and so does
- * an entry that is no longer needed. Fix the file instead of adding a line.
+ * What the old pages of one ticker still break. This list only shrinks: a new breach fails, and
+ * so does an entry that is no longer needed. Fix the file instead of adding a line.
  */
 const INHERITED: Record<string, readonly Rule[]> = {
-  'app/components/backoffice-health-panel.tsx': ['font-weight'],
   'app/(admin)/(old)/old.css': ['font-weight', 'literal-colour'],
-  'components/relationship-map/RelationshipMapFrontierPanel.tsx': ['native-dialog'],
 }
 
 const TOKENS = 'app/styles/tokens.css'

@@ -84,7 +84,7 @@ export function MarketMetricsWorkspace({ adminActor }: Props) {
           <div className="small">Admin: {adminActor}</div>
         </div>
 
-        <form className="entity-layer-query" onSubmit={submit}>
+        <form className="query" onSubmit={submit}>
           <div>
             <label htmlFor="market-metrics-symbol">Symbol</label>
             <input id="market-metrics-symbol" onChange={(event) => setSymbol(event.target.value)} value={symbol} />
@@ -93,11 +93,11 @@ export function MarketMetricsWorkspace({ adminActor }: Props) {
             <label htmlFor="market-metrics-metric">Metric</label>
             <input id="market-metrics-metric" onChange={(event) => setMetric(event.target.value)} placeholder="market_cap" value={metric} />
           </div>
-          <label className="entity-layer-query-action">
+          <label>
             <input checked={latestOnly} onChange={(event) => setLatestOnly(event.target.checked)} type="checkbox" />
             Latest only
           </label>
-          <div className="entity-layer-query-action">
+          <div>
             <button className="primary" disabled={loading} type="submit">{loading ? 'Loading' : 'Load'}</button>
           </div>
         </form>

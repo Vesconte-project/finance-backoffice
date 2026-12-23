@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readdirSync } from 'node:fs'
 import { getRedirectUrl, unstable_getResponseFromNextConfig as respond } from 'next/experimental/testing/server'
 import { test } from 'vitest'
 import { parseAccessRoles } from '../lib/answers/access-roles'
@@ -116,26 +117,37 @@ test('a value that is not known here is a code or not known, never the nearest w
 // --- Redirects
 
 const ORIGIN = 'https://backoffice.example'
-const go = async (path: string, redirects = [...REDIRECTS, ...TICKER_REDIRECTS]) => {
-  const response = await respond({ url: ORIGIN + path, nextConfig: { redirects: async () => redirects } })
+const go = async (path: string, config = nextConfig) => {
+  const response = await respond({ url: ORIGIN + path, nextConfig: config })
   return [response.status, getRedirectUrl(response)?.replace(ORIGIN, '') ?? null]
 }
+const TICKER_PAGES = ['/market-metrics', '/financial-statements', '/filings', '/earnings-events', '/corporate-actions']
 
-test('each old page goes to its new one with a 308', async () => {
-  for (const [from, to] of [['/relationship-map?tab=frontier', '/universe/onboarding?tab=frontier&source=frontier'], ['/relationship-map', '/data/atlas'], ['/data-control', '/universe'], ['/entity-layer', '/data/entities'], ['/data-ops', '/data/jobs'],
-    ['/diagnostics', '/operations/system'], ['/contracts', '/operations/system#contract'], ['/research', '/access/private'], ['/production', '/models'], ['/production/daily-inference', '/models'],
-    ['/market-metrics', '/universe'], ['/financial-statements', '/universe'], ['/filings', '/universe'], ['/earnings-events', '/universe'], ['/corporate-actions', '/universe']]) {
-    assert.deepEqual(await go(from), [308, to], from)
+test('the app sends each old page to its new one with a 308', async () => {
+  const moved = [['/relationship-map?tab=frontier', '/universe/onboarding?tab=frontier&source=frontier'], ['/relationship-map', '/data/atlas'], ['/data-control', '/universe'], ['/entity-layer', '/data/entities'], ['/data-ops', '/data/jobs'],
+    ['/diagnostics', '/operations/system'], ['/contracts', '/operations/system#contract'], ['/research', '/access/private'], ['/production/daily-inference', '/models'], ['/production', '/models']]
+  assert.equal(moved.length, REDIRECTS.length)
+  for (const [from, to] of moved) assert.deepEqual(await go(from), [308, to], from)
+})
+
+test('the query of an old address goes on, and the choice of the frontier wins over it', async () => {
+  for (const [from, to] of [['/relationship-map?tab=coverage', '/data/atlas?tab=coverage'], ['/data-ops?x=1', '/data/jobs?x=1'], ['/data-control?q=MC.PA', '/universe?q=MC.PA'],
+    ['/relationship-map?tab=frontier&source=search', '/universe/onboarding?tab=frontier&source=frontier']]) assert.deepEqual(await go(from), [308, to], from)
+})
+
+// The address of a page: its folder without the groups in brackets.
+const pages = readdirSync('app/(admin)', { recursive: true, encoding: 'utf8' }).filter(file => /(?:^|\/)page\.tsx$/.test(file)).map(file => `/${file.split('/').slice(0, -1).filter(part => !part.startsWith('(')).join('/')}`)
+
+test('a redirect ends in a page that exists, and hides none', async () => {
+  for (const { source, destination } of [...REDIRECTS, ...TICKER_REDIRECTS]) assert.ok(pages.includes(destination.replace(/[?#].*/, '')), `${source} goes to ${destination}`)
+  for (const { source } of REDIRECTS) assert.ok(!pages.includes(source), source)
+  for (const path of ['/production/other', '/research/x', ...pages.filter(page => !page.includes('['))]) assert.deepEqual(await go(path), [200, null], path)
+})
+
+test('the old pages of one ticker stay until their own step', async () => {
+  assert.deepEqual(TICKER_REDIRECTS.map(({ source }) => source), TICKER_PAGES)
+  for (const page of TICKER_PAGES) {
+    assert.ok(pages.includes(page), page)
+    assert.deepEqual(await go(page, { redirects: async () => TICKER_REDIRECTS }), [308, '/universe'])
   }
-  assert.equal((await go('/relationship-map?tab=other'))[1], '/data/atlas?tab=other')
-  assert.equal((await go('/data-ops?x=1'))[1], '/data/jobs?x=1')
-})
-
-test('nothing else is redirected, and no new page goes on to another one', async () => {
-  for (const path of ['/', '/production/other', '/research/x', ...[...REDIRECTS, ...TICKER_REDIRECTS].map(({ destination }) => destination)]) assert.deepEqual(await go(path), [200, null], path)
-  assert.deepEqual(await go('/filings', REDIRECTS), [200, null], 'the pages of one ticker wait for their own step')
-})
-
-test('the redirects are not in use yet', () => {
-  assert.equal(nextConfig.redirects, undefined)
 })

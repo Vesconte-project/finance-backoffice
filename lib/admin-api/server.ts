@@ -9,10 +9,6 @@ import { AdminApiError, readUpstreamJson, sendUpstream } from './upstream'
 // Untrusted input of one operation, before its rules read it.
 export type RawInput = { params?: string[]; query?: URLSearchParams; body?: unknown }
 
-export function backendBaseUrlConfigured(): boolean {
-  return Boolean((process.env.BACKEND_BASE_URL || '').trim())
-}
-
 // `admin` is the proof of admission. Market reads have no administrative permission
 // of their own, so nothing else would stop them.
 export async function runOperation(admin: AdminContext, operation: Operation, raw: RawInput, signal?: AbortSignal): Promise<Response> {

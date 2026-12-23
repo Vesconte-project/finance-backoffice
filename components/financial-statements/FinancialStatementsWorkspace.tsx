@@ -88,7 +88,7 @@ export function FinancialStatementsWorkspace({ adminActor }: Props) {
           <div className="small">Admin: {adminActor}</div>
         </div>
 
-        <form className="entity-layer-query" onSubmit={submit}>
+        <form className="query" onSubmit={submit}>
           <div>
             <label htmlFor="financial-statements-symbol">Symbol</label>
             <input id="financial-statements-symbol" onChange={(event) => setSymbol(event.target.value)} value={symbol} />
@@ -110,7 +110,7 @@ export function FinancialStatementsWorkspace({ adminActor }: Props) {
               <option value="quarterly">Quarterly</option>
             </select>
           </div>
-          <div className="entity-layer-query-action">
+          <div>
             <button className="primary" disabled={loading} type="submit">{loading ? 'Loading' : 'Load'}</button>
           </div>
         </form>
