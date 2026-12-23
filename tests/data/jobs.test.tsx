@@ -299,6 +299,10 @@ test('a job that got nothing for some says how many in the list, and which ones 
   expect(screen.queryByRole('link', { name: 'CPI' })).toBeNull()
 })
 
+test.each(['queued', 'running', 'paused'])('a job in %s does not say yet what it got nothing for', async status => {
+  for (const text of await bothTexts(job('open', { status, finished_at: null, result: loaded({ 'MC.PA': 'price_unavailable' }, [part(['MC.PA', 'SAP.DE'])]) }))) expect(text).not.toMatch(/No data|price_unavailable/)
+})
+
 test('the total of the missing ones is not known unless the parts say it', () => {
   const says = (without_data: unknown, parts?: Sample[]) => withoutDataText(read({ status: 'failed', result: { without_data, batch_results: parts } }))
   expect(says({ A: 'x', B: 'x' })).toBe('No data for 2. The total is not known.')

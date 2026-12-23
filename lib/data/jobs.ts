@@ -49,10 +49,13 @@ export function jobSentence(job: DataOpsJob): string {
   return (job.status === 'completed' && jobRows(job).note) || 'The state of this job is not known.'
 }
 
-/** Null when the job does not say that any was missing. */
-export function withoutDataText({ withoutData }: DataOpsJob): string | null {
-  if (withoutData === null) return null
-  const { items: { length }, total } = withoutData
+/** What the job got nothing for. Null when it does not say so, and until it ends: before that the worker has only gone through some parts. */
+export const missingDataOf = ({ status, withoutData }: DataOpsJob): DataOpsJob['withoutData'] => status === 'completed' || status === 'failed' ? withoutData : null
+
+export function withoutDataText(job: DataOpsJob): string | null {
+  const missing = missingDataOf(job)
+  if (missing === null) return null
+  const { items: { length }, total } = missing
   return total === null ? `No data for ${count(length)}. The total is not known.` : `No data for ${count(length)} of ${count(total)}`
 }
 

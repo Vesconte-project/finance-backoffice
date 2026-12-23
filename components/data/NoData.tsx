@@ -1,14 +1,15 @@
 import MissingValue from '@/components/ui/MissingValue'
 import PageSection from '@/components/ui/PageSection'
 import type { DataOpsJob } from '@/lib/data-ops-jobs'
-import { withoutDataText } from '@/lib/data/jobs'
+import { missingDataOf, withoutDataText } from '@/lib/data/jobs'
 import TickerNames from './TickerNames'
 import styles from './Data.module.css'
 
 /** The names a job got nothing for, under each reason as the worker wrote it. Only for the page of the job, as its error. */
 export default function NoData({ job }: { job: DataOpsJob }) {
-  if (job.withoutData === null) return null
-  const { items, isSeries } = job.withoutData
+  const missing = missingDataOf(job)
+  if (missing === null) return null
+  const { items, isSeries } = missing
   const reasons = [...new Set(items.map(({ reason }) => reason))]
   return (
     <PageSection title="No data">
