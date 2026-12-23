@@ -442,6 +442,14 @@ test('a job that is already repeated leads to the other one', async () => {
   expect(within(screen.getByRole('dialog')).getByRole('link', { name: 'Open job' }).getAttribute('href')).toBe(`/data/jobs/${other}`)
 })
 
+test.each(['javascript:alert(1)', '9c41e07b', '../access/admins', 'dataops-9C41E07B-5d4e-4f60-8a7b-9c0d1e2f3a4b'])('%s is not the id of a job, and gives no link', async id => {
+  write = answer(409, { message: `retry_already_requested: ${id} repeats this job.` })
+  await showJobs(FULL)
+  await userEvent.click(button('Start dry run'))
+  await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe('The request was refusedAnother job already repeats this one.'))
+  expect(within(screen.getByRole('dialog')).queryByRole('link')).toBeNull()
+})
+
 test('a second Enter opens the page of the job', async () => {
   await showJobs('?selected=dry-1')
   rows().find(row => row.textContent!.includes('MC.PA'))!.focus()
