@@ -22,7 +22,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
     <>
       <WaitAndRead readings={[reading]} />
       {reading.state === 'ok' ? <AccountList page={reading.data} now={now} filtered={Boolean(status || type)} deep={query.cursor !== undefined} />
-        : <AccountListFailed prompt={<Unread form="page" name="Accounts" reading={reading} clearHref="/customers" invalid={invalid} />} />}
+        : <AccountListFailed prompt={<Unread form="page" name="Accounts" reading={reading} clearHref={status || type || cursor ? '/customers' : undefined} invalid={invalid} />} />}
     </>
   )
 }

@@ -21,7 +21,7 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
     <>
       <WaitAndRead readings={[reading]} />
       {reading.state === 'ok' ? <AdminList answer={reading.data} me={admin.userId} />
-        : <AdminListFailed prompt={<Unread form="page" name="Roles and access" reading={reading} clearHref="/access/admins" />} />}
+        : <AdminListFailed prompt={<Unread form="page" name="Roles and access" reading={reading} clearHref={state ? '/access/admins' : undefined} />} />}
     </>
   )
 }

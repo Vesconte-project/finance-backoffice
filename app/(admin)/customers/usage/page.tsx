@@ -29,7 +29,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
     />}>
       <WaitAndRead readings={[reading]} />
       {reading.state === 'ok' ? <UsageSections usage={reading.data} asked={requested()} />
-        : <MessageScreen><Unread form="page" name="Usage" reading={reading} clearHref="/customers/usage" invalid={invalid ? reading.message?.replace(/^to_month/, 'Final month') : undefined} /></MessageScreen>}
+        : <MessageScreen><Unread form="page" name="Usage" reading={reading} clearHref={asked.to || asked.months ? '/customers/usage' : undefined} invalid={invalid ? reading.message?.replace(/^to_month/, 'Final month') : undefined} /></MessageScreen>}
     </ObjectPage>
   )
 }

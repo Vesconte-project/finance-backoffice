@@ -19,7 +19,7 @@ export default async function AuditLogPage({ searchParams }: { searchParams: Pro
     <>
       <WaitAndRead readings={[reading]} />
       {reading.state === 'ok' ? <AuditLog {...shared} page={reading.data} /> : <AuditLog {...shared} prompt={
-        <Unread form="page" name="Audit log" reading={reading} clearHref="/access/audit" unavailable="A shorter period may work." invalid={reading.state === 'invalid' ? auditRefusal(reading.message) : undefined} />
+        <Unread form="page" name="Audit log" reading={reading} clearHref={Object.values(asked).some(Boolean) ? '/access/audit' : undefined} unavailable="A shorter period may work." invalid={reading.state === 'invalid' ? auditRefusal(reading.message) : undefined} />
       } />}
     </>
   )
