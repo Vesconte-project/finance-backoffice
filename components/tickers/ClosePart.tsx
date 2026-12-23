@@ -5,7 +5,7 @@ import SessionStrip, { SessionKey } from '@/components/ui/SessionStrip'
 import { readState, type ReadState } from '@/lib/ops/read'
 import { dayText, sessionsNote, sessionsView, tickerListing, WINDOW_DAYS, windowStart, type TickerReadings } from '@/lib/universe/ticker'
 import { parseCloses, type Close } from '@/lib/universe/ticker-answers'
-import PartFailure from './PartFailure'
+import Unread from '@/components/ui/Unread'
 import styles from './Tickers.module.css'
 
 export function closeTitle(readings: TickerReadings): string {
@@ -27,7 +27,8 @@ export default async function ClosePart({ symbol, readings, now }: { symbol: str
         {closes ? null : <NoPrices prices={prices} last={last} never={summary.state === 'ok' && last === null} now={now} />}
         {!days.length ? null : closes ? <PriceLine label={title} days={days} now={now} decimals={highest < 1 ? 4 : 2} />
           : <div><SessionStrip sessions={days} now={now} /><SessionKey sessions={days} /></div>}
-        {sessions.state !== 'ok' ? <PartFailure name="Sessions" failure={sessions} />
+        {sessions.state !== 'ok' ? <Unread form="line" name="Sessions" reading={sessions} />
+          : view?.end ? <p className={styles.quiet}>Expected sessions not known after {dayText(view.end, now)}. The published calendar of this exchange ends there.</p>
           : days.length && !view?.proven ? <p className={styles.quiet}>Sessions could not be checked. The exchange calendar is not known.</p> : null}
       </div>
     </PageSection>
@@ -41,5 +42,5 @@ function NoPrices({ prices, last, never, now }: { prices: ReadState<Close[]>; la
   if (prices.state === 'ok') return never ? <PromptPanel size="line" tone="empty" title="No prices stored" />
     : <PromptPanel size="line" tone="warning" title={`No prices stored in the last ${WINDOW_DAYS} days.`} description={last ? `The last one is from ${dayText(last, now)}.` : undefined} />
   if (prices.state === 'invalid' && prices.status === 409) return <PromptPanel size="line" tone="error" mark="failed" title="Adjusted prices can't be used." description="The stored input is not valid." />
-  return <PartFailure name="Prices" failure={prices} />
+  return <Unread form="line" name="Prices" reading={prices} />
 }

@@ -302,6 +302,29 @@ test('the usage asks for closed months and names what each one shows', async () 
   expect(text()).not.toContain('7.3')
 })
 
+test('work settled later is its own amount, and one not counted yet is not zero', async () => {
+  const months = (late: number | null) => usage().customer_months.map(month => ({ ...month, late_consumed_milli: month.status === 'available' ? late : null }))
+  const answers = (late: number | null) => () => Response.json(usage({ customer_months: months(late), late_counted_until: '2026-12-01T00:00:00Z' }))
+  const said = () => { const words = screen.getByRole('region', { name: 'Customers' }).textContent!; cleanup(); return words }
+  const asked = { to: '2026-12', months: '3' }
+  answer = answers(1500)
+  await use(asked)
+  const counted = said()
+  expect(counted).toMatch(/Dec 2026Not closed yet\..*Nov 2026Settled later: 1\.5Oct 2026Fewer than/)
+  expect(counted).toContain('Work settled after the month ends is in no plan above, and is counted up to Dec 1, 2026.')
+  answer = answers(0)
+  await use(asked)
+  expect(said()).toContain('Nov 2026Settled later: 0')
+  answer = answers(null)
+  await use(asked)
+  expect(said()).toContain('Nov 2026Settled later: Not counted yet')
+  answer = () => Response.json(usage())
+  await use(asked)
+  expect(text()).toContain('Work settled after the month ends is not included.')
+  expect(text()).not.toContain('Settled later')
+  assert.throws(() => parseMonthlyUsage(usage({ customer_months: months(-1) }), ASKED))
+})
+
 test('a second metric is named beside the plan of its line, at every width', async () => {
   const twice = <Row extends { metric: string }>(rows: Row[]) => rows.flatMap(row => [row, { ...row, metric: 'model_minutes' }])
   const { customer_months, customers, movements, quotas } = usage()

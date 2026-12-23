@@ -1,4 +1,3 @@
-import CopyButton from '@/components/ui/CopyButton'
 import DataTable from '@/components/ui/DataTable'
 import FactList from '@/components/ui/FactList'
 import ObjectHeader from '@/components/ui/ObjectHeader'
@@ -36,7 +35,8 @@ export default function AccountDetails({ detail, now }: { detail: AccountDetail;
     <ObjectPage
       header={<ObjectHeader
         name={`Account ${shortId(account.account_id)}`}
-        context={<span className={styles.context}><CopyButton text={account.account_id} subject="Account id" /><span>{TYPE_NAMES[account.type]}, created <Timestamp value={account.created_at} format="day" now={now} /></span></span>}
+        copy={{ text: account.account_id, subject: 'Account id' }}
+        context={<>{TYPE_NAMES[account.type]}, created <Timestamp value={account.created_at} format="day" now={now} /></>}
         facts={<>{account.status === 'active' ? null : <strong className={styles.state}>{STATE_NAMES[account.status]}</strong>}<span>Opening this account was recorded.</span></>}
       />}
       notices={detail.environment === 'test' || ending ? <>

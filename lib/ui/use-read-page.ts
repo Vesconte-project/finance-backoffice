@@ -1,3 +1,5 @@
+'use client'
+
 import { useCallback, useEffect, useRef, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 

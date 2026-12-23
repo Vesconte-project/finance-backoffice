@@ -53,6 +53,9 @@ function findRun({ latest, earlier, late }: Runs, { action, registryKey, runId, 
   return runs.find(run => run.name === name && after(run.startedAt, readAt)) ?? late?.runs.find(run => run.name === name && after(run.expectedAt, readAt))
 }
 
+// The list of runs goes back to that moment, so one that started after it would be there.
+const reaches = (latest: Runs['latest'], readAt: string) => latest !== null && (!latest.more || latest.runs.some(({ startedAt }) => startedAt !== null && !after(startedAt, readAt)))
+
 function scorecardRefusal({ latest, earlier }: Runs, { normalized_symbol, input_symbol }: TickerRequest, readAt: string): Refusal | null {
   const prefix = `scorecard-build-${(normalized_symbol ?? input_symbol).toLowerCase()}-`
   return [...latest?.runs ?? [], ...earlier?.runs ?? []].find(({ name, refusal, startedAt }) => refusal && after(startedAt, readAt) && name.startsWith(prefix) && /^\d{4}-\d{2}-\d{2}$/.test(name.slice(prefix.length)))?.refusal ?? null
@@ -60,6 +63,8 @@ function scorecardRefusal({ latest, earlier }: Runs, { normalized_symbol, input_
 
 const NOT_YET = 'The result is not known yet. Read again.'
 const NOT_KNOWN = 'The result is not known. Check the ticker.'
+/** The registry and the runs were read after a rejection was sent, and neither has it. */
+export const NO_REJECTION = 'The registry was read and shows no rejection.'
 
 // What the registry says now, without saying who did it.
 function currentState(ticker: string, entry: TickerRequest | null | undefined): string {
@@ -112,7 +117,10 @@ export function follow({ registryKey, request, entry: read, entryReadAt, runs }:
 
   // Without a run that is known to be over, the registry is a fact and not yet the result.
   if (!run || run.state.ended === null) {
-    if (!entry || !changed) return { ...found, lines: [NOT_KNOWN] }
+    if (!entry || !changed) {
+      const unseen = !run && request.action === 'reject' && entry?.status === 'pending_validation' && after(entryReadAt, request.readAt) && runs.state === 'ok' && reaches(runs.data.latest, request.readAt)
+      return { ...found, lines: [unseen ? NO_REJECTION : NOT_KNOWN] }
+    }
     const why = run ? 'The state of this run is not known.' : runs.state === 'ok' && runs.data.latest ? 'The run is no longer listed.' : 'Runs could not be read.'
     return { ...found, lines: [...result(request.action, ticker, entry).lines, why] }
   }

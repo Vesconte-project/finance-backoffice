@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import ReadFailurePanel from '@/components/universe/ReadFailurePanel'
+import Unread from '@/components/ui/Unread'
 import LinkButton from '@/components/ui/LinkButton'
 import ListPage from '@/components/ui/ListPage'
 import Pagination from '@/components/ui/Pagination'
@@ -42,7 +42,7 @@ function SectionList<Row>({ tab, address, symbol, reading, columns, choice, pane
   const clear = <LinkButton href={tabHref(symbol, tab)}>Clear filters</LinkButton>
   const failed = reading.state === 'not_served'
     ? <PromptPanel tone="empty" icon="minus" label="Not served" title="Not on this backend yet" description={`This backend does not serve the ${name.toLowerCase()} of one ticker here.`} action={<LinkButton href={oldPage}>Open the old page</LinkButton>} />
-    : reading.state !== 'ok' ? <ReadFailurePanel failure={reading} name={name} clear={clear} />
+    : reading.state !== 'ok' ? <Unread name={name} reading={reading} clearHref={tabHref(symbol, tab)} />
       // Here and not in `empty`: the list does not know the date filter, and would call the history a filter.
       : rows.length ? undefined : address.filtered ? <PromptPanel tone="empty" label="No match" title="Nothing matches" action={clear} />
         : <PromptPanel tone="empty" label="Empty" title={`No ${name.toLowerCase()} stored`} description={empty(symbol)} />

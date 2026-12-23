@@ -3,10 +3,10 @@ import { test } from 'vitest'
 import { AdminRequestError } from '@/lib/admin-api/client'
 import { parseTickerRequests } from '@/lib/answers/tickers-requests'
 import type { Followed } from '@/lib/ops/follow'
-import { followedText, parseRequest, type SentRequest } from '@/lib/universe/follow'
+import { followedText, isSettled, parseLost, parseRequest, type SentRequest } from '@/lib/universe/follow'
 import { registryTexts } from '@/lib/universe/registry'
-import { cleanRequestsAddress, readRequestsAddress, rejection, requestsQuery } from '@/lib/universe/requests'
-import { writeFailure } from '@/lib/universe/write'
+import { cleanRequestsAddress, readRequestsAddress, rejection, requestFilters, requestsQuery } from '@/lib/universe/requests'
+import { rejectionFailure, writeFailure } from '@/lib/universe/write'
 
 // Synthetic answers of the backend.
 type Row = Record<string, unknown>
@@ -76,4 +76,30 @@ test('a kept request that is not whole is not used', () => {
   assert.deepEqual(parseRequest(JSON.stringify(kept), kept.registryKey), kept)
   assert.equal(parseRequest(JSON.stringify(kept), 'ARM|eu|NASDAQ'), null)
   for (const wrong of [null, 'x', '{}', JSON.stringify({ ...kept, readAt: 'now' }), JSON.stringify({ ...kept, action: 'remove' })]) assert.equal(parseRequest(wrong, kept.registryKey), null)
+})
+
+test('a rejection that was refused says why, without the words of the backend', () => {
+  const said = (message: string, status = 409) => rejectionFailure(new AdminRequestError('invalid', message, status), 'ARM')
+  assert.deepEqual(said('ticker_removal_not_allowed onboarding_not_over onboard-arm-us-nasdaq'), { outcome: 'refused', message: 'The onboarding of ARM is not over and would undo the rejection. Reject it again when its run ends.', code: 'onboard-arm-us-nasdaq' })
+  assert.deepEqual(said('ticker_removal_not_allowed status_not_removable active'), { outcome: 'refused', message: 'Only a pending ticker can be rejected. ARM is active.' })
+  for (const state of [' new_state', '']) assert.deepEqual(said(`ticker_removal_not_allowed status_not_removable${state}`), { outcome: 'refused', message: 'Only a pending ticker can be rejected. The state of ARM is not known.' })
+  assert.deepEqual(said('ticker_removal_not_allowed'), { outcome: 'refused', message: 'The backend refused to reject ARM.' })
+  assert.deepEqual([said('x', 503).outcome, said('x', 502).outcome], ['failed', 'unknown'])
+})
+
+test('a request is over only when its end was read', () => {
+  const over = (phase: Followed['phase'], ...lines: string[]) => isSettled({ phase, lines } as Followed)
+  // Lost, or still scheduled: it can be on its way.
+  assert.deepEqual([over('unknown', 'The result is not known. Check the ticker.'), over('unknown', 'The registry was read and shows no rejection.'), over('accepted', 'Scheduled'), over('running', 'Running')], [false, false, false, false])
+  assert.deepEqual([over('completed'), over('failed'), over('not_applied'), over('unknown', 'The run was cancelled.')], [true, true, true, true])
+})
+
+test('the keys of a lost request are read again only when all are keys', () => {
+  assert.deepEqual([parseLost('["ARM|us|NASDAQ"]'), parseLost('["ARM|us|NASDAQ","<b>"]'), parseLost('{'), parseLost('null'), parseLost(null)], [['ARM|us|NASDAQ'], [], [], [], []])
+})
+
+test('the filter of the reviews is there and says why it is off', () => {
+  const check = (review: boolean | null) => requestFilters({ view: 'suspended', review }).checks
+  assert.deepEqual([check(true), check(false), check(null)], [[{ param: 'review', label: 'Review overdue' }], [{ param: 'review', label: 'Review overdue', unavailable: 'Not on this backend yet' }], [{ param: 'review', label: 'Review overdue', unavailable: 'The list was not read' }]])
+  assert.deepEqual(requestFilters({ view: 'open', review: null }).checks, [])
 })

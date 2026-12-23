@@ -42,9 +42,12 @@ export function modeOf(job: DataOpsJob): string | null {
 /** A running job is measured to the time of the reading. */
 export const tookSeconds = ({ status, startedAt, finishedAt }: DataOpsJob, now: string): number | null => elapsedSeconds(startedAt, status === 'running' ? now : finishedAt)
 
+/** A failed job whose worker may go on. One that received no data has ended. */
+export const mayStillRun = ({ status, errorKind }: DataOpsJob): boolean => status === 'failed' && errorKind !== 'no_data'
+
 export function jobSentence(job: DataOpsJob): string {
   if (job.suspended) return `No data was loaded. ${(job.scope?.type === 'ticker' && job.scope.ticker) || 'The ticker'} is suspended.`
-  if (job.status === 'failed') return 'See what this job covers. The first attempt may still be running.'
+  if (job.status === 'failed') return `See what this job covers.${mayStillRun(job) ? ' The first attempt may still be running.' : ''}`
   if (job.status === 'queued' || job.status === 'running') return 'This job has not finished.'
   return (job.status === 'completed' && jobRows(job).note) || 'The state of this job is not known.'
 }
@@ -68,8 +71,8 @@ export function failureLines({ status, errorKind, rowsDeleted }: DataOpsJob): st
   ]
 }
 
-/** A worker that did not answer in time is not an error: the job is queued, and its message is not shown as one. */
-export const workerNote = ({ status, errorKind }: DataOpsJob): string | null => status === 'queued' && errorKind === 'no_answer' ? 'The worker did not answer in time. The job may still start.' : null
+/** A worker that did not answer in time is not an error: the job is queued, or its state is not known, and its message is not shown as one. */
+export const workerNote = ({ status, errorKind }: DataOpsJob): string | null => (status === 'queued' || status === 'unknown') && errorKind === 'no_answer' ? 'The worker did not answer in time. The job may still start.' : null
 export const hasError = ({ status, errorKind, errorMessage, errorWithheld }: DataOpsJob & { errorWithheld?: boolean }): boolean => status === 'failed' || ((errorMessage !== null || errorWithheld === true) && errorKind !== 'no_answer')
 
 /** The parts of a write that ended. Null when there are none to speak of: a dry run, or a write that did not end. */

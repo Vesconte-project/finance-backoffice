@@ -11,7 +11,8 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
 import VisuallyHidden from '@/components/ui/VisuallyHidden'
 import type { Column } from '@/components/ui/table-view'
-import { auditChips, auditFilters, dayLabel, eventName, findMore, hiddenNotes, reasonText, shortRoute, shortUser, targetOf, utcDay, utcHour, type AuditItem, type AuditPage, type AuditRequest, type AuditSearch } from '@/lib/access/audit'
+import { auditChips, auditFilters, dayLabel, eventName, findMore, hiddenNotes, reasonText, shortRoute, shortUser, targetOf, utcDay, utcHour, writeOf, type AuditItem, type AuditPage, type AuditRequest, type AuditSearch, type WriteTarget } from '@/lib/access/audit'
+import { jobDomainName, regionName } from '@/lib/ops/names'
 import { shortId } from '@/lib/ui/palette'
 import AuditDates from './AuditDates'
 import styles from './access.module.css'
@@ -104,11 +105,24 @@ export default function AuditLog({ asked, request, now, me, page, prompt }: Audi
   )
 }
 
+/** The values the line has. A write says only the ones it was sent with. */
+function writeFacts({ job_id: job, ticker, tickers, exchange, region, domain, mode, scope, dry_run: dry }: WriteTarget): Fact[] {
+  const given = (label: string, value: ReactNode, rest: Partial<Fact> = {}): Fact[] => value === null || value === undefined ? [] : [{ label, value, ...rest }]
+  const named = (label: string, name: { text: string; code: boolean } | null) => given(label, name?.text, { mono: name?.code })
+  return [
+    ...given('Ticker', ticker && <TextLink kind="object" href={`/tickers/${encodeURIComponent(ticker)}`}>{ticker}</TextLink>, { mono: true }),
+    ...given('Tickers', tickers, { mono: true }),
+    ...given('Job', job && <TextLink kind="object" href={`/data/jobs/${encodeURIComponent(job)}`}>{shortId(job)}</TextLink>, { mono: true, copy: job ?? undefined }),
+    ...named('Domain', domain ? jobDomainName(domain) : null), ...named('Region', regionName(region)), ...given('Exchange', exchange, { mono: true }),
+    ...given('Mode', mode, { mono: true }), ...given('Scope', scope, { mono: true }), ...given('Dry run', dry === null ? null : dry ? 'Yes' : 'No'),
+  ]
+}
+
 const KINDS = { human: 'Person', agent: 'Agent', operator: 'Operator' } as const
 
 function Detail({ item, asked, now, me }: { item: AuditItem; asked: AuditSearch; now: string; me: string }) {
   const { actor, event, permission, role_key: role, subject_user_id: subject } = item
-  const target = targetOf(item), reason = reasonText(item), more = findMore(asked, item)
+  const target = targetOf(item), reason = reasonText(item), write = writeOf(item), more = findMore(asked, item)
   const fact = (label: string, value: string | null): Fact => ({ label, value, missing: 'not_recorded', copy: value, mono: true })
   const given = (label: string, value: string | null): Fact[] => value ? [fact(label, value)] : []
   return (
@@ -127,9 +141,11 @@ function Detail({ item, asked, now, me }: { item: AuditItem; asked: AuditSearch;
           // In a request it is the person who asked, again.
           ...(event.startsWith('access.') ? [] : given('User', subject)),
           ...(target.kind === 'account' ? [{ label: 'Account', value: <TextLink kind="object" href={`/customers/${target.account}`}>{shortId(target.account)}</TextLink>, copy: target.account, mono: true }] : []),
-          { label: 'Reason', value: reason ? item.reason : NOT_READABLE, mono: reason !== null && reason !== item.reason },
+          ...(write ? writeFacts(write) : event === 'write.requested' ? [{ label: 'Target', value: NOT_READABLE }] : []),
+          event === 'write.requested' ? { label: 'Request', value: reason } : { label: 'Reason', value: reason ? item.reason : NOT_READABLE, mono: reason !== null && reason !== item.reason },
           fact('Line id', item.id),
         ]} />
+        {event === 'write.requested' ? <p className={`${styles.text} ${styles.gap}`}>This shows that the write was requested, not that it was done.</p> : null}
         {event === 'access.allowed' ? <p className={`${styles.text} ${styles.gap}`}>This shows that the request was allowed, not its result.</p> : null}
         {event === 'account.read' || event === 'ticker.read' ? <p className={`${styles.text} ${styles.gap}`}>The line is written before the read, so it does not show that something was read.</p> : null}
       </PanelSection>

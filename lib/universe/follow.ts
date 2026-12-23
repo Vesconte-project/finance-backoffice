@@ -1,5 +1,6 @@
-import type { Followed, FollowRequest } from '../ops/follow'
+import { NO_REJECTION, type Followed, type FollowRequest } from '../ops/follow'
 import { isFinalPhase } from '../ui/action'
+import { isRegistryKey } from './requests'
 
 // A write this browser made and still follows. It is kept in the session of the tab, because
 // the backend does not say which request changed an entry.
@@ -19,18 +20,40 @@ export function watchRequests(watcher: () => void): () => void {
   return () => { watchers.delete(watcher) }
 }
 
-export function keepRequest(request: SentRequest): void {
-  // Without storage the page shows the entry and does not say who changed it.
-  try { sessionStorage.setItem(keyOf(request.registryKey), JSON.stringify(request)) } catch { /* see above */ }
+// What the storage refused to keep. It lasts until the page is loaded again.
+const memory = new Map<string, string>()
+
+function keep(key: string, text: string): void {
+  memory.delete(key)
+  try { sessionStorage.setItem(key, text) } catch { memory.set(key, text) }
   changed()
 }
-export function forgetRequest(registryKey: string): void {
-  try { sessionStorage.removeItem(keyOf(registryKey)) } catch { /* nothing was kept */ }
+function forget(key: string): void {
+  memory.delete(key)
+  try { sessionStorage.removeItem(key) } catch { /* nothing was kept */ }
   changed()
 }
+function kept(key: string): string | null {
+  const held = memory.get(key)
+  if (held !== undefined) return held
+  try { return sessionStorage.getItem(key) } catch { return null }
+}
+
+export const keepRequest = (request: SentRequest): void => keep(keyOf(request.registryKey), JSON.stringify(request))
+export const forgetRequest = (registryKey: string): void => forget(keyOf(registryKey))
 /** The text as it was kept, which is the same value until it changes. */
-export function keptRequest(registryKey: string): string | null {
-  try { return sessionStorage.getItem(keyOf(registryKey)) } catch { return null }
+export const keptRequest = (registryKey: string): string | null => kept(keyOf(registryKey))
+
+// The keys of an onboarding whose question was closed without knowing if it was sent.
+const LOST = 'vesconte:lost'
+export const keepLost = (registryKeys: readonly string[]): void => keep(LOST, JSON.stringify(registryKeys))
+export const forgetLost = (): void => forget(LOST)
+export const keptLost = (): string | null => kept(LOST)
+export function parseLost(text: string | null): string[] {
+  try {
+    const keys: unknown = JSON.parse(text ?? '[]')
+    return Array.isArray(keys) && keys.every(key => typeof key === 'string' && isRegistryKey(key)) ? keys : []
+  } catch { return [] }
 }
 
 export function parseRequest(kept: string | null, registryKey: string): SentRequest | null {
@@ -52,7 +75,7 @@ export function followedText({ phase, lines, refusal, scorecardRefusal }: Follow
   if (!request) return lines.join(' ')
   if (phase === 'running') return undefined
   if (phase === 'accepted') return sent(request)
-  const open = phase === 'unknown' && lines.length === 1 && lines[0].startsWith('The result is not known')
+  const open = phase === 'unknown' && lines.length === 1 && (lines[0] === NO_REJECTION || lines[0].startsWith('The result is not known'))
   return [
     ...(open ? [request.answered ? sent(request) : "We don't know if it was sent."] : []),
     // Without its id, nothing says that the run was ever in the list: it may not have started.

@@ -1,7 +1,9 @@
 import { uuid } from '../admin-api/input'
 import type { OperationInput } from '../admin-api/operations'
-import { code, instant, list, nullable, oneOf, row, text, type Reader } from '../answers/shape'
+import { absent, code, count, flag, instant, list, MalformedAnswer, nullable, oneOf, row, text, type Reader } from '../answers/shape'
+import { jobDomainName, regionName } from '../ops/names'
 import type { FilterSpec } from '../ui/filters'
+import { shortId } from '../ui/palette'
 import { changedSearch } from '../ui/url'
 
 // GET /v1/admin/access/audit: what the address asks for, what came, and the words for it.
@@ -12,10 +14,33 @@ export type AuditActor = {
   kind: typeof KINDS[number]; user_id: string | null; agent_issuer: string | null; agent_subject: string | null
   work_key: string | null; mandate_ref: string | null; database_actor: string | null
 }
-export type AuditItem = { id: string; created_at: string; event: string; actor: AuditActor; subject_user_id: string | null; role_key: string | null; permission: string | null; reason: string }
+export type AuditItem = { id: string; created_at: string; event: string; actor: AuditActor; subject_user_id: string | null; role_key: string | null; permission: string | null; reason: string
+  /** Of a write. Null on the other lines and on a backend that does not send it. */
+  target: WriteTarget | 'not_readable' | null }
 export type AuditPage = {
   items: AuditItem[]; from: string; to: string; next_cursor: string | null
   allowed_filter: 'none' | 'writes' | 'all'; denied_filter: 'administrators' | 'all'; not_included: string[]
+}
+
+/** What a write was about. Each value has one form, and a line with any other one is not readable. */
+const WRITE = {
+  job_id: /^dataops-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, ticker: /^[A-Z0-9][A-Z0-9.\-]{0,15}$/, region: /^[a-z][a-z0-9_-]{0,31}$/, exchange: /^[A-Z0-9][A-Z0-9 ._-]{0,31}$/,
+  domain: /^[a-z][a-z-]{0,31}$/, mode: /^[a-z][a-z_]{0,31}$/, scope: /^[a-z][a-z_]{0,31}$/,
+}
+export type WriteTarget = Record<keyof typeof WRITE, string | null> & { dry_run: boolean | null; tickers: number | null }
+
+function readTarget(value: unknown): AuditItem['target'] {
+  if (value === undefined || value === null) return null
+  try {
+    const target = row(value)
+    const word = (name: keyof typeof WRITE) => {
+      const said = absent(text)(target[name])
+      if (said !== null && !WRITE[name].test(said)) throw new MalformedAnswer('Not a value of a write.')
+      return said
+    }
+    return { job_id: word('job_id'), ticker: word('ticker'), region: word('region'), exchange: word('exchange'), domain: word('domain'), mode: word('mode'), scope: word('scope'),
+      dry_run: absent(flag)(target.dry_run), tickers: absent(count)(target.tickers) }
+  } catch { return 'not_readable' }
 }
 
 const id: Reader<string> = value => uuid.parse(text(value))
@@ -24,7 +49,7 @@ const readItem: Reader<AuditItem> = value => {
   const item = row(value), actor = row(item.actor)
   return {
     id: id(item.id), created_at: instant(item.created_at), event: code(item.event), subject_user_id: nullable(id)(item.subject_user_id), role_key: nullable(text)(item.role_key),
-    permission: nullable(text)(item.permission), reason: text(item.reason),
+    permission: nullable(text)(item.permission), reason: text(item.reason), target: readTarget(item.target),
     actor: { kind: oneOf(...KINDS)(actor.kind), user_id: nullable(id)(actor.user_id), agent_issuer: nullable(text)(actor.agent_issuer), agent_subject: nullable(text)(actor.agent_subject),
       work_key: nullable(text)(actor.work_key), mandate_ref: nullable(text)(actor.mandate_ref), database_actor: nullable(text)(actor.database_actor) },
   }
@@ -37,7 +62,7 @@ export function parseAudit(payload: unknown): AuditPage {
 }
 
 const EVENTS = new Map([
-  ['access.denied', 'Request refused'], ['access.allowed', 'Request allowed'], ['account.read', 'Account page requested'], ['ticker.read', 'Ticker data requested'], ['role.created', 'Role created'],
+  ['access.denied', 'Request refused'], ['access.allowed', 'Request allowed'], ['account.read', 'Account page requested'], ['ticker.read', 'Ticker data requested'], ['write.requested', 'Write requested'], ['role.created', 'Role created'],
   ['grant.created', 'Access granted'], ['grant.revoked', 'Access revoked'], ['research.plan.provisioned', 'Plan set'], ['internal.plan.renewed', 'Internal plan renewed'], ['internal.plan.revoked', 'Internal plan removed'],
 ])
 /** Null for an event this page does not know: its own name is shown. */
@@ -50,7 +75,24 @@ const TICKER = /^ticker=([A-Z0-9^][A-Z0-9.\-^=_]{0,31})$/
 
 export type Target = { kind: 'account'; account: string } | { kind: 'text'; text: string } | { kind: 'not_recorded' } | { kind: 'not_readable' }
 
-export function targetOf({ event, permission, role_key: role, subject_user_id: subject, reason }: AuditItem): Target {
+const WRITE_REQUESTED = 'write.requested'
+/** The write of a line, when it can be read. */
+export const writeOf = ({ event, target }: AuditItem): WriteTarget | null => event === WRITE_REQUESTED && target !== 'not_readable' ? target : null
+
+const SCOPES = new Map([['whole_domain', 'every active ticker'], ['date_range', 'every active ticker']])
+/** `Prices, MC.PA, dry run`. */
+function writeText({ job_id: job, ticker, tickers, region, domain, scope, dry_run: dry }: WriteTarget): string {
+  const many = tickers === null ? null : `${tickers} ${tickers === 1 ? 'ticker' : 'tickers'}`
+  const about = ticker ?? many ?? regionName(region)?.text ?? SCOPES.get(scope ?? '') ?? (job && `job ${shortId(job)}`)
+  return [domain && jobDomainName(domain).text, about, dry ? 'dry run' : null].filter(Boolean).join(', ')
+}
+
+const WRITES = new Map([
+  ['POST /v1/admin/tickers/request', 'Ticker request'], ['POST /v1/admin/tickers/backfill-bulk', 'Onboarding'], ['POST /v1/admin/tickers/remove', 'Ticker removal'],
+  ['POST /v1/admin/analyst/data-ops/rebuild-jobs', 'Data job'], ['POST /v1/admin/analyst/data-ops/rebuild-jobs/{job_id}/retry', 'Data job repeat'],
+])
+
+export function targetOf({ event, permission, role_key: role, subject_user_id: subject, reason, target }: AuditItem): Target {
   const said = (words: string | null | undefined): Target => words ? { kind: 'text', text: words } : { kind: 'not_recorded' }
   const user = subject && shortUser(subject)
   if (event === 'account.read') {
@@ -61,6 +103,7 @@ export function targetOf({ event, permission, role_key: role, subject_user_id: s
     const ticker = TICKER.exec(reason)?.[1]
     return ticker ? { kind: 'text', text: ticker } : { kind: 'not_readable' }
   }
+  if (event === WRITE_REQUESTED) return target === null || target === 'not_readable' ? { kind: 'not_readable' } : said(writeText(target))
   // Here the subject is the person who asked.
   if (event.startsWith('access.')) return said(permission)
   if (event === 'grant.created' || event === 'grant.revoked') return said([role, user].filter(Boolean).join(event === 'grant.created' ? ' to ' : ' from '))
@@ -69,7 +112,9 @@ export function targetOf({ event, permission, role_key: role, subject_user_id: s
 
 /** For the list, which has the target beside it. The backend writes the reason of a read by itself: it only repeats that target. One without the usual form is null: it is text of unknown origin. */
 export function reasonText(item: AuditItem): string | null {
-  const { event, reason } = item
+  const { event, reason, permission } = item
+  // The backend writes it from the target, so it says what kind of write it was.
+  if (event === WRITE_REQUESTED) return WRITES.get(permission ?? '') ?? 'Administrative write'
   if (event === 'account.read' || event === 'ticker.read') return targetOf(item).kind === 'not_readable' ? null : event === 'account.read' ? 'Account read' : 'Ticker read'
   if (reason === 'administrative_rbac') return 'Permission check'
   if (reason.startsWith('agent_token:')) return 'Agent token check'

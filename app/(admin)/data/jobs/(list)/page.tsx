@@ -22,7 +22,7 @@ import { requireAdminUser } from '@/lib/admin-auth'
 import { isPermitted, OPERATIONS } from '@/lib/admin-api/operations'
 import { parseDataOpsJobList, type DataOpsJob } from '@/lib/data-ops-jobs'
 import { copyJob } from '@/lib/data/dry-run'
-import { canDryRun, domainOf, hasError, JOBS_LIMIT, jobSentence, jobTitle, jobView, modeOf, needsDates, onlyErrorOf, targetOf, tookSeconds, withoutDataText, workerNote, type ListedJob } from '@/lib/data/jobs'
+import { canDryRun, domainOf, hasError, JOBS_LIMIT, jobSentence, jobTitle, jobView, mayStillRun, modeOf, needsDates, onlyErrorOf, targetOf, tookSeconds, withoutDataText, workerNote, type ListedJob } from '@/lib/data/jobs'
 import { navigationCounts } from '@/lib/ops/counters'
 import { readState } from '@/lib/ops/read'
 import { answerSource } from '@/lib/ops/sources'
@@ -62,7 +62,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const page = pageOf(found, offset), firstFailed = page.find(({ status }) => status === 'failed')?.jobId
   const rows = onlyErrorOf(page, get('view') === 'new' ? null : get('selected') || firstFailed)
   const copied = [...rows, ...jobs.filter(({ jobId }) => jobId === get('job'))].filter(canDryRun)
-  const copies: JobCopies = Object.fromEntries(copied.map(job => [job.jobId, { values: copyJob(job), failed: job.status === 'failed' }]))
+  const copies: JobCopies = Object.fromEntries(copied.map(job => [job.jobId, { values: copyJob(job), mayRun: mayStillRun(job) }]))
 
   const failed = !read ? <Unread form="page" name="Repair jobs" reading={reading} />
     : values.state === 'failed' && !values.q && failures === 0 && jobs.length > 0
@@ -75,7 +75,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         mode="server" caption="Repair jobs, newest first" filters={spec} toolbarActions={<><ReadAgain waits={waitsOf([reading])} /><DryRunButton bare /></>}
         notices={isPermitted('data-ops.jobs.create', admin.permissions) ? undefined
           : <PromptPanel size="line" tone="warning" title="You can’t start a dry run." description={<code className={styles.mono}>{OPERATIONS['data-ops.jobs.create'].permissions.join(', ')}</code>} />}
-        columns={columnsAt(now)} rows={rows} rowKey={({ jobId }) => jobId} panel={job => <JobPanel job={job} now={now} />}
+        columns={columnsAt(now)} rows={rows} rowKey={({ jobId }) => jobId} rowHref={({ jobId }) => `/data/jobs/${encodeURIComponent(jobId)}`} panel={job => <JobPanel job={job} now={now} />}
         openFirst={firstFailed}
         views={{ new: <DryRunForm copies={copies} environment={environmentName()} now={now} /> }}
         failed={failed} empty={<PromptPanel tone="empty" label="Empty" title="No repair jobs" description="No repair job was found." action={<DryRunButton />} />}

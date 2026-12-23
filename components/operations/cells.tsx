@@ -28,7 +28,7 @@ export function LastRun({ row, now }: { row: PipelineRow; now: string }) {
   return (
     <>
       <Timestamp value={run.started_at} format="time" now={now} missing="not_recorded" />
-      {seconds === null ? null : <>{running ? ', ' : ' '}<Duration seconds={seconds} muted />{running ? <span className={styles.words}> so far</span> : null}</>}
+      {seconds === null ? null : <>{running ? ', ' : ' '}<Duration seconds={seconds} muted />{running ? <span className={`${styles.words} ${styles.soFar}`}> so far</span> : null}</>}
     </>
   )
 }

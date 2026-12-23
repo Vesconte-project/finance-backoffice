@@ -1,6 +1,5 @@
 import MessageScreen from '@/components/shell/MessageScreen'
 import { ShellData } from '@/components/shell/ShellContext'
-import CopyButton from '@/components/ui/CopyButton'
 import Duration from '@/components/ui/Duration'
 import FactList from '@/components/ui/FactList'
 import LinkButton from '@/components/ui/LinkButton'
@@ -56,7 +55,7 @@ function Job({ job, wroteNothing, now }: { job: DataOpsJob; wroteNothing: boolea
   return (
     <ObjectPage
       header={<ObjectHeader
-        name={jobTitle(job, now)} identifier={shortId(job.jobId)} context={<CopyButton text={job.jobId} subject="Job id" />} statuses={[view]} facts={view.status === 'normal' ? view.label : undefined}
+        name={jobTitle(job, now)} identifier={shortId(job.jobId)} copy={{ text: job.jobId, subject: 'Job id' }} statuses={[view]} facts={view.status === 'normal' ? view.label : undefined}
         actions={<>{canDryRun(job) ? <DryRunLink values={copyJob(job)} job={job.jobId} variant="secondary">Dry run</DryRunLink> : null}<ReadAgain /></>}
       />}
       asideLabel="Times"

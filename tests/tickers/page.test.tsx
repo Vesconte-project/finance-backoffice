@@ -128,6 +128,18 @@ test('a ticker does not exist only when every list says so', async () => {
   expect(await shown()).toContain('It may exist. Not every list was read.')
 })
 
+test('a listing that the registry does not explain is of this ticker only, and asking again says the same', async () => {
+  answers[at('summary')] = answers[at('ohlc')] = json({ detail: 'listing_lifecycle_unavailable' }, 503)
+  const part = await html()
+  expect(text(part)).toContain('The registry does not say what this listing is. Ticker summary could not be read.')
+  expect(text(part)).toContain('The registry does not say what this listing is. Prices could not be read.')
+  expect(text(part)).not.toMatch(/Try again|lifecycle_unavailable/)
+  answers[REQUESTS] = json(requests([])); answers[COVERAGE] = json(coverage([]))
+  const whole = await shown()
+  expect(whole).toContain('The registry does not say what this listing is')
+  expect(whole).not.toMatch(/No ticker|Try again/)
+})
+
 test('the price and the sessions fail apart', async () => {
   answers[at('ohlc')] = json({ detail: PRIVATE }, 409)
   const conflict = await html()
@@ -151,14 +163,14 @@ test('the calendar of another country proves no gap', async () => {
 test('a backend without the new routes keeps the rest and links to the old pages', async () => {
   for (const path of [at('summary'), at('ohlc'), LIFECYCLE]) delete answers[path]
   const page = await shown()
-  for (const words of ['Alpha Legal', 'Ticker summary: not on this backend yet', 'Suspension history: not on this backend yet', 'Other listings: not on this backend yet', 'Pipelines: not on this backend yet', 'Repair jobs that name A']) expect(page).toContain(words)
+  for (const words of ['Alpha Legal', 'Not on this backend yet. Ticker summary.', 'Not on this backend yet. Suspension history.', 'Not on this backend yet. Other listings.', 'Not on this backend yet. Pipelines.', 'Repair jobs that name A']) expect(page).toContain(words)
   for (const [tab, old] of [['metrics', '/market-metrics'], ['statements', '/financial-statements'], ['filings', '/filings'], ['earnings', '/earnings-events'], ['actions', '/corporate-actions']]) expect(await html({ tab })).toContain(`href="${old}"`)
 })
 
 test('the relations tell what is not allowed from what failed and from what is not known', async () => {
   answers[at('summary')] = json({ detail: PRIVATE }, 503); answers['/v1/admin/ops/pipelines'] = json({ detail: PRIVATE }, 403); answers[JOBS] = json({ jobs: PRIVATE })
   const page = await shown()
-  for (const words of ['Pipelines: no permission. Needs GET /v1/admin/ops/pipelines', 'Repair jobs: the answer could not be read.', 'Other listings could not be read.']) expect(page).toContain(words)
+  for (const words of ['You can’t read Pipelines. GET /v1/admin/ops/pipelines', 'The answer could not be read. Repair jobs.', 'Other listings could not be read.']) expect(page).toContain(words)
   expect(page).not.toMatch(/Other listings not known|No related object/)
   answers[at('summary')] = json(summary({ listings: { available: false, items: [] } }))
   expect(await shown()).toContain('Other listings not known.')
@@ -166,7 +178,7 @@ test('the relations tell what is not allowed from what failed and from what is n
 
 test('a registry that was not read is said beside the state of the summary', async () => {
   answers[REQUESTS] = json({ detail: PRIVATE }, 403)
-  expect(await shown()).toContain('Registry Active Registry: no permission. Needs GET /v1/admin/tickers/requests')
+  expect(await shown()).toContain('Registry Active You can’t read Registry. GET /v1/admin/tickers/requests')
   answers[REQUESTS] = json({ detail: PRIVATE }, 503)
   expect(await shown()).toContain('Registry Active Registry could not be read.')
 })
@@ -181,6 +193,15 @@ test('the header does not say that there is no price while the page shows one', 
   const without = await shown()
   expect(without).toContain('No adjusted prices for the last 95 days.')
   expect(without).not.toContain('No prices stored')
+})
+
+test('after the end of the published calendar no session is expected', async () => {
+  const end = `The published calendar of this exchange ends on ${ago(4)}.`
+  answers[SESSIONS] = json({ expected_calendar: 'xnys_trading_sessions_v1', days: [{ date: ago(4), status: 'ok', reason: null }, { date: ago(3), status: 'unknown', reason: end }, { date: ago(2), status: 'unknown', reason: end }] })
+  const page = await shown()
+  expect(page).toMatch(/Expected sessions not known after \w+ \d+ \. The published calendar of this exchange ends there\./)
+  expect(page).toContain('Sessions not verified')
+  expect(page).toContain('Adjusted prices, 1 session')
 })
 
 test('a value is not asked why it is empty', async () => {

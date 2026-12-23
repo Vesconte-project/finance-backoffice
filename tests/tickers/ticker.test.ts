@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { DataOpsJob } from '@/lib/data-ops-jobs'
 import { existence, isCalendarProven, sessionsNote, sessionsView, symbolOf, tickerListing, tickerStatuses, type TickerReadings } from '@/lib/universe/ticker'
-import { parseActions, parseEarnings, parseFilings, parseMetrics } from '@/lib/universe/ticker-answers'
+import { parseActions, parseEarnings, parseFilings, parseMetrics, parseSessions } from '@/lib/universe/ticker-answers'
 import { cleanTabAddress, numberText, readDate, readSectionAddress } from '@/lib/universe/ticker-tabs'
 import { jobNote, jobsOf, jobsWithoutTarget, tickerEvents } from '@/lib/universe/timeline'
 
@@ -47,6 +47,25 @@ test('a close without a number is not a zero, and each answer stands alone', () 
   expect(view({ closes: null, sessions: { calendar: 'xpar_trading_sessions_v1', days: days.filter(({ status }) => status === 'missing') } })?.days).toEqual([])
 })
 
+test('the end of the published calendar is the only reason that is read', () => {
+  const answer = (reason: unknown, status = 'unknown') => parseSessions({ expected_calendar: 'xpar_trading_sessions_v1', days: [{ date: '2026-12-21', status, reason }] })
+  expect(answer('The published calendar of this exchange ends on 2026-12-18.')).toEqual({ calendar: 'xpar_trading_sessions_v1', days: [{ date: '2026-12-21', status: 'unknown' }], end: '2026-12-18' })
+  for (const reason of [null, undefined, 3, 'SENTINEL-FREE-TEXT', 'The published calendar of this exchange ends on 2026-12-18. SENTINEL-FREE-TEXT']) expect(answer(reason).end).toBeNull()
+  expect(answer('The published calendar of this exchange ends on 2026-12-18.', 'ok').end).toBeNull()
+})
+
+test('a day that nobody knows to be a session is not one, unless it has a close', () => {
+  const said = (read: ReturnType<typeof view>) => read?.days.map(({ date, state }) => `${date.slice(8)} ${state}`)
+  const unknown = ['17', '18', '19'].map(date => ({ date: `2026-12-${date}`, status: 'unknown' }))
+  expect(said(view({ sessions: { calendar: 'unknown_exchange_calendar', days: unknown } }))).toEqual(['17 stored', '18 stored'])
+  const ended = { calendar: 'xpar_trading_sessions_v1', end: '2026-12-17', days: [{ date: '2026-12-16', status: 'ok' }, { date: '2026-12-17', status: 'not_expected' }, ...unknown.slice(1)] }
+  expect(said(view({ sessions: ended, closes: null }))).toEqual(['16 stored'])
+  expect(said(view({ sessions: ended, closes: [{ date: '2026-12-18', close: 3 }] }))).toEqual(['16 stored', '18 stored'])
+  expect(view({ sessions: ended })?.end).toBe('2026-12-17')
+  // The header never calls it whole.
+  expect(tickerStatuses(readings({ sessions: { state: 'ok', data: ended }, summary: { state: 'ok', data: { lifecycle: 'active', suspensionReason: null, suspendedAt: null, reviewBy: null, firstPrice: null, lastPrice: '2026-12-16', listings: null, asset: { registryKey: null, region: 'eu', exchange: null, mic: 'XPAR', currency: 'EUR' } } } }), NOW).unread).toContain('Sessions not verified')
+})
+
 const unread = { state: 'unavailable' } as const
 const readings = (overrides: Partial<TickerReadings>): TickerReadings => ({
   summary: { state: 'not_found' }, registry: { state: 'ok', data: { readAt: NOW, entries: [], whole: true } }, tracked: { state: 'ok', data: { row: null, whole: true } }, index: unread, entity: unread, sessions: unread, ...overrides })
@@ -84,7 +103,7 @@ test('the header says that no price is stored only when something proves it', ()
 
 const job = (overrides: Partial<DataOpsJob>): DataOpsJob => ({
   jobId: 'j', status: 'completed', suspended: false, analysisType: 'x', domain: 'market', mode: null, dryRun: false, scope: { type: 'ticker', ticker: 'A', region: null, seriesKey: null, startDate: null, endDate: null },
-  preview: null, rows: null, partsDone: null, withoutData: null, rowsDeleted: null, errorKind: null, createdAt: '2026-12-19T10:00:00Z', startedAt: null, finishedAt: null, errorMessage: null, workerJobId: null, ...overrides })
+  preview: null, rows: null, partsDone: null, withoutData: null, rowsDeleted: null, errorKind: null, createdAt: '2026-12-19T10:00:00Z', startedAt: null, finishedAt: null, errorMessage: null, workerJobId: null, requestedBy: null, ...overrides })
 const said = (overrides: Partial<DataOpsJob>) => tickerEvents({ jobs: [job(overrides)], lifecycle: null, symbol: 'A', now: NOW })[0].text
 
 test('a job says its rows only when a write ended and counted them', () => {

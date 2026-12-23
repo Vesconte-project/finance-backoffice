@@ -30,14 +30,33 @@ export type AdminErrorCode = 'ADMINISTRATIVE_REQUEST_REFUSED' | 'SESSION_NOT_ACC
 export class AdminApiError extends Error {
   readonly code: AdminErrorCode
   readonly retryAfter: string | null
+  // The registry does not say what this one listing is: the rest of the backend works.
+  readonly listing: boolean
 
   // `message` must be safe to show: ours, or a reason read by readRefusalReason.
-  constructor(readonly status: number, { message, code = 'ADMINISTRATIVE_REQUEST_REFUSED', retryAfter = null }:
-    { message?: string | null; code?: AdminErrorCode; retryAfter?: string | null } = {}) {
+  constructor(readonly status: number, { message, code = 'ADMINISTRATIVE_REQUEST_REFUSED', retryAfter = null, listing = false }:
+    { message?: string | null; code?: AdminErrorCode; retryAfter?: string | null; listing?: boolean } = {}) {
     super(message || fixedMessage(status))
     this.code = code
     this.retryAfter = retryAfter
+    this.listing = listing
   }
+}
+
+// A rejection refused with 409 has an object. Only its codes pass, each by its own rule and in
+// this order: the code, the reason, and the run in the way or the state of the ticker.
+function removalRefusal(detail: unknown): string | null {
+  const refusal = asRecord(detail)
+  if (refusal?.error !== 'ticker_removal_not_allowed') return null
+  const { reason, status, onboarding_run_name: run } = refusal
+  if (reason === 'onboarding_not_over') return `ticker_removal_not_allowed ${reason}${typeof run === 'string' && /^onboard-[a-z0-9._-]{1,80}$/.test(run) ? ` ${run}` : ''}`
+  if (reason === 'status_not_removable') return `ticker_removal_not_allowed ${reason}${typeof status === 'string' && /^[a-z_]{1,32}$/.test(status) ? ` ${status}` : ''}`
+  return 'ticker_removal_not_allowed'
+}
+
+async function isListingUnavailable(response: Response): Promise<boolean> {
+  if (response.status !== 503) return false
+  try { return asRecord(await response.json())?.detail === 'listing_lifecycle_unavailable' } catch { return false }
 }
 
 async function readRefusalReason(response: Response): Promise<string | null> {
@@ -48,7 +67,7 @@ async function readRefusalReason(response: Response): Promise<string | null> {
     if (text.length > REASON_MAX_BODY) return null
     const payload: unknown = JSON.parse(text)
     const detail = payload && typeof payload === 'object' && !Array.isArray(payload) ? (payload as { detail?: unknown }).detail : null
-    if (typeof detail !== 'string') return null
+    if (typeof detail !== 'string') return response.status === 409 ? removalRefusal(detail) : null
     const reason = detail.replace(/\p{Cc}+/gu, ' ').replace(/\s+/g, ' ').trim()
     return reason && reason.length <= REASON_MAX_LENGTH ? reason : null
   } catch { return null }
@@ -113,7 +132,7 @@ export async function sendUpstream(operation: Operation, { baseUrl, params = {},
       if (attempt === 0) continue
       throw new AdminApiError(401, { code: 'SESSION_NOT_ACCEPTED', message: 'The backend did not accept this session.' })
     }
-    if (!response.ok) throw new AdminApiError(response.status, { retryAfter: readRetryAfter(response), message: await readRefusalReason(response) })
+    if (!response.ok) throw new AdminApiError(response.status, { retryAfter: readRetryAfter(response), listing: await isListingUnavailable(response), message: await readRefusalReason(response) })
     return response
   }
   throw new AdminApiError(401)

@@ -20,6 +20,14 @@ test('only a completed run says Completed, and only a failed one is red', () => 
   }
 })
 
+test('without a reading, the time of the last one is not known', () => {
+  show('unknown', { readAt: null })
+  expect(screen.getByText('Last read').nextElementSibling?.textContent).toBe('Not known')
+  cleanup()
+  show('unknown', { startedAt: null })
+  expect(screen.getByText('Started').nextElementSibling?.textContent).toBe('Not recorded')
+})
+
 test('a rejection is not said to have changed nothing', () => {
   expect(show('rejected').textContent).toContain('Rejected')
   expect(screen.queryByText('Not changed')).toBeNull()

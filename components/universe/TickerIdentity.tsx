@@ -1,10 +1,10 @@
 import { Suspense } from 'react'
 import FactList, { type Fact } from '@/components/ui/FactList'
+import { NotRead } from '@/components/ui/MissingValue'
 import { readState } from '@/lib/ops/read'
 import { readRegistry, registryTexts } from '@/lib/universe/registry'
 import { parseTickerEntity } from '@/lib/universe/ticker-answers'
 import ReadWhenOpen from './ReadWhenOpen'
-import { missing } from './Unread'
 import styles from './Universe.module.css'
 
 type Props = { symbol: string; readiness: string | null; /** The row of the address. Only that one is read. */ open: boolean }
@@ -23,9 +23,9 @@ async function Identity({ symbol, readiness }: Omit<Props, 'open'>) {
   const texts = registry.state === 'ok' ? registryTexts(registry.data) : null
   const id = entity.state === 'ok' ? entity.data?.id ?? null : null
   const facts: Fact[] = [
-    { label: 'Registry', value: registry.state !== 'ok' ? missing(registry) : texts === null ? null
+    { label: 'Registry', value: registry.state !== 'ok' ? <NotRead {...registry} /> : texts === null ? null
       : texts.length ? texts.map((text, at) => <span key={at} className={styles.entry}>{text}</span>) : 'Not registered' },
-    { label: 'Entity id', value: entity.state !== 'ok' ? missing(entity) : id && shortEntity(id), missing: entity.state === 'ok' ? 'not_recorded' : 'not_known', copy: id, mono: id !== null },
+    { label: 'Entity id', value: entity.state !== 'ok' ? <NotRead {...entity} /> : id && shortEntity(id), missing: 'not_recorded', copy: id, mono: id !== null },
     { label: 'Readiness', value: readiness },
   ]
   return <FactList items={facts} />

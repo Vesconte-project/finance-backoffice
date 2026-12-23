@@ -14,7 +14,8 @@ export type ReadFailure =
   // The route exists and the object does not.
   | { state: 'not_found' }
   | { state: 'no_permission'; permissions: readonly string[] }
-  | { state: 'unavailable' }
+  // `listing`: the registry does not say what this one listing is. The rest answers.
+  | { state: 'unavailable'; listing?: true }
   | { state: 'malformed' }
   // Seconds, or null when the backend did not say.
   | { state: 'rate_limited'; retryAfter: number | null }
@@ -60,7 +61,7 @@ function readFailure(error: unknown, id: ReadOperationId): ReadFailure {
   if (status === 403) return { state: 'no_permission', permissions: OPERATIONS[id].permissions }
   if (status === 404) return { state: ALWAYS_SERVED.includes(id) || OBJECT_NOT_FOUND.includes(message) ? 'not_found' : 'not_served' }
   if (status === 429) return { state: 'rate_limited', retryAfter: retryAfter === null ? null : Number(retryAfter) }
-  if (status >= 500) return { state: 'unavailable' }
+  if (status >= 500) return { state: 'unavailable', ...(error.listing ? { listing: true as const } : {}) }
   const fixed = code === 'INVALID_REQUEST' || message === INVALID_CURSOR || /^Invalid parameters(?:: [\w, ]+)?$/.test(message)
   return { state: 'invalid', status, message: fixed ? message : null }
 }

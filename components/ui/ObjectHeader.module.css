@@ -29,6 +29,18 @@
   overflow-wrap: anywhere;
 }
 
+/* Never on two lines: the button stays by the id it copies. */
+.pair {
+  display: inline-flex;
+  align-items: end;
+  gap: 4px;
+  min-width: 0;
+}
+
+span.pair {
+  align-items: center;
+}
+
 .plate {
   display: inline-flex;
   align-items: center;
@@ -81,5 +93,12 @@
 
   .actions > * {
     flex: 1;
+  }
+}
+
+/* An id of twelve characters and its button on one line. */
+@media (max-width: 359px) {
+  div.pair .name {
+    font-size: 20px;
   }
 }

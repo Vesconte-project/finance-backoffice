@@ -37,6 +37,13 @@
   font-family: var(--font-sans);
 }
 
+/* Beside an open panel the column would cut it, and the health of the row says that it is running. */
+@container data-table (max-width: 1000px) {
+  .soFar {
+    display: none;
+  }
+}
+
 .onPhone {
   display: none;
   color: var(--text-muted);

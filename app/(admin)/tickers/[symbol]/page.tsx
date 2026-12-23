@@ -6,7 +6,6 @@ import ClosePart, { closeTitle } from '@/components/tickers/ClosePart'
 import CoveragePart from '@/components/tickers/CoveragePart'
 import { RelationsPart, TimelinePart } from '@/components/tickers/HistoryParts'
 import IdentityPart from '@/components/tickers/IdentityPart'
-import PartFailure from '@/components/tickers/PartFailure'
 import TickerHeader from '@/components/tickers/TickerHeader'
 import TickerSection from '@/components/tickers/TickerSection'
 import styles from '@/components/tickers/Tickers.module.css'
@@ -15,8 +14,8 @@ import ObjectPage from '@/components/ui/ObjectPage'
 import PageSection from '@/components/ui/PageSection'
 import PromptPanel from '@/components/ui/PromptPanel'
 import Skeleton from '@/components/ui/Skeleton'
-import ReadAgain from '@/components/universe/ReadAgain'
-import ReadFailurePanel from '@/components/universe/ReadFailurePanel'
+import ReadAgain from '@/components/ui/ReadAgain'
+import Unread from '@/components/ui/Unread'
 import { isPermitted, OPERATIONS } from '@/lib/admin-api/operations'
 import { requireAdminUser } from '@/lib/admin-auth'
 import type { ReadFailure } from '@/lib/ops/read'
@@ -77,7 +76,7 @@ const sourcesOf = ({ summary, registry, tracked, index, entity, sessions }: Tick
 
 function noticesOf(symbol: string, readings: TickerReadings, now: string): ReactNode {
   const { summary } = readings, suspended = suspensionLine(readings, now)
-  const unread = summary.state === 'ok' ? null : summary.state === 'not_found' ? <PromptPanel size="line" tone="empty" title={`No summary has been built for ${symbol}.`} /> : <PartFailure name="Ticker summary" failure={summary} />
+  const unread = summary.state === 'ok' ? null : summary.state === 'not_found' ? <PromptPanel size="line" tone="empty" title={`No summary has been built for ${symbol}.`} /> : <Unread form="line" name="Ticker summary" reading={summary} />
   return suspended || unread ? <>
     {suspended ? <PromptPanel size="line" tone="warning" mark="partial" title={suspended.text} description={suspended.overdue ? 'Review overdue.' : undefined} /> : null}
     {unread}
@@ -93,6 +92,6 @@ const Message = ({ title, description }: { title: string; description: string })
 const Refused = () => <Message title="This symbol can't be read here" description="The ticker reads do not accept this symbol. It may still exist." />
 
 function Unchecked({ symbol, failed, notServed }: { symbol: string; failed: ReadFailure | null; notServed: string[] }) {
-  if (failed?.state === 'no_permission' || failed?.state === 'rate_limited') return <MessageScreen><ReadFailurePanel failure={failed} name={symbol} /></MessageScreen>
-  return <MessageScreen><PromptPanel tone="error" label="Ticker" headingLevel={1} title={`${symbol} could not be checked`} description={notServed.length ? `It may exist. Not on this backend yet: ${notServed.join(', ')}.` : 'It may exist. Not every list was read.'} action={<ReadAgain />} secondary={<LinkButton href="/universe">Go to Universe</LinkButton>} /></MessageScreen>
+  if (failed?.state === 'no_permission' || failed?.state === 'rate_limited' || (failed?.state === 'unavailable' && failed.listing)) return <MessageScreen><Unread form="page" name={symbol} reading={failed} headingLevel={1} /></MessageScreen>
+  return <MessageScreen><PromptPanel tone="error" label="Ticker" headingLevel={1} title={`${symbol} could not be checked`} description={notServed.length ? `It may exist. Not on this backend yet: ${notServed.join(', ')}.` : 'It may exist. Not every list was read.'} action={<ReadAgain>Try again</ReadAgain>} secondary={<LinkButton href="/universe">Go to Universe</LinkButton>} /></MessageScreen>
 }

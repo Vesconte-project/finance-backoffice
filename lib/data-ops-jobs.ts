@@ -16,6 +16,10 @@ export type DataOpsJobErrorKind = 'no_answer' | 'no_data'
 // The tickers or series that gave no data, each with the reason of the worker, and how many were asked for.
 export type DataOpsJobWithoutData = { items: { name: string; reason: string | null }[]; total: number | null; isSeries: boolean }
 
+// The internal id of who asked. Null: the job was stored without it. The other two are a backend
+// that does not say it yet, and a value that is no id and does not go on.
+export type DataOpsJobAuthor = { id: string } | 'not_served' | 'not_readable' | null
+
 // Null always means that the job does not say.
 export type DataOpsJob = {
   jobId: string
@@ -42,6 +46,7 @@ export type DataOpsJob = {
   errorMessage: string | null
   errorKind: DataOpsJobErrorKind | null
   workerJobId: string | null
+  requestedBy: DataOpsJobAuthor
 }
 
 const KNOWN_STATUSES: ReadonlySet<string> = new Set(['queued', 'running', 'completed', 'failed'])
@@ -102,7 +107,14 @@ export function parseDataOpsJob(payload: unknown): DataOpsJob {
     errorMessage,
     errorKind: errorMessage?.startsWith('worker_answer_unknown:') ? 'no_answer' : errorMessage?.startsWith('no_data:') ? 'no_data' : null,
     workerJobId: text(row.worker_job_id),
+    requestedBy: readAuthor(row.requested_by),
   }
+}
+
+function readAuthor(value: unknown): DataOpsJobAuthor {
+  if (value === undefined) return 'not_served'
+  if (value === null) return null
+  return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) ? { id: value } : 'not_readable'
 }
 
 // What the worker wrote at the end wins: when the backend sends the job itself, it then

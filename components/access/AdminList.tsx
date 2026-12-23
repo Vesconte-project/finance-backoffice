@@ -55,7 +55,7 @@ const grantColumns = (now: string, me: string, roles: readonly AccessRole[], cut
   { key: 'state', label: 'State', width: 84, phone: 'start', phoneLabel: '', render: grant => STATE_NAMES[grant.state] },
   { key: 'effect', label: 'Effect', phone: 'start', phoneLabel: '', render: grant => <EffectCell grant={grant} roles={roles} cut={cut} /> },
   { key: 'from', label: 'From, UTC', width: 124, mono: true, hideBelow: 1200, phone: 'hidden', render: grant => <Timestamp value={grant.valid_from} format="datetime" now={now} /> },
-  { key: 'until', label: 'Until, UTC', width: 176, mono: true, phone: 'end', phoneLabel: 'Until', render: grant => <><Timestamp value={grant.valid_until} format="datetime" now={now} /><span className={styles.phone}><Left grant={grant} now={now} /></span></> },
+  { key: 'until', label: 'Until, UTC', width: 176, mono: true, phone: 'end', phoneLabel: 'Until', render: grant => <><Timestamp value={grant.valid_until} format="datetime" now={now} />{grant.state === 'active' ? <span className={styles.phone}><Timestamp value={grant.valid_until} format="relative" now={now} /></span> : null}</> },
   { key: 'left', label: 'Time left', width: 84, mono: true, hideBelow: 1000, phone: 'hidden', render: grant => grant.state === 'active' ? <Timestamp value={grant.valid_until} format="relative" now={now} /> : <QuietFact fact="None" /> },
 ]
 

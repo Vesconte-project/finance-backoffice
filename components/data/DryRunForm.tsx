@@ -12,14 +12,14 @@ import SelectField from '@/components/ui/SelectField'
 import SidePanel from '@/components/ui/SidePanel'
 import TextField from '@/components/ui/TextField'
 import { AdminRequestError, writeOperation } from '@/lib/admin-api/client'
-import { describeDryRun, DOMAIN_OPTIONS, dryRunBody, dryRunErrors, dryRunHref, isComplete, readDryRun, REGION_OPTIONS, TARGET_OPTIONS, type DryRunValues } from '@/lib/data/dry-run'
+import { describeDryRun, DOMAIN_OPTIONS, dryRunBody, dryRunErrors, dryRunHref, isComplete, readDryRun, refusedSettings, repeatingJob, REGION_OPTIONS, TARGET_OPTIONS, type DryRunValues } from '@/lib/data/dry-run'
 import { waitText } from '@/lib/ui/unread'
 import { useUrlParams } from '@/lib/ui/use-url-params'
 import { DRY_RUN_PERMISSION } from './DryRunLink'
 import styles from './Data.module.css'
 
 /** The settings of the jobs of the list that a dry run can repeat, by id. */
-export type JobCopies = Record<string, { values: DryRunValues; failed: boolean }>
+export type JobCopies = Record<string, { values: DryRunValues; /** The first attempt may go on. */ mayRun: boolean }>
 
 type FormProps = { copies: JobCopies; /** Null when it is not known. */ environment: string | null; now: string }
 
@@ -36,19 +36,21 @@ export default function DryRunForm({ copies, ...props }: FormProps) {
   return (
     <SidePanel title="New dry run">
       {allowed
-        ? <Fields key={JSON.stringify([job, initial])} initial={initial} copiedFromFailed={copy?.failed ?? false} {...props} />
+        ? <Fields key={JSON.stringify([job, initial])} initial={initial} mayRun={copy?.mayRun ?? false} {...props} />
         : <PromptPanel tone="warning" icon="lock" label="No permission" title="You can’t start a dry run" description="Ask the owner for this permission." detail={DRY_RUN_PERMISSION} />}
     </SidePanel>
   )
 }
 
-function Fields({ initial, copiedFromFailed, environment, now }: Omit<FormProps, 'copies'> & { initial: DryRunValues; copiedFromFailed: boolean }) {
+function Fields({ initial, mayRun, environment, now }: Omit<FormProps, 'copies'> & { initial: DryRunValues; mayRun: boolean }) {
   const router = useRouter()
   const form = useRef<HTMLFormElement>(null)
   const [values, setValues] = useState(initial)
   const [tried, setTried] = useState(false)
   const [confirming, setConfirming] = useState(() => isComplete(initial))
   const [sent, setSent] = useState<'accepted' | 'unknown' | null>(null)
+  /** The job that already repeats this one, when the backend names it. */
+  const [repeat, setRepeat] = useState<string | null>(null)
   const created = useRef<string | null>(null)
   const errors = tried ? dryRunErrors(values) : {}
   const set = (name: keyof DryRunValues) => ({ target }: { target: { value: string } }) => setValues(current => ({ ...current, [name]: target.value }))
@@ -71,6 +73,7 @@ function Fields({ initial, copiedFromFailed, environment, now }: Omit<FormProps,
       if (!(error instanceof AdminRequestError)) throw error
       // The sign-in comes back to this form.
       if (error.state === 'unauthorized') window.location.assign(dryRunHref(values))
+      setRepeat(repeatedBy(error))
       return refusal(error)
     }
   }
@@ -119,8 +122,8 @@ function Fields({ initial, copiedFromFailed, environment, now }: Omit<FormProps,
         <ConfirmDialog
           open={confirming} title={asked.title} target={asked.target} details={[{ label: 'Dates', value: asked.dates, mono: true }]} effectLabel="Writes" effect="Nothing"
           result="The tickers, dates and number of parts" environment={environment}
-          unknowns={copiedFromFailed ? [{ title: 'The first attempt may still be running.' }] : []}
-          alternatives={values.target === 'ticker' ? [] : [{ title: 'Fewer tickers', description: 'Choose one ticker instead.', actionLabel: 'New dry run', onSelect: oneTicker }]}
+          unknowns={mayRun ? [{ title: 'The first attempt may still be running.' }] : []}
+          alternatives={repeat !== null ? [{ title: 'The other job', actionLabel: 'Open job', href: `/data/jobs/${encodeURIComponent(repeat)}` }] : values.target === 'ticker' ? [] : [{ title: 'Fewer tickers', description: 'Choose one ticker instead.', actionLabel: 'New dry run', onSelect: oneTicker }]}
           note="Repairs that write are not offered here." confirmLabel="Start dry run" onConfirm={send} onClose={close} check={LIST} lostText={LOST} waitName="data-ops.jobs.create"
           // Longer than the two calls of the server, of 35 s at most each.
           timeoutSeconds={75}
@@ -129,6 +132,8 @@ function Fields({ initial, copiedFromFailed, environment, now }: Omit<FormProps,
     </>
   )
 }
+
+const repeatedBy = ({ state, message }: AdminRequestError) => state === 'invalid' ? repeatingJob(message) : null
 
 /** Only an answer that proves that no job was made. Any other is not known: a 500 can come after the job. */
 function refusal({ state, statusCode, message, retryAfter }: AdminRequestError): ConfirmOutcome {
@@ -139,7 +144,9 @@ function refusal({ state, statusCode, message, retryAfter }: AdminRequestError):
   if (state === 'forbidden') return { outcome: 'refused', message: 'You can’t start a dry run. Ask the owner for this permission.', code: DRY_RUN_PERMISSION }
   if (statusCode === 410) return { outcome: 'refused', message: 'This domain can’t be repaired here.' }
   if (state === 'not-found') return { outcome: 'refused', message: 'This backend does not take dry runs.' }
-  // The fixed sentence of the server says nothing more than ours.
-  if (state === 'invalid') return { outcome: 'refused', message: 'The backend refused these settings.', code: /^Administrative request (?:was refused|failed)\.$/.test(message) ? undefined : message }
+  if (state === 'invalid') {
+    const { words, detail } = refusedSettings(message)
+    return { outcome: 'refused', message: words, code: detail }
+  }
   return { outcome: 'unknown' }
 }

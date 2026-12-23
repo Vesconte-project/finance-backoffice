@@ -29,14 +29,6 @@
   margin-top: 12px;
 }
 
-/* The button that copies stays by the name. */
-.context {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: -8px;
-}
-
 /* The facts of an account in pairs, in the order a phone reads them. */
 .pairs {
   display: grid;

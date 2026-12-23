@@ -180,8 +180,8 @@ a.row:hover {
 
 @media (max-width: 767px) {
   .chart {
-    --label: 112px;
-    --word: 116px;
+    --label: 122px;
+    --word: 106px;
     /* 40 px to touch and the line. */
     --row-height: 41px;
   }
