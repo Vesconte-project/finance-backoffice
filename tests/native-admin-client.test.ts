@@ -111,7 +111,7 @@ test('Access transports a server request but never replaces a missing session', 
 
 
 test('market reads use /v1 while administrative mutations and health use /v1/admin', () => {
-  for (const path of ['/tickers/SYNTH/profile','/tickers/SYNTH/ohlc','/signals/cross-sectional','/network/atlas','/relationships/SYNTH'])
+  for (const path of ['/tickers/SYNTH/profile','/tickers/SYNTH/ohlc','/network/atlas','/relationships/SYNTH'])
     assert.equal(backendRoutePath(path), '/v1'+path)
   for (const path of ['/tickers/status','/relationship-map/source-health','/analyst/data-ops/inventory'])
     assert.equal(backendRoutePath(path), '/v1/admin'+path)

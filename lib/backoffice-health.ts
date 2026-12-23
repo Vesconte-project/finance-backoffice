@@ -23,11 +23,6 @@ export type BackofficeHealthSnapshot = {
     baseUrlConfigured: boolean
     message: string
   }
-  registryApi: {
-    status: HealthState
-    configured: boolean
-    message: string
-  }
   routeChecks: RouteProbe[]
 }
 
@@ -47,11 +42,9 @@ export async function loadBackofficeHealth(adminActor: string): Promise<Backoffi
       searchParams: new URLSearchParams({ domains: 'market', end_date: checkedAt.slice(0, 10) }),
 
     }),
-    probeRegistryRoute(),
   ])
 
   const backendHealthProbe = routeChecks[0]
-  const registryProbe = routeChecks[2]
 
   return {
     checkedAt,
@@ -63,11 +56,6 @@ export async function loadBackofficeHealth(adminActor: string): Promise<Backoffi
       message: backendConfigured
         ? backendHealthProbe.message
         : 'BACKEND_BASE_URL is not configured.',
-    },
-    registryApi: {
-      status: registryProbe.status,
-      configured: registryProbe.status === 'reachable',
-      message: registryProbe.message,
     },
     routeChecks,
   }
@@ -111,48 +99,6 @@ async function probeBackendRoute({
       path,
       status: 'unreachable',
       message,
-    }
-  }
-}
-
-async function probeRegistryRoute(): Promise<RouteProbe> {
-  if (!backendBaseUrlConfigured()) {
-    return missingProbe('Registry proxy', '/analyst/registry/active-pointers', 'Backend base URL is missing.')
-  }
-
-  try {
-    const { payload, upstream } = await requestBackendJson({
-      path: '/analyst/registry/active-pointers',
-      method: 'GET',
-      searchParams: new URLSearchParams({ environment: 'production' }),
-
-    })
-    if (!payload || typeof payload !== 'object') {
-      return {
-        label: 'Registry proxy',
-        method: 'GET',
-        path: '/analyst/registry/active-pointers',
-        status: 'missing',
-        httpStatus: upstream.status,
-        message: 'Registry evidence is not available through finance-backend yet.',
-      }
-    }
-
-    return {
-      label: 'Registry proxy',
-      method: 'GET',
-      path: '/analyst/registry/active-pointers',
-      status: upstream.ok ? 'reachable' : 'unreachable',
-      httpStatus: upstream.status,
-      message: upstream.ok ? 'Reachable.' : `Responded with HTTP ${upstream.status}.`,
-    }
-  } catch (error) {
-    return {
-      label: 'Registry proxy',
-      method: 'GET',
-      path: '/analyst/registry/active-pointers',
-      status: 'unreachable',
-      message: error instanceof Error ? error.message : 'Registry probe failed.',
     }
   }
 }

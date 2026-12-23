@@ -41,7 +41,7 @@ async function readRefusalReason(response: Response): Promise<string | null> {
 export function backendRoutePath(path: string, method = 'GET'): string {
   const marketRead = method === 'GET' && (
     /^\/tickers\/[^/]+\/(?:ohlc|history|technical-series|profile|summary|readings|scorecard|events|disclosures|earnings-events(?:\/latest)?|corporate-actions|filings|financial-statements|market-metrics)$/.test(path) ||
-    path === '/tickers/index' || path === '/signals/cross-sectional' || path === '/screener/rankings' ||
+    path === '/tickers/index' || path === '/screener/rankings' ||
     path === '/calendar' || /^\/network(?:\/atlas|\/communities\/[^/]+|\/neighborhoods\/[^/]+)?$/.test(path) || /^\/relationships\/[^/]+$/.test(path))
   return `/v1${marketRead ? '' : '/admin'}${path}`
 }
@@ -55,7 +55,7 @@ export async function nativeAdminRequest({ baseUrl, path, method = 'GET', search
     const decoded = decodeURIComponent(path)
     if (decoded.includes('\\') || decoded.includes('?') || decoded.includes('#') ||
       /(?:^|\/)\.{1,2}(?:\/|$)/.test(decoded) || /%2f|%5c/i.test(path) ||
-      !(['/me', '/contracts', '/resource-access'].includes(path) || /^\/(?:analyst|tickers|signals|screener|relationships|relationship-map|entities|data-control|ops)\//.test(path) || /^\/network(?:\/|$)/.test(path)) ||
+      !(['/me', '/contracts', '/resource-access'].includes(path) || /^\/(?:analyst|tickers|screener|relationships|relationship-map|entities|data-control|ops)\//.test(path) || /^\/network(?:\/|$)/.test(path)) ||
       path.startsWith('/site/research/synthetic')) throw Error()
     url = new URL(`${base.origin}${backendRoutePath(path,method)}`)
     if (searchParams) for (const [key, value] of searchParams) url.searchParams.append(key, value)

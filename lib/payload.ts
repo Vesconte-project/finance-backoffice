@@ -5,28 +5,6 @@ export function asRecord(value: unknown): RowRecord | null {
   return value as RowRecord
 }
 
-export function unwrapList<T = unknown>(payload: unknown, keys: string[] = []): T[] {
-  if (Array.isArray(payload)) return payload as T[]
-  const record = asRecord(payload)
-  if (!record) return []
-  for (const key of keys) {
-    const value = record[key]
-    if (Array.isArray(value)) return value as T[]
-  }
-  return []
-}
-
-export function unwrapRecord(payload: unknown, keys: string[] = []): RowRecord | null {
-  const record = asRecord(payload)
-  if (!record) return null
-  if (keys.length === 0) return record
-  for (const key of keys) {
-    const nested = asRecord(record[key])
-    if (nested) return nested
-  }
-  return null
-}
-
 export function unwrapNested(payload: unknown, path: string[]): unknown {
   let current = payload
   for (const segment of path) {
