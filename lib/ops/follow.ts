@@ -45,16 +45,28 @@ export function registryEntry(reading: ReadState<TickerRequests>, registryKey: s
 
 const after = (instant: string | null, readAt: string) => instant !== null && Date.parse(instant) > Date.parse(readAt)
 
-// By its id, or by the name the backend and the bulk run give it.
-function findRun({ latest, earlier, late }: Runs, { action, registryKey, runId, readAt }: FollowRequest): Run | LateRun | undefined {
-  const runs = [...latest?.runs ?? [], ...earlier?.runs ?? []]
+// The name the backend and the bulk run give to a run.
+const nameOf = ({ action, registryKey }: FollowRequest) => `${action === 'onboard' ? 'onboard' : 'remove'}-${registryKey.toLowerCase().replace(/[| ]/g, '-')}`
+
+// By its id, or by its name.
+function findRun({ latest, earlier, late }: Runs, request: FollowRequest): Run | LateRun | undefined {
+  const { runId, readAt } = request, runs = [...latest?.runs ?? [], ...earlier?.runs ?? []]
   if (runId) return [...runs, ...late?.runs ?? []].find(({ id }) => id === runId)
-  const name = `${action === 'onboard' ? 'onboard' : 'remove'}-${registryKey.toLowerCase().replace(/[| ]/g, '-')}`
+  const name = nameOf(request)
   return runs.find(run => run.name === name && after(run.startedAt, readAt)) ?? late?.runs.find(run => run.name === name && after(run.expectedAt, readAt))
 }
 
-// The list of runs goes back to that moment, so one that started after it would be there.
-const reaches = (latest: Runs['latest'], readAt: string) => latest !== null && (!latest.more || latest.runs.some(({ startedAt }) => startedAt !== null && !after(startedAt, readAt)))
+// The list goes back to that moment, so a run of after it would be there.
+const reaches = (list: { more: boolean } | null | undefined, times: (string | null)[], readAt: string) => list != null && (!list.more || times.some(time => time !== null && !after(time, readAt)))
+
+// No run of this request exists: not one that started, and not one that still waits to start,
+// which is only in the late ones. Another run of the same name that is not over is no proof.
+function hasNoRun({ latest, earlier, late }: Runs, request: FollowRequest): boolean {
+  const { readAt } = request, name = nameOf(request)
+  return reaches(latest, latest?.runs.map(({ startedAt }) => startedAt) ?? [], readAt)
+    && reaches(late, late?.runs.map(({ expectedAt }) => expectedAt) ?? [], readAt) && late?.from != null && !after(late.from, readAt)
+    && ![...latest?.runs ?? [], ...earlier?.runs ?? [], ...late.runs].some(run => run.name === name && run.state.ended !== true)
+}
 
 function scorecardRefusal({ latest, earlier }: Runs, { normalized_symbol, input_symbol }: TickerRequest, readAt: string): Refusal | null {
   const prefix = `scorecard-build-${(normalized_symbol ?? input_symbol).toLowerCase()}-`
@@ -118,7 +130,7 @@ export function follow({ registryKey, request, entry: read, entryReadAt, runs }:
   // Without a run that is known to be over, the registry is a fact and not yet the result.
   if (!run || run.state.ended === null) {
     if (!entry || !changed) {
-      const unseen = !run && request.action === 'reject' && entry?.status === 'pending_validation' && after(entryReadAt, request.readAt) && runs.state === 'ok' && reaches(runs.data.latest, request.readAt)
+      const unseen = !run && request.action === 'reject' && entry?.status === 'pending_validation' && after(entryReadAt, request.readAt) && runs.state === 'ok' && hasNoRun(runs.data, request)
       return { ...found, lines: [unseen ? NO_REJECTION : NOT_KNOWN] }
     }
     const why = run ? 'The state of this run is not known.' : runs.state === 'ok' && runs.data.latest ? 'The run is no longer listed.' : 'Runs could not be read.'

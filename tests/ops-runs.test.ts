@@ -172,14 +172,40 @@ test('without the run, a change is shown and is not the result', () => {
   assert.equal(followed({ runs: { errors: ['Prefect recent runs unavailable'] } }).lines.at(-1), 'Runs could not be read.')
 })
 
+// Every run that waits to start was read.
+const LATE = { lateRuns: [], lateRunsTruncated: false, lateRunsFrom: '2026-12-14T09:05:00Z' }
+const waiting = (id: string, overrides: Row = {}): Row => ({ id, name: 'another', deploymentName: null, expectedStartTime: '2026-12-22T09:01:00Z', url: null, outcome: 'not_started', ...overrides })
+
 test('a rejection that neither the registry nor the runs have is said, and only when both were read after it', () => {
-  const pending = entryOf(item('pending_validation', { updated_at: BEFORE })), rejected = (overrides: Case) => says({ runs: {}, entry: pending, request: { action: 'reject' }, ...overrides })
+  const pending = entryOf(item('pending_validation', { updated_at: BEFORE })), rejected = ({ runs = {}, ...overrides }: Case) => says({ runs: { ...LATE, ...runs }, entry: pending, request: { action: 'reject' }, ...overrides })
   const none = ['unknown', 'The registry was read and shows no rejection.'], open = ['unknown', 'The result is not known. Check the ticker.']
   assert.deepEqual([rejected({}), rejected({ request: { action: 'reject', runId: null } })], [none, none])
   assert.deepEqual([rejected({ entryReadAt: READ_AT }), rejected({ entry: undefined }), rejected({ entry: null }), rejected({ entry: entryOf(item('active', { updated_at: BEFORE })) }), rejected({ request: {} }),
     rejected({ runs: { errors: ['Prefect recent runs unavailable'] } }), rejected({ runs: { recentRuns: many(50, id => run(id)) } })], [open, open, open, open, open, open, open])
   assert.deepEqual(rejected({ runs: { recentRuns: many(50, id => run(id, { startTime: READ_AT })) } }), none)
   assert.deepEqual(rejected({ runs: { recentRuns: [run('a', { stateType: 'SCHEDULED', startTime: null })] } }), ['accepted', 'Scheduled'])
+})
+
+test('without every run that waits to start, nothing says that a rejection is not on its way', () => {
+  const pending = entryOf(item('pending_validation', { updated_at: BEFORE })), NAME = 'remove-abc-eu-xpar'
+  const none = ['unknown', 'The registry was read and shows no rejection.'], open = ['unknown', 'The result is not known. Check the ticker.']
+  for (const runId of ['a', null]) {
+    const rejected = (runs: Row) => says({ runs, entry: pending, request: { action: 'reject', runId } })
+    assert.deepEqual(rejected({}), open, 'the backend does not send them')
+    assert.deepEqual(rejected({ lateRuns: null, lateRunsTruncated: null, lateRunsFrom: LATE.lateRunsFrom, errors: ['Prefect late runs unavailable'] }), open)
+    assert.deepEqual(rejected({ ...LATE, lateRunsTruncated: true, lateRuns: many(50, id => waiting(id)) }), open)
+    assert.deepEqual(rejected({ ...LATE, lateRunsTruncated: true, lateRuns: many(50, id => waiting(id, { expectedStartTime: READ_AT })) }), none)
+    for (const lateRunsFrom of [null, AFTER]) assert.deepEqual(rejected({ ...LATE, lateRunsFrom }), open, 'the list starts after the request')
+    // Another rejection of the ticker is still on its way.
+    assert.deepEqual(rejected({ ...LATE, lateRuns: [waiting('z', { name: NAME, expectedStartTime: READ_AT })] }), open)
+    assert.deepEqual(rejected({ ...LATE, recentRuns: [run('z', { name: NAME, stateType: 'RUNNING', startTime: READ_AT, endTime: null })] }), open)
+    assert.deepEqual(rejected({ ...LATE, recentRuns: [run('z', { name: NAME, startTime: READ_AT })] }), none)
+  }
+})
+
+test('a request whose answer was lost is found by the name of a run that waits to start', () => {
+  const lost = (expectedStartTime: string) => says({ runs: { ...LATE, lateRuns: [waiting('z', { name: 'remove-abc-eu-xpar', expectedStartTime })] }, entry: entryOf(item('pending_validation', { updated_at: BEFORE })), request: { action: 'reject', runId: null } })
+  assert.deepEqual([lost('2026-12-22T09:00:01Z'), lost('2026-12-22T08:59:59Z')], [['accepted', 'Scheduled'], ['unknown', 'The result is not known. Check the ticker.']])
 })
 
 test('a ticker of a bulk request is found by the name of its run, after the request', () => {

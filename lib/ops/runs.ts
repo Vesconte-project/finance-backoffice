@@ -41,7 +41,8 @@ export type Runs = {
   // Failures and refusals that are not in `latest`.
   earlier: RunList<Run> | null
   // Undefined on a backend that does not send it yet (C2).
-  late: RunList<LateRun> | null | undefined
+  // `from`: a run expected before that is not in the list.
+  late: RunList<LateRun> & { from: string | null } | null | undefined
 }
 
 // What the backend asks Prefect for.
@@ -87,7 +88,7 @@ const readRefusal = (run: OverviewRefusal): Run => readRun({ ...run, stateType: 
 
 const newestFirst = (a: Run, b: Run) => (b.startedAt ? Date.parse(b.startedAt) : 0) - (a.startedAt ? Date.parse(a.startedAt) : 0)
 
-export function readRuns({ uiUrl, generatedAt, recentRuns, recentFailures, recentFailuresTruncated, recentRefusals, lateRuns, lateRunsTruncated }: PrefectOverview): Runs {
+export function readRuns({ uiUrl, generatedAt, recentRuns, recentFailures, recentFailuresTruncated, recentRefusals, lateRuns, lateRunsTruncated, lateRunsFrom }: PrefectOverview): Runs {
   const failures = new Map((recentFailures ?? []).map(run => [run.id, run]))
   const later = recentRefusals !== undefined
   const latest = recentRuns?.map(run => readRun(run, failures.get(run.id), later)) ?? null
@@ -99,7 +100,7 @@ export function readRuns({ uiUrl, generatedAt, recentRuns, recentFailures, recen
     uiUrl, generatedAt,
     latest: latest && { runs: latest, more: latest.length >= LATEST_LIMIT },
     earlier: unread && !earlier.length ? null : { runs: earlier, more: unread || (recentFailuresTruncated ?? failures.size + refused.size >= FAILURES_LIMIT) },
-    late: lateRuns && { runs: lateRuns.map(run => ({ id: run.id, name: run.name, ...flowsOf(run.deploymentName), state: stateOf(run.outcome), expectedAt: run.expectedStartTime, url: run.url })), more: lateRunsTruncated !== false },
+    late: lateRuns && { runs: lateRuns.map(run => ({ id: run.id, name: run.name, ...flowsOf(run.deploymentName), state: stateOf(run.outcome), expectedAt: run.expectedStartTime, url: run.url })), more: lateRunsTruncated !== false, from: lateRunsFrom ?? null },
   }
 }
 

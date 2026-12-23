@@ -18,6 +18,8 @@ const found = { display_symbol: 'ARM', source_symbol: 'ARM', name: 'ARM Holdings
   source_isin: null, source_etf: 'SMH', theme: 'Semiconductors', resolution_source: 'provider', resolution_confidence: 0.914, is_onboardable: true, not_onboardable_reason: null, already_tracked: false, readiness_state: null }
 const run = (stateType: string): Row => ({ id: 'run-1', name: 'remove', deploymentName: 'x/ticker-removal', state: stateType, stateType, stateName: stateType, startTime: '2026-12-22T08:31:00Z', endTime: stateType === 'RUNNING' ? null : '2026-12-22T08:33:00Z', url: null })
 let runs: Row[]
+// The runs that wait to start. Without it, a backend that does not send them.
+let late: Row
 // What the registry answers when it is read for one ticker, after the list.
 let reread: Row | undefined
 let listed: string[]
@@ -31,7 +33,7 @@ vi.mock('next/navigation', async original => ({
 }))
 
 beforeEach(() => {
-  runs = [run('RUNNING')]; reread = undefined; listed = ['ARM', 'ANET']; sessionStorage.clear()
+  runs = [run('RUNNING')]; late = {}; reread = undefined; listed = ['ARM', 'ANET']; sessionStorage.clear()
   vi.stubEnv('BACKEND_BASE_URL', 'https://backend.fixture.invalid')
   // Between the phone and the wide screen: nothing opens by itself.
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
@@ -40,7 +42,7 @@ beforeEach(() => {
     if (pathname === '/v1/admin/me') return Response.json({ user_id: '3f0c2b1a-5d4e-4f60-8a7b-9c0d1e2f3a4b', permissions: ['backoffice.access', 'POST /v1/admin/tickers/remove'] })
     if (pathname.endsWith('/tickers/requests')) return Response.json({ items: q && reread ? [reread] : (q ? ['ARM', 'ANET'].filter(symbol => symbol === q) : listed).map(symbol => entry(symbol)), next_cursor: null, evaluated_at: NOW })
     if (pathname.endsWith('/onboarding-preview')) return Response.json({ query: 'a', region_hint: null, candidates: [found], reason: null })
-    if (pathname.endsWith('/prefect/overview')) return Response.json({ uiUrl: null, generatedAt: NOW, workPools: [], scheduledRuns: [], recentRuns: runs, recentFailures: [], errors: [], deployments: [] })
+    if (pathname.endsWith('/prefect/overview')) return Response.json({ uiUrl: null, generatedAt: NOW, workPools: [], scheduledRuns: [], recentRuns: runs, recentFailures: [], errors: [], deployments: [], ...late })
     return Response.json({ detail: 'Not Found' }, { status: 404 })
   })
 })
@@ -123,7 +125,7 @@ test('a rejection that is only scheduled, or was lost, stays open', async () => 
 })
 
 test('a rejection that nobody has can be let go, which sends nothing', async () => {
-  keep('reject'); runs = [{ ...run('COMPLETED'), id: 'another' }]
+  keep('reject'); runs = [{ ...run('COMPLETED'), id: 'another' }]; late = { lateRuns: [], lateRunsTruncated: false, lateRunsFrom: '2026-12-14T09:00:00Z' }
   render(await requests({ follow: KEY, selected: KEY }))
   expect(detail().getByRole('region', { name: 'Reject ARM' }).textContent).toContain('Rejection scheduled. The registry was read and shows no rejection.')
   expect(button('Reject ticker').disabled).toBe(true)
@@ -132,6 +134,17 @@ test('a rejection that nobody has can be let go, which sends nothing', async () 
   expect(button('Reject ticker').disabled).toBe(false)
   expect(screen.queryByRole('button', { name: 'Stop following' })).toBeNull()
   expect(document.activeElement).toBe(detail().getByRole('link', { name: 'Close' }))
+})
+
+test('a rejection that can still be waiting to start is not let go', async () => {
+  for (const unread of [{}, { lateRuns: null, lateRunsTruncated: null, lateRunsFrom: '2026-12-14T09:00:00Z', errors: ['Prefect late runs unavailable'] }]) {
+    keep('reject'); runs = [{ ...run('COMPLETED'), id: 'another' }]; late = unread
+    render(await requests({ follow: KEY, selected: KEY }))
+    expect(detail().getByRole('region', { name: 'Reject ARM' }).textContent).toContain('Rejection scheduled. The result is not known. Check the ticker.')
+    expect(screen.queryByRole('button', { name: 'Stop following' })).toBeNull()
+    expect(button('Reject ticker').disabled).toBe(true)
+    cleanup()
+  }
 })
 
 test('when the whole detail leaves, the focus goes to the same request in the list, and then to the first row', async () => {
