@@ -2,10 +2,8 @@ import MessageScreen from '@/components/shell/MessageScreen'
 import { ShellData } from '@/components/shell/ShellContext'
 import CopyButton from '@/components/ui/CopyButton'
 import Duration from '@/components/ui/Duration'
-import ErrorText from '@/components/ui/ErrorText'
 import FactList from '@/components/ui/FactList'
 import LinkButton from '@/components/ui/LinkButton'
-import MissingValue from '@/components/ui/MissingValue'
 import ObjectHeader from '@/components/ui/ObjectHeader'
 import ObjectPage from '@/components/ui/ObjectPage'
 import PageSection from '@/components/ui/PageSection'
@@ -15,14 +13,15 @@ import Timestamp from '@/components/ui/Timestamp'
 import Unread from '@/components/ui/Unread'
 import WaitAndRead from '@/components/ui/WaitAndRead'
 import DryRunLink from '@/components/data/DryRunLink'
-import { JobRows, JobSettings, partsFacts } from '@/components/data/JobFacts'
+import { JobError, JobRows, JobSettings, partsFacts } from '@/components/data/JobFacts'
+import NoData from '@/components/data/NoData'
 import TickerNames from '@/components/data/TickerNames'
 import styles from '@/components/data/Data.module.css'
 import { requireAdminUser } from '@/lib/admin-auth'
 import { identifier } from '@/lib/admin-api/input'
 import type { DataOpsJob } from '@/lib/data-ops-jobs'
 import { copyJob } from '@/lib/data/dry-run'
-import { canDryRun, jobSentence, jobTitle, jobView, needsDates, parseJobPage, tookSeconds } from '@/lib/data/jobs'
+import { canDryRun, hasError, jobSentence, jobTitle, jobView, needsDates, parseJobPage, tookSeconds, workerNote } from '@/lib/data/jobs'
 import { dayText } from '@/lib/data/names'
 import { readState } from '@/lib/ops/read'
 import { answerSource } from '@/lib/ops/sources'
@@ -52,7 +51,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 }
 
 function Job({ job, wroteNothing, now }: { job: DataOpsJob; wroteNothing: boolean; now: string }) {
-  const view = jobView(job)
+  const view = jobView(job), note = workerNote(job)
   const time = (value: string | null) => <Timestamp value={value} format="datetime" now={now} missing="not_recorded" />
   return (
     <ObjectPage
@@ -68,10 +67,12 @@ function Job({ job, wroteNothing, now }: { job: DataOpsJob; wroteNothing: boolea
     >
       <PageSection title="Result">
         <p className={styles.result}>{jobSentence(job)}</p>
+        {note ? <p className={styles.result}>{note}</p> : null}
         {job.dryRun && job.status === 'completed' ? <DryRunResult job={job} wroteNothing={wroteNothing} />
           : <FactList items={[...partsFacts(job), { label: 'Rows', value: <JobRows job={job} />, mono: true }]} />}
       </PageSection>
-      {job.status === 'failed' || job.errorMessage ? <PageSection title="Error">{job.errorMessage ? <ErrorText>{job.errorMessage}</ErrorText> : <MissingValue reason="not_recorded" />}</PageSection> : null}
+      {hasError(job) ? <PageSection title="Error"><JobError job={job} /></PageSection> : null}
+      <NoData job={job} />
       <PageSection title="Settings">
         <JobSettings job={job} now={now} />
         {needsDates(job) ? <p className={styles.note}>A new dry run needs its dates.</p> : null}

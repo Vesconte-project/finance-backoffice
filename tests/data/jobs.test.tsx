@@ -11,7 +11,7 @@ import { locate } from '@/components/shell/navigation'
 import { OPERATIONS, permittedOperations } from '@/lib/admin-api/operations'
 import { parseDataOpsJob } from '@/lib/data-ops-jobs'
 import { copyJob, DOMAIN_OPTIONS, dryRunBody, dryRunErrors, dryRunHref, readDryRun } from '@/lib/data/dry-run'
-import { canDryRun, jobParts, jobSentence, jobTitle, jobView, modeOf, targetOf, tookSeconds } from '@/lib/data/jobs'
+import { canDryRun, failureLines, hasError, jobParts, jobSentence, jobTitle, jobView, modeOf, targetOf, tookSeconds, withoutDataText, workerNote } from '@/lib/data/jobs'
 
 const SENTINEL = 'SENTINEL-FREE-TEXT', NOW = '2026-12-22T09:02:00Z'
 const LIST = '/v1/admin/analyst/data-ops/rebuild-jobs', WRITE = '/api/admin/data-ops.jobs.create'
@@ -250,6 +250,78 @@ test('a list that was not read is not an empty list', async () => {
   ]
   expect(answers.map(text => /could not be read|You can’t open this page|Wait 20 seconds/.exec(text)?.[0])).toEqual(['could not be read', 'could not be read', 'You can’t open this page', 'Wait 20 seconds'])
   for (const text of answers) expect(text).not.toMatch(/SENTINEL|No repair job|All 0|Failed 0/)
+})
+
+// --- What recent jobs say, and older ones do not
+
+const SILENT = `worker_answer_unknown: the job may still start or be running (${SENTINEL}).`
+const WIPE = params({ mode: 'wipe_rebuild' })
+const part = (symbols: string[], series: string[] = []) => ({ touched_symbols: symbols, touched_series: series })
+const loaded = (without_data: Sample, parts: Sample[], fields: Sample = {}) => ({ without_data, batch_results: parts, ...fields })
+const bothTexts = async (one: Sample) => {
+  jobs = [one]
+  detail = () => Response.json(one)
+  await showJobs(`?selected=${one.job_id}`)
+  const inPanel = panel().textContent!
+  cleanup()
+  await showJob(String(one.job_id))
+  return [inPanel, document.body.textContent!]
+}
+
+test('a worker that did not answer in time leaves a queued job with a note, not an error', async () => {
+  for (const text of await bothTexts(job('silent', { status: 'queued', started_at: null, finished_at: null, result: null, error_message: SILENT }))) {
+    expect(text).toContain('Queued')
+    expect(text).toContain('The worker did not answer in time. The job may still start.')
+    expect(text).not.toMatch(/SENTINEL|Error|Failed|worker_answer_unknown/)
+  }
+  cleanup()
+  // Closed in the list, its panel does not send anyone to look for an error.
+  jobs = [FAILED, job('silent', { status: 'queued', error_message: SILENT })]
+  await showJobs()
+  expect(panelsText().match(/The error is on the job page\./g)).toBeNull()
+  // The worker answered after all: the old message says nothing of a job that ended.
+  expect(hasError(read({ error_message: SILENT }))).toBe(false)
+  expect([workerNote(read({ error_message: SILENT })), workerNote(read({ status: 'queued' }))]).toEqual([null, null])
+  expect(hasError(read({ status: 'failed', error_message: SILENT }))).toBe(true)
+})
+
+test('a job that got nothing for some says how many in the list, and which ones only on its page', async () => {
+  const one = job('some', { result: ended({ dry_run: false, run_summary: { rows_written_total: 40, ...loaded({ 'MC.PA': 'price_unavailable', 'SAP.DE': SENTINEL }, [part(['MC.PA', 'SAP.DE']), part(['ASML.AS'])]) } }) })
+  const [inPanel, page] = await bothTexts(one)
+  expect(inPanel).toContain('No data for 2 of 3')
+  expect(inPanel).not.toMatch(/MC\.PA|SENTINEL|price_unavailable/)
+  expect(page).toMatch(/No data for 2 of 3.*price_unavailable.*MC\.PA.*SENTINEL-FREE-TEXT.*SAP\.DE/)
+  expect(screen.getByRole('link', { name: 'MC.PA' }).getAttribute('href')).toBe('/tickers/MC.PA')
+  cleanup()
+  const [, series] = await bothTexts(job('series', { params: params({ domain: 'macro' }), result: ended({ dry_run: false, run_summary: { rows_written_total: 1, ...loaded({ CPI: 'empty_chunk' }, [part([], ['CPI', 'GDP'])]) } }) }))
+  expect(series).toMatch(/No data for 1 of 2.*empty_chunk.*CPI/)
+  expect(screen.queryByRole('link', { name: 'CPI' })).toBeNull()
+})
+
+test('the total of the missing ones is not known unless the parts say it', () => {
+  const says = (without_data: unknown, parts?: Sample[]) => withoutDataText(read({ status: 'failed', result: { without_data, batch_results: parts } }))
+  expect(says({ A: 'x', B: 'x' })).toBe('No data for 2. The total is not known.')
+  expect(says({ A: 'x', B: 'x' }, [part(['A'])])).toBe('No data for 2. The total is not known.')
+  expect(says({ A: 'x' }, [part(['A', 'B']), part(['B'])])).toBe('No data for 1 of 2')
+  for (const nothing of [undefined, null, {}, 'A', ['A']]) expect(says(nothing)).toBeNull()
+})
+
+test('a failed job says first that no data came and what it had deleted, and then the words of the worker', async () => {
+  const one = job('lost', { status: 'failed', params: WIPE, error_message: `no_data: MC.PA (${SENTINEL})`,
+    result: { ...loaded({ 'MC.PA': 'price_unavailable' }, [part(['MC.PA'])]), delete_summary: { market_price_daily: { deleted_rows_estimate: 12345 } }, rows_deleted_total: 12345, progress: { rows_deleted_total: 12345 } } })
+  for (const text of await bothTexts(one)) expect(text).toMatch(/ErrorNo data was received\.12,345 rows were deleted before this failed\.no_data: MC\.PA \(SENTINEL-FREE-TEXT\)/)
+  cleanup()
+  // Not the job that is open: the same first line, without the words.
+  jobs = [FAILED, one]
+  await showJobs()
+  expect(panelsText()).toContain('No data was received.12,345 rows were deleted before this failed.The error is on the job page.')
+  expect(failureLines(read({ status: 'failed', result: { rows_deleted_total: 1 } }))).toEqual(['1 row was deleted before this failed.'])
+  expect(failureLines(read({ result: { rows_deleted_total: 5 } }))).toEqual([])
+})
+
+test('an older job says nothing of what it does not carry', async () => {
+  for (const older of [FAILED, job('halfway', { status: 'failed', error_message: 'stopped', result: { progress: { rows_deleted_total: 0 }, rows_deleted_total: 0 } })])
+    for (const text of await bothTexts(older)) expect(text).not.toMatch(/No data|deleted before|did not answer in time/)
 })
 
 // --- Asking for a dry run
