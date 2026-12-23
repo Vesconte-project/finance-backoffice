@@ -73,7 +73,8 @@ function Shell({
   const [drawerPath, setDrawerPath] = useState<string | null>(null)
   const narrow = useSyncExternalStore(subscribeToWidth, isNarrow, () => false)
   // A drawer left open when the window grows must not come back when it shrinks.
-  if (!narrow && drawerPath !== null) setDrawerPath(null)
+  // Nor on the way back to the page where it was open.
+  if (drawerPath !== null && (!narrow || drawerPath !== pathname)) setDrawerPath(null)
   const drawerOpen = narrow && drawerPath === pathname
 
   const location = locate(pathname)

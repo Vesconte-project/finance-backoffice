@@ -400,6 +400,10 @@ test('below 1200 px the button opens the drawer; Esc, a click outside and a link
   route.pathname = '/data'
   rerender(shell())
   expect(isOpen()).toBe(false)
+  // Nor does it open again on the way back.
+  route.pathname = '/operations'
+  rerender(shell())
+  expect(isOpen()).toBe(false)
   expect(document.cookie).not.toContain('vesconte_sidebar')
 })
 
