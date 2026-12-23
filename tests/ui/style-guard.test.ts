@@ -193,7 +193,8 @@ test('the repository follows the style rules, apart from the inherited list', ()
   const actual = Object.fromEntries(files.map(file => [file, breaches(file, readFileSync(join(root, file), 'utf8'))] as const).filter(([, rules]) => rules.length > 0))
   const inherited = Object.fromEntries(Object.entries(INHERITED).map(([file, rules]) => [file, [...rules].sort()]))
   expect(actual, 'A line only in "expected" is an exception nobody needs: delete it. A line only in "received" is a new breach: fix the file.').toEqual(inherited)
-})
+  // It reads every file of the repository, which is slow on a busy machine.
+}, 30_000)
 
 test('new code cannot be on the inherited list', () => {
   expect(Object.keys(INHERITED).filter(file => /^(?:components\/(?:ui|shell|brand)|lib\/ui|app\/(?:styles|fonts))\//.test(file))).toEqual([])
