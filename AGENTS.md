@@ -95,6 +95,12 @@ form of `/data/jobs?new=1`, which any page can link to with `domain`, `target`, 
 `POST /v1/admin/analyst/data-ops/rebuild-jobs`, after a confirmation. The backend refuses
 every repair of `macro` and `release-calendar` with 410, so no page offers them.
 
+A cut history is restored only by a decision on `/data`, sent once to
+`POST /v1/admin/analyst/data-ops/history-restorations` with the digest of the plan that was on
+the screen. Only `restored` in `history_cuts` says that the prices are back: `completed` does not,
+and a rejection is a job stored as `completed`, so read `decision` before the state of a job. An
+answer that was lost is not known and is never sent again.
+
 The error of a job is free text. The list sends the browser only the one of the open job.
 
 There is intentionally no fallback to `/v1/admin/analyst/data-ops/health` or

@@ -1,5 +1,6 @@
 import { absent, code, count, day, flag, instant, list, MalformedAnswer, nullable, row, text, type Reader } from '../answers/shape'
 import type { RowRecord } from '../payload'
+import { readCuts, type HistoryCut } from './history-cuts'
 
 // GET /v1/admin/data-control/quality. It answers 200 also when a part of it failed, so each
 // section has its own state and a section that cannot be read takes nothing from the others.
@@ -10,7 +11,8 @@ export type Section<T> =
   | { state: 'read'; data: T; part: PartCode | null }
   // The source should have rows and gave none. Never a zero. `data` is what came beside the rows.
   | { state: 'no_rows'; data: T }
-  | { state: 'not_recorded' | 'unavailable' | 'malformed' }
+  // `not_served`: this backend is older than the section.
+  | { state: 'not_recorded' | 'unavailable' | 'malformed' | 'not_served' }
 
 // Null: not known.
 export type PriceDay = { date: string; rows: number | null; dayState: string; weekdayWithoutRows: boolean | null }
@@ -39,6 +41,7 @@ export type Quality = {
   history: Section<DerivedHistory>
   settled: Section<SettledPrices>
   scorecard: Section<ScorecardDates>
+  cuts: Section<HistoryCut[]>
 }
 
 // A value the block can show without: what cannot be read is not known.
@@ -57,8 +60,11 @@ export function parseQuality(payload: unknown): Quality {
     history: section('derived_history', readHistory),
     settled: section('settled_prices', readSettled),
     scorecard: section('scorecard_dates', readScorecard),
+    // An older backend sends neither the entry nor the field. One without the other is an answer that can't be read.
+    cuts: answer[CUTS] === undefined && !entries.some(value => known(row)(value)?.key === CUTS) ? { state: 'not_served' } : section(CUTS, readCuts),
   }
 }
+const CUTS = 'history_cuts'
 
 function readSection<T>(answer: RowRecord, entries: unknown[], key: string, read: Reader<T>): Section<T> {
   try {

@@ -50,14 +50,16 @@ type ConfirmDialogProps = {
   alternatives?: readonly ConfirmAlternative[]
   /** A word to type, only for a write over a whole region or domain. */
   typed?: string
+  /** Asks why, in a text of 1 to `limit` characters. `note` says who reads it. */
+  reason?: { limit: number; note?: string }
   /** One short sentence beside the buttons. */
   note?: string
   confirmLabel: string
   /**
    * Sends once. A rejected promise counts as `unknown`, because the request may have
-   * arrived. Nothing here sends again by itself.
+   * arrived. Nothing here sends again by itself. `reason`: what was typed, without the spaces around it.
    */
-  onConfirm: () => Promise<ConfirmOutcome>
+  onConfirm: (reason: string) => Promise<ConfirmOutcome>
   onClose: (reason: ConfirmCloseReason) => void
   /** Where to look when the answer was lost. */
   check: { href: string; label: string }
@@ -97,25 +99,28 @@ export default function ConfirmDialog({ open, waitName, ...props }: ConfirmDialo
 
 function OpenDialog({
   title, target, effect, effectLabel = 'Effect', details = [], result, environment, unknowns = [], warnings = [],
-  alternatives = [], typed, note, confirmLabel, onConfirm, onClose, check,
+  alternatives = [], typed, reason, note, confirmLabel, onConfirm, onClose, check,
   lostText = 'Check the list before you send it again.', timeoutSeconds = 60, hold, waiting, onHold,
 }: Omit<ConfirmDialogProps, 'open' | 'waitName'> & { hold: Hold | null; waiting: boolean; /** Null forgets it: another request goes out. */ onHold: (hold: Hold | null) => void }) {
   const titleId = useId()
   const reasonId = useId()
   const cancel = useRef<HTMLButtonElement>(null)
   const field = useRef<HTMLInputElement>(null)
+  const area = useRef<HTMLTextAreaElement>(null)
   const inFlight = useRef(false)
   const mounted = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [phase, setPhase] = useState<Phase>({ name: 'ready' })
   const [word, setWord] = useState('')
+  const [why, setWhy] = useState('')
   // The wait of an earlier opening, as it was when this one opened.
   const [left] = useState(() => (hold && waiting ? Math.max(1, Math.ceil((hold.until - Date.now()) / 1000)) : null))
   const sending = phase.name === 'sending'
   const lost = phase.name === 'lost'
-  const matches = typed === undefined || word === typed
+  const said = why.trim(), tooLong = reason !== undefined && said.length > reason.limit
+  const matches = (typed === undefined || word === typed) && (reason === undefined || (said !== '' && !tooLong))
   const dismiss = () => onClose(lost ? 'unknown' : 'cancelled')
-  const { ref, onKeyDown } = useModalDialog({ onDismiss: dismiss, locked: sending, initialFocus: typed === undefined ? cancel : field })
+  const { ref, onKeyDown } = useModalDialog({ onDismiss: dismiss, locked: sending, initialFocus: reason ? area : typed === undefined ? cancel : field })
 
   useEffect(() => {
     mounted.current = true
@@ -154,7 +159,7 @@ function OpenDialog({
     timer.current = setTimeout(() => { if (mounted.current) setPhase({ name: 'lost' }) }, timeoutSeconds * 1000)
     let outcome: ConfirmOutcome
     try {
-      outcome = await onConfirm()
+      outcome = await onConfirm(said)
     } catch {
       outcome = { outcome: 'unknown' }
     }
@@ -196,6 +201,13 @@ function OpenDialog({
                 : <Button disabled={sending} onClick={'onSelect' in item ? item.onSelect : undefined}>{item.actionLabel}</Button>}
             </div>
           ))}
+          {reason && !lost ? (
+            <div className={styles.reason}>
+              <label htmlFor={`${reasonId}-text`}>Reason</label>
+              <textarea ref={area} id={`${reasonId}-text`} value={why} readOnly={sending} aria-invalid={tooLong || undefined} aria-describedby={`${reasonId}-count`} autoComplete="off" onChange={event => setWhy(event.target.value)} />
+              <span id={`${reasonId}-count`} className={styles.below}><span>{tooLong ? `Use ${reason.limit} characters or fewer.` : reason.note}</span> <span>{said.length} of {reason.limit}</span></span>
+            </div>
+          ) : null}
           <div role="alert">
             {refused ? (
               <Note title={refused.name === 'failed' ? 'It was not sent' : 'The request was refused'} description={hold && !waiting ? `${waitText(null, false)}.` : refused.message} code={refused.code} id={reasonId}>

@@ -102,7 +102,7 @@ test('the header says that no price is stored only when something proves it', ()
 })
 
 const job = (overrides: Partial<DataOpsJob>): DataOpsJob => ({
-  jobId: 'j', status: 'completed', suspended: false, analysisType: 'x', domain: 'market', mode: null, dryRun: false, scope: { type: 'ticker', ticker: 'A', region: null, seriesKey: null, startDate: null, endDate: null },
+  jobId: 'j', status: 'completed', suspended: false, analysisType: 'x', domain: 'market', mode: null, decision: null, dryRun: false, scope: { type: 'ticker', ticker: 'A', region: null, seriesKey: null, startDate: null, endDate: null },
   preview: null, rows: null, partsDone: null, withoutData: null, rowsDeleted: null, errorKind: null, createdAt: '2026-12-19T10:00:00Z', startedAt: null, finishedAt: null, errorMessage: null, workerJobId: null, requestedBy: null, ...overrides })
 const said = (overrides: Partial<DataOpsJob>) => tickerEvents({ jobs: [job(overrides)], lifecycle: null, symbol: 'A', now: NOW })[0].text
 
@@ -110,6 +110,9 @@ test('a job says its rows only when a write ended and counted them', () => {
   expect(said({ dryRun: true, rows: 5 })).toBe('Prices dry run completed, rows not counted')
   expect(said({ rows: 0 })).toBe('Prices repair completed with 0 rows')
   expect(said({})).toBe('Prices repair completed, rows not known')
+  expect(said({ mode: 'prefix_restore', decision: 'reject' })).toBe('Prices restoration rejected')
+  expect(said({ mode: 'prefix_restore', decision: 'approve' })).toBe('Prices restoration ended, result not known here')
+  expect(said({ mode: 'prefix_restore', decision: 'approve', status: 'running' })).toBe('Prices restoration running')
   expect(said({ dryRun: true, status: 'failed' })).toBe('Prices dry run failed')
   expect(said({ status: 'running', rows: 3 })).toBe('Prices repair running')
   expect(said({ dryRun: null })).toBe('Prices job completed')

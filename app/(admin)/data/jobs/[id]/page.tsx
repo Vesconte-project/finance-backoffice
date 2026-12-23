@@ -20,8 +20,9 @@ import { requireAdminUser } from '@/lib/admin-auth'
 import { identifier } from '@/lib/admin-api/input'
 import type { DataOpsJob } from '@/lib/data-ops-jobs'
 import { copyJob } from '@/lib/data/dry-run'
-import { canDryRun, hasError, jobSentence, jobTitle, jobView, needsDates, parseJobPage, tookSeconds, workerNote } from '@/lib/data/jobs'
-import { dayText } from '@/lib/data/names'
+import { cutHref } from '@/lib/data/history-cut-view'
+import { canDryRun, cutOf, hasError, jobSentence, jobTitle, jobView, needsDates, parseJobPage, tookSeconds, workerNote } from '@/lib/data/jobs'
+import { rangeText } from '@/lib/data/names'
 import { readState } from '@/lib/ops/read'
 import { answerSource } from '@/lib/ops/sources'
 import { shortId } from '@/lib/ui/palette'
@@ -50,13 +51,13 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 }
 
 function Job({ job, wroteNothing, now }: { job: DataOpsJob; wroteNothing: boolean; now: string }) {
-  const view = jobView(job), note = workerNote(job)
+  const view = jobView(job), note = workerNote(job), cut = cutOf(job)
   const time = (value: string | null) => <Timestamp value={value} format="datetime" now={now} missing="not_recorded" />
   return (
     <ObjectPage
       header={<ObjectHeader
         name={jobTitle(job, now)} identifier={shortId(job.jobId)} copy={{ text: job.jobId, subject: 'Job id' }} statuses={[view]} facts={view.status === 'normal' ? view.label : undefined}
-        actions={<>{canDryRun(job) ? <DryRunLink values={copyJob(job)} job={job.jobId} variant="secondary">Dry run</DryRunLink> : null}<ReadAgain /></>}
+        actions={<>{canDryRun(job) ? <DryRunLink values={copyJob(job)} job={job.jobId} variant="secondary">Dry run</DryRunLink> : cut ? <LinkButton href={cutHref(cut)}>See the cut</LinkButton> : null}<ReadAgain /></>}
       />}
       asideLabel="Times"
       aside={<PageSection title="Times"><FactList items={[
@@ -95,11 +96,4 @@ function DryRunResult({ job: { preview, scope }, wroteNothing }: { job: DataOpsJ
       {scope?.type === 'ticker' ? <p className={styles.note}>This does not check that the ticker is active or suspended.</p> : null}
     </>
   )
-}
-
-/** Always with the year, once when it is the same. */
-function rangeText(from: string, to: string): string {
-  // Read from its own year, a day leaves the year out.
-  const day = (date: string) => dayText(date)(date), year = (date: string) => date.slice(0, 4)
-  return `${day(from)}${year(from) === year(to) ? '' : `, ${year(from)}`} to ${day(to)}, ${year(to)}`
 }

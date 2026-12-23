@@ -85,6 +85,39 @@
   border-top: 1px solid var(--line-soft);
 }
 
+.reason {
+  display: grid;
+  padding: 10px 20px 12px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.reason textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font: 400 13px/18px var(--font-sans);
+  resize: vertical;
+}
+
+.reason textarea[aria-invalid] {
+  border-color: var(--down);
+}
+
+.below {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 4px;
+}
+
 .footer {
   display: flex;
   flex: none;
@@ -138,9 +171,15 @@
   .facts,
   .block,
   .alternative,
+  .reason,
   .footer {
     padding-right: 16px;
     padding-left: 16px;
+  }
+
+  /* Below 16px, iOS zooms the page when a field takes the focus. */
+  .reason textarea {
+    font-size: 16px;
   }
 
   .footer {

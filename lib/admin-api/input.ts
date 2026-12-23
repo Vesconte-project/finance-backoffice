@@ -45,6 +45,7 @@ export const instant = matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6
   undefined, value => isDay(value.slice(0, 10)) && !Number.isNaN(Date.parse(value)))
 export const month = matching(/^20\d{2}-(?:0[1-9]|1[0-2])$/, 'must be a month as YYYY-MM.')
 export const uuid = matching(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, 'must be a UUID.', value => value.trim().toLowerCase())
+export const digest = matching(/^[0-9a-f]{64}$/, 'must be a plan digest.')
 export const flag = matching(/^(?:true|false)$/, 'must be true or false.')
 
 export const text = (maximum = 200) => param(value => {

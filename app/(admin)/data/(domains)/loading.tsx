@@ -9,7 +9,7 @@ export default function Loading() {
       <div className={styles.work}>
         <div className={styles.columns}>
           <div className={styles.aside}><PageSection title="Queues"><Lines /></PageSection></div>
-          <div className={styles.main}><Tables titles={['Rows per day', 'Coverage by exchange and session', 'Active tickers with a price', 'Domains']} /></div>
+          <div className={styles.main}><Tables titles={['Rows per day', 'Coverage by exchange and session', 'Active tickers with a price', 'Cut histories', 'Domains']} /></div>
         </div>
       </div>
     </div>

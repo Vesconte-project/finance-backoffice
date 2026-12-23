@@ -22,7 +22,8 @@ import { requireAdminUser } from '@/lib/admin-auth'
 import { isPermitted, OPERATIONS } from '@/lib/admin-api/operations'
 import { parseDataOpsJobList, type DataOpsJob } from '@/lib/data-ops-jobs'
 import { copyJob } from '@/lib/data/dry-run'
-import { canDryRun, domainOf, hasError, JOBS_LIMIT, jobSentence, jobTitle, jobView, mayStillRun, modeOf, needsDates, onlyErrorOf, targetOf, tookSeconds, withoutDataText, workerNote, type ListedJob } from '@/lib/data/jobs'
+import { cutHref } from '@/lib/data/history-cut-view'
+import { canDryRun, cutOf, domainOf, hasError, JOBS_LIMIT, jobSentence, jobTitle, jobView, mayStillRun, modeOf, needsDates, onlyErrorOf, targetOf, tookSeconds, withoutDataText, workerNote, type ListedJob } from '@/lib/data/jobs'
 import { navigationCounts } from '@/lib/ops/counters'
 import { readState } from '@/lib/ops/read'
 import { answerSource } from '@/lib/ops/sources'
@@ -101,11 +102,12 @@ const columnsAt = (now: string): Column<DataOpsJob>[] => [
 ]
 
 function JobPanel({ job, now }: { job: ListedJob; now: string }) {
-  const { jobId, createdAt } = job, again = canDryRun(job), notes = [workerNote(job), withoutDataText(job)].filter(note => note !== null)
+  const { jobId, createdAt } = job, again = canDryRun(job), cut = cutOf(job), notes = [workerNote(job), withoutDataText(job)].filter(note => note !== null)
   return (
     <SidePanel
       title={jobTitle(job, now)} status={jobView(job)} meta={<>created <Timestamp value={createdAt} format="datetime" now={now} missing="not_recorded" /></>}
-      next={{ text: jobSentence(job), action: <LinkButton variant="primary" href={`/data/jobs/${encodeURIComponent(jobId)}`}>Open job</LinkButton>, secondary: again ? <DryRunButton job={jobId}>Dry run</DryRunButton> : null }}
+      next={{ text: jobSentence(job), action: <LinkButton variant="primary" href={`/data/jobs/${encodeURIComponent(jobId)}`}>Open job</LinkButton>,
+        secondary: again ? <DryRunButton job={jobId}>Dry run</DryRunButton> : cut ? <LinkButton href={cutHref(cut)}>See the cut</LinkButton> : null }}
     >
       {needsDates(job) ? <p className={styles.listNote}>A new dry run needs its dates.</p> : null}
       {notes.map(note => <p key={note} className={styles.listNote}>{note}</p>)}

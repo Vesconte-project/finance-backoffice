@@ -11,6 +11,7 @@ import { listGroups, listOrder, newNotCovered, sourceNotices } from '../lib/oper
 import { parseHostState } from '../lib/operations/operational-state'
 import { evidenceLines, lastDays, lastSuccess, panelCodes, partialStreak, rowsReturned, unknownRunState, weekdaysText } from '../lib/operations/panel'
 import { headline } from '../lib/ops/health'
+import type { HistoryCut } from '@/lib/data/history-cuts'
 import type { ReadState } from '../lib/ops/read'
 
 // Answers of the backend made up for the tests of Home and Operations.
@@ -187,13 +188,15 @@ const domain = (state = 'healthy') => ({ state, coverageClass: 'required' })
 const tickers = (rows: Json[]) => ok({ total: rows.length, summary: { trackedTickers: rows.length }, unavailableDomains: [], rows }) as unknown as WaitingReadings['coverage']
 const ticker = (state?: string) => ({ domains: { financialStatements: domain(state), marketMetrics: domain(), earningsEvents: domain(), corporateActions: { ...domain(), coverageClass: 'observational' }, filings: { ...domain(), coverageClass: 'observational' } } })
 const grants = (valid_until: string, user_id = USER) => ok({ evaluated_at: NOW, grants: [{ user_id, role_key: 'admin', state: 'active', effective: true, valid_until }], grants_truncated: false }) as unknown as WaitingReadings['roles']
-const calm: WaitingReadings = { jobs: ok([]), pending: requests([]), suspended: requests([]), coverage: tickers([ticker()]), roles: grants('2027-06-01T00:00:00Z') }
+const cuts = (items: HistoryCut[], part: 'truncated' | 'other' | null = null) => ok({ cuts: { state: 'read', data: items, part } }) as unknown as WaitingReadings['quality']
+const cut = (symbol: string, changes: Partial<HistoryCut> = {}): HistoryCut => ({ symbol, floor: null, asked: null, plan: { state: 'ready', digest: 'a'.repeat(64) } as HistoryCut['plan'], decision: null, restored: null, repair: 'unknown', malformed: [], ...changes })
+const calm: WaitingReadings = { jobs: ok([]), pending: requests([]), suspended: requests([]), coverage: tickers([ticker()]), roles: grants('2027-06-01T00:00:00Z'), quality: cuts([]) }
 const waiting = (changed: Partial<WaitingReadings>) => waitingRows({ ...calm, ...changed }, USER, now).map(({ label, value }) => [label, value])
 
 test('a zero that was read has no row, and what was not read has one', () => {
   assert.deepEqual(waiting({}), [])
   const down = { state: 'unavailable' } as const
-  assert.deepEqual(waiting({ jobs: down, pending: down, suspended: down, coverage: down, roles: down }), [['Failed repair jobs, 8 days', null], ['Ticker requests', null], ['Suspensions past review', null], ['Tickers with gaps', null], ['Your access ends', null]])
+  assert.deepEqual(waiting({ jobs: down, pending: down, suspended: down, coverage: down, roles: down, quality: down }), [['Cut histories to decide', null], ['Failed repair jobs, 8 days', null], ['Ticker requests', null], ['Suspensions past review', null], ['Tickers with gaps', null], ['Your access ends', null]])
   assert.deepEqual(waiting({ coverage: tickers([ticker('missing'), ticker('unavailable')]) }), [['Tickers with gaps', null]])
   assert.deepEqual(waiting({ roles: grants('2027-01-17T00:00:00Z', '7be1920a-0b1d-4e6f-9a54-6c1d2e3f4a5b') }), [['Your access ends', null]])
 })
@@ -203,6 +206,19 @@ test('each row has its number', () => {
   assert.deepEqual(waiting({ pending: requests([pending], 'next'), suspended: requests([late, { ...late, review_by: '2027-01-20T00:00:00Z' }]), coverage: tickers([ticker('missing'), ticker()]), roles: grants('2027-01-17T00:00:00Z') }), [
     ['Ticker requests', { count: 1, more: true }], ['Suspensions past review', { count: 1, more: false }], ['Tickers with gaps', { count: 1, more: false }], ['Your access ends', { until: '2027-01-17T00:00:00Z' }]])
   assert.deepEqual(waiting({ suspended: requests([late, { ...late, review_by: null }]) }), [['Suspensions past review', null]])
+})
+
+test('a cut history waits only with a ready plan that nobody decided', () => {
+  const LABEL = 'Cut histories to decide', rejected = { decision: 'reject', at: NOW, attempt: 1, jobId: 'j', status: 'completed', error: null } as const
+  const refused = { state: 'refused', reasons: ['SOURCE_UNAVAILABLE'], checks: {} } as unknown as HistoryCut['plan']
+  assert.deepEqual(waiting({ quality: cuts([cut('A', { plan: refused }), cut('B', { decision: rejected }), cut('C', { decision: { ...rejected, decision: 'approve' } }), cut('D', { plan: null })]) }), [])
+  assert.deepEqual(waiting({ quality: cuts([cut('A'), cut('B')]) }), [[LABEL, { count: 2, more: false }]])
+  assert.deepEqual(waitingRows({ ...calm, quality: cuts([cut('AF.PA')]) }, USER, now).map(({ href }) => href), ['/data?selected=cut~AF.PA'])
+  // An older backend has none, and what can't be read may be one.
+  for (const quality of [{ state: 'not_served' }, ok({ cuts: { state: 'not_served' } })]) assert.deepEqual(waiting({ quality: quality as WaitingReadings['quality'] }), [])
+  for (const quality of [ok({ cuts: { state: 'malformed' } }) as unknown as WaitingReadings['quality'], cuts([cut('A', { plan: null, malformed: ['plan'] })], 'other'), cuts([], 'other')]) assert.deepEqual(waiting({ quality }), [[LABEL, null]])
+  assert.deepEqual(waiting({ quality: cuts([cut('A'), cut('B', { malformed: ['decision'] })], 'other') }), [[LABEL, { count: 1, more: true }]])
+  assert.deepEqual(waiting({ quality: cuts([cut('A', { plan: refused, malformed: ['floor'] })], 'other') }), [])
 })
 
 test('zero in every source is a warning, and one source that failed is not zero', () => {

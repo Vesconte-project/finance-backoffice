@@ -72,6 +72,15 @@ test('a write says what it was about, and never that it was done', () => {
   assert.equal(item('access.denied').target, null)
 })
 
+test('a decision about a cut history has its plan, and its own line has the typed reason', () => {
+  const permission = 'POST /v1/admin/analyst/data-ops/history-restorations', digest = 'a'.repeat(64)
+  const line = (changes: object) => item('write.requested', { permission, reason: PRIVATE, target: { job_id: JOB, ticker: 'AF.PA', plan_digest: digest, decision: 'approve', ...changes } })
+  assert.deepEqual([targetOf(line({})), reasonText(line({}))], [{ kind: 'text', text: 'AF.PA, approve' }, 'History restoration'])
+  for (const wrong of [{ decision: 'maybe' }, { plan_digest: 'A'.repeat(64) }, { plan_digest: PRIVATE }]) assert.deepEqual(targetOf(line(wrong)), { kind: 'not_readable' })
+  assert.equal(eventName('history_restoration.decided'), 'Restoration decided')
+  assert.equal(reasonText(item('history_restoration.decided', { permission, reason: 'Checked by hand.' })), 'Checked by hand.')
+})
+
 test('a line that cannot be read makes the whole answer malformed', () => {
   for (const changes of [{ id: 'x' }, { created_at: 'today' }, { event: null }, { actor: null }, { actor: actor({ kind: 'robot' }) }, { reason: null }, { permission: undefined }]) assert.throws(() => item('access.denied', changes), JSON.stringify(changes))
   // Text in the place of a word does not go on.
@@ -260,6 +269,17 @@ test('an open write leads to its job and its ticker', async () => {
   await log({ selected: id(2) })
   expect(panel().getByText('Not readable')).toBeTruthy()
   expect(text()).not.toContain(PRIVATE)
+})
+
+test('an open decision shows the whole plan digest and what was typed', async () => {
+  const permission = 'POST /v1/admin/analyst/data-ops/history-restorations', digest = 'a'.repeat(64)
+  answer = () => Response.json(audit([event('history_restoration.decided', { permission, reason: 'Checked by hand.' }), event('write.requested', { id: id(2), permission, reason: 'note', target: target({ job_id: JOB, ticker: 'AF.PA', plan_digest: digest, decision: 'reject' }) })]))
+  await log({ selected: id(2) })
+  for (const words of [digest, 'Reject', 'History restoration']) expect(panel().getByText(words)).toBeTruthy()
+  cleanup()
+  await log({ selected: id(1) })
+  expect(panel().getByText('Checked by hand.')).toBeTruthy()
+  expect(panel().getByText(/This shows the decision, not that prices were restored/)).toBeTruthy()
 })
 
 test('an open line has the whole values, and a read of an account leads to it', async () => {

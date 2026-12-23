@@ -18,7 +18,10 @@ export const jobsWithoutTarget = (jobs: readonly DataOpsJob[]): number => jobs.f
 
 const domainOf = ({ domain }: DataOpsJob) => domain ? jobDomainName(domain).text : 'Unknown domain'
 
-function outcome({ status, suspended, dryRun, rows }: DataOpsJob): string {
+function outcome({ status, suspended, dryRun, rows, decision }: DataOpsJob): string {
+  if (decision === 'reject') return 'rejected'
+  // Only the data page says if the prices are back.
+  if (decision !== null && status === 'completed') return 'ended, result not known here'
   if (suspended) return 'loaded nothing, the ticker is suspended'
   if (status === 'unknown') return 'state not known'
   if (status !== 'completed' || dryRun === null) return status
@@ -29,7 +32,7 @@ function outcome({ status, suspended, dryRun, rows }: DataOpsJob): string {
 const JOB_MARKS: Partial<Record<DataOpsJob['status'], StatusView>> = { failed: { status: 'failed' }, running: { status: 'running' }, queued: { status: 'queued' }, unknown: { status: 'unknown' } }
 
 const jobEvent = (job: DataOpsJob): TickerEvent => ({ key: job.jobId, at: job.createdAt, job: job.jobId, status: job.suspended ? undefined : JOB_MARKS[job.status],
-  text: `${domainOf(job)} ${job.dryRun === null ? 'job' : job.dryRun ? 'dry run' : 'repair'} ${outcome(job)}` })
+  text: `${domainOf(job)} ${job.decision !== null ? 'restoration' : job.dryRun === null ? 'job' : job.dryRun ? 'dry run' : 'repair'} ${outcome(job)}` })
 
 /** The words beside a job in the relations. Only a dry run says what it is. */
 export function jobNote(job: DataOpsJob): { label: string; note: string } {

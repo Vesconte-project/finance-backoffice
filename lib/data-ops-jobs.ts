@@ -20,6 +20,11 @@ export type DataOpsJobWithoutData = { items: { name: string; reason: string | nu
 // that does not say it yet, and a value that is no id and does not go on.
 export type DataOpsJobAuthor = { id: string } | 'not_served' | 'not_readable' | null
 
+// What was decided about a cut history. Only a restoration has one: null is every other job, and
+// `not_known` a restoration that does not say it.
+export type DataOpsJobDecision = 'approve' | 'reject' | 'not_known' | null
+export const RESTORE_MODE = 'prefix_restore'
+
 // Null always means that the job does not say.
 export type DataOpsJob = {
   jobId: string
@@ -29,6 +34,8 @@ export type DataOpsJob = {
   analysisType: string
   domain: string | null
   mode: string | null
+  // Read before the state: a rejection is a job that was `completed` from the start and never ran.
+  decision: DataOpsJobDecision
   dryRun: boolean | null
   scope: DataOpsJobScope | null
   preview: DataOpsJobPreview | null
@@ -84,6 +91,7 @@ export function parseDataOpsJob(payload: unknown): DataOpsJob {
   const params = asRecord(row.params), result = asRecord(row.result)
   const output = asRecord(result?.output), plan = asRecord(result?.plan), draft = asRecord(result?.preview)
   const summary = asRecord(output?.run_summary), errorMessage = text(row.error_message)
+  const mode = firstText(params?.mode, output?.mode, plan?.mode, draft?.mode)
   const dryRun = [params?.dry_run, output?.dry_run].find(value => typeof value === 'boolean')
   return {
     jobId,
@@ -92,7 +100,8 @@ export function parseDataOpsJob(payload: unknown): DataOpsJob {
     analysisType: text(row.analysis_type) ?? 'unknown',
     // The backend stores the domain in upper case in `ticker`.
     domain: firstText(params?.domain, output?.domain, row.ticker)?.toLowerCase() ?? null,
-    mode: firstText(params?.mode, output?.mode, plan?.mode, draft?.mode),
+    mode,
+    decision: row.decision === 'approve' || row.decision === 'reject' ? row.decision : mode === RESTORE_MODE || (row.decision !== undefined && row.decision !== null) ? 'not_known' : null,
     // Only a write records its progress.
     dryRun: typeof dryRun === 'boolean' ? dryRun : asRecord(result?.progress) ? false : null,
     scope: readScope(params?.scope) ?? readScope(plan?.scope) ?? readScope(draft?.scope),
@@ -164,7 +173,8 @@ export function sortNewestFirst(jobs: DataOpsJob[]): DataOpsJob[] {
 }
 
 // The Rows column. A dry run counts nothing, and only a finished write says a number.
-export function jobRows({ status, dryRun, rows }: Pick<DataOpsJob, 'status' | 'dryRun' | 'rows'>): { kind: 'number' | 'quiet' | 'missing'; show: string; note: string | null } {
+export function jobRows({ status, dryRun, rows, decision }: Pick<DataOpsJob, 'status' | 'dryRun' | 'rows'> & { decision?: DataOpsJobDecision }): { kind: 'number' | 'quiet' | 'missing'; show: string; note: string | null } {
+  if (decision === 'reject') return { kind: 'quiet', show: 'None', note: null }
   if (dryRun === true) return { kind: 'quiet', show: 'Not counted', note: 'A dry run does not count rows.' }
   if (dryRun === null || status !== 'completed' || rows === null) return { kind: 'missing', show: 'Not known', note: status === 'completed' ? 'Completed. The number of rows is not known.' : null }
   return { kind: 'number', show: String(rows), note: rows === 0 ? 'Completed with 0 rows. Check the data.' : `Completed. The job reports ${rows} row${rows === 1 ? '' : 's'} written.` }

@@ -13,7 +13,7 @@ application, separate from the public site, and talks only to `finance-backend`.
 | `/universe/requests` | The registry of requested tickers, with the rejection of a pending one |
 | `/universe/onboarding` | Search of the companies that can be added, and the start and follow-up of 1 to 60 of them |
 | `/tickers/[symbol]` | One ticker: price and sessions, coverage, identity, timeline, and its five lists of data |
-| `/data` | Rows per day, coverage by exchange and session, queues, active tickers with a price, domains and duplicates |
+| `/data` | Rows per day, coverage by exchange and session, queues, active tickers with a price, cut histories, domains and duplicates |
 | `/data/entities` | Listings without a company, review queue and sources (read-only) |
 | `/data/atlas` | Health and coverage of the weekly map |
 | `/data/jobs`, `/data/jobs/[id]` | Repair jobs, who asked for each one and what it covered, and dry runs |
@@ -66,7 +66,8 @@ took their place, and has the five redirects that replace the old pages, not in 
 - The other files of `lib/ops` hold the rules that several pages share, such as the health
   of a pipeline and the end of a ticker request. Pages read the runs of Prefect with
   `parseRuns`, never with `parsePrefectOverview`: the latter keeps the raw message of a run.
-- The backoffice only asks for a dry run of a repair. It never retries a job or deletes rows.
+- The backoffice only asks for a dry run of a repair. It never retries a job or deletes rows. The one
+  write of prices it can ask for is the restoration of a cut history, by approving the exact plan on the page.
 - A refusal shows the reason the backend wrote for statuses 400, 404, 409, 410 and
   422. A rejection refused with 409 has an object instead, and only its known codes pass.
   Every other failure has a fixed message, so no upstream body reaches a page. One 503 code

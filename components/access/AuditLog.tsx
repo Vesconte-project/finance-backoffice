@@ -12,7 +12,7 @@ import Timestamp from '@/components/ui/Timestamp'
 import VisuallyHidden from '@/components/ui/VisuallyHidden'
 import { wordsOf } from '@/components/ui/code-words'
 import type { Column } from '@/components/ui/table-view'
-import { auditChips, auditFilters, dayLabel, eventName, findMore, hiddenNotes, reasonText, shortRoute, shortUser, targetOf, utcDay, utcHour, writeOf, type AuditItem, type AuditPage, type AuditRequest, type AuditSearch, type WriteTarget } from '@/lib/access/audit'
+import { auditChips, auditFilters, dayLabel, eventName, findMore, hiddenNotes, reasonText, RESTORATION_DECIDED, shortRoute, shortUser, targetOf, utcDay, utcHour, writeOf, type AuditItem, type AuditPage, type AuditRequest, type AuditSearch, type WriteTarget } from '@/lib/access/audit'
 import { jobDomainName, regionName } from '@/lib/ops/names'
 import { shortId } from '@/lib/ui/palette'
 import AuditDates from './AuditDates'
@@ -107,7 +107,7 @@ export default function AuditLog({ asked, request, now, me, page, prompt }: Audi
 }
 
 /** The values the line has. A write says only the ones it was sent with. */
-function writeFacts({ job_id: job, ticker, tickers, exchange, region, domain, mode, scope, dry_run: dry }: WriteTarget): Fact[] {
+function writeFacts({ job_id: job, ticker, tickers, exchange, region, domain, mode, scope, dry_run: dry, plan_digest: plan, decision }: WriteTarget): Fact[] {
   const given = (label: string, value: ReactNode, rest: Partial<Fact> = {}): Fact[] => value === null || value === undefined ? [] : [{ label, value, ...rest }]
   const named = (label: string, name: { text: string; code: boolean } | null) => given(label, name?.text, { mono: name?.code })
   return [
@@ -116,6 +116,7 @@ function writeFacts({ job_id: job, ticker, tickers, exchange, region, domain, mo
     ...given('Job', job && <TextLink kind="object" href={`/data/jobs/${encodeURIComponent(job)}`}>{shortId(job)}</TextLink>, { mono: true, copy: job ?? undefined }),
     ...named('Domain', domain ? jobDomainName(domain) : null), ...named('Region', regionName(region)), ...given('Exchange', exchange, { mono: true }),
     ...given('Mode', mode, { mono: true }), ...given('Scope', scope, { mono: true }), ...given('Dry run', dry === null ? null : dry ? 'Yes' : 'No'),
+    ...given('Decision', decision && (decision === 'approve' ? 'Approve' : 'Reject')), ...given('Plan digest', plan, { mono: true, copy: plan ?? undefined }),
   ]
 }
 
@@ -147,6 +148,7 @@ function Detail({ item, asked, now, me }: { item: AuditItem; asked: AuditSearch;
           fact('Line id', item.id),
         ]} />
         {event === 'write.requested' ? <p className={`${styles.text} ${styles.gap}`}>This shows that the write was requested, not that it was done.</p> : null}
+        {event === RESTORATION_DECIDED ? <p className={`${styles.text} ${styles.gap}`}>This shows the decision, not that prices were restored. The write beside it has the ticker and the plan.</p> : null}
         {event === 'access.allowed' ? <p className={`${styles.text} ${styles.gap}`}>This shows that the request was allowed, not its result.</p> : null}
         {event === 'account.read' || event === 'ticker.read' ? <p className={`${styles.text} ${styles.gap}`}>The line is written before the read, so it does not show that something was read.</p> : null}
       </PanelSection>

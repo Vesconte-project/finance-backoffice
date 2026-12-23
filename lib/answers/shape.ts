@@ -19,6 +19,8 @@ export const row: Reader<RowRecord> = rule(value => asRecord(value) !== null)
 export const text: Reader<string> = rule(value => typeof value === 'string' && value.trim() !== '')
 export const flag: Reader<boolean> = rule(value => typeof value === 'boolean')
 export const count: Reader<number> = rule(value => Number.isSafeInteger(value) && (value as number) >= 0)
+// A share or a change, which can be negative.
+export const ratio: Reader<number> = rule(value => typeof value === 'number' && Number.isFinite(value))
 export const day: Reader<string> = rule(value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)))
 export const instant: Reader<string> = rule(value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$/.test(value) && !Number.isNaN(Date.parse(value)))
 export const oneOf = <const V extends string>(...values: V[]): Reader<V> => rule(value => values.some(allowed => allowed === value))
