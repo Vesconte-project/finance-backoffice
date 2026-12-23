@@ -74,6 +74,16 @@ test('the list reads the coverage and the index, and nothing of one ticker', asy
   expect(calls.sort()).toEqual([`${COVERAGE}?limit=1000`, INDEX])
 })
 
+test('the state in the registry is apart from the name, which is the only one that is cut', async () => {
+  answers[INDEX] = json(index([indexed('AAA', { lifecycle_state: 'suspended' }), indexed('BBB', { name: null, lifecycle_state: 'pending_validation' })]))
+  render(await TickersPage({ searchParams: Promise.resolve({}) }))
+  for (const [name, state] of [['AAA Holdings', 'Suspended'], ['Not recorded', 'Pending validation']]) {
+    const shown = screen.getByText(state)
+    expect(shown.previousElementSibling?.textContent).toBe(name)
+    expect(shown.closest('[class*="name"]')).toBeNull()
+  }
+})
+
 test('an answer that is not available is not an empty list', async () => {
   answers[COVERAGE] = json(coverage([], { available: false, reason: PRIVATE }))
   const shown = await tickers()
@@ -142,6 +152,10 @@ test('a backend that does not judge the reviews does not pass for one that does'
 test('an entry without a symbol shows the one that was asked for', async () => {
   answers[REQUESTS] = json(requests([requested('ANET', { normalized_symbol: null })]))
   expect(await list()).toContain('ANET Symbol not recorded')
+  // The phone does not have the column of the symbol that was asked for.
+  render(await RequestsPage({ searchParams: Promise.resolve({}) }))
+  const [phone, wide] = ['onPhone', 'offPhone'].map(name => screen.getByRole('rowheader').querySelector(`[class*="${name}"]`)?.textContent)
+  expect([phone, wide]).toEqual(['ANET Symbol not recorded', 'Not recorded'])
 })
 
 test('a name that every object has is not a parameter', async () => {

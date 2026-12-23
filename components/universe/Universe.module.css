@@ -1,7 +1,27 @@
-/* A fact beside a name, such as the state in the registry. */
+/* A name and its state in the registry. Only the name gives way. */
+.company {
+  display: flex;
+  gap: 0 8px;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .aside {
-  margin-left: 8px;
+  flex: none;
   color: var(--text-muted);
+}
+
+/* A label is whole, like the state. */
+.company:has([data-missing]) {
+  flex-wrap: wrap;
+}
+
+.name:has([data-missing]) {
+  flex: none;
 }
 
 .quiet {
@@ -96,9 +116,21 @@
     flex: 1 1 100%;
   }
 
-  .aside {
+  /* The state is under the name. */
+  .company,
+  .company > * {
     display: block;
-    margin-left: 0;
+  }
+
+  tr[data-row-key] > td[data-phone='end']:has(.company.company) {
+    height: auto;
+  }
+}
+
+/* The label of a domain does not touch the next one. */
+@media (max-width: 359px) {
+  table:has(.company) thead th[data-phone='strip'] {
+    font-size: 10px;
   }
 }
 

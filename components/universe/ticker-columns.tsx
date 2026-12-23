@@ -10,10 +10,10 @@ const WIDTHS = [98, 98, 98, 90, 108]
 export function tickerColumns({ counts, sortable, now }: { counts: ReturnType<typeof tickerCounts>['domains'] | null; sortable: boolean; now: string }): Column<Ticker>[] {
   return [
     { key: 'symbol', label: 'Symbol', width: 96, mono: true, strong: true, rowHeader: true, sortable, phone: 'title', render: ticker => <span className={styles.whole}>{ticker.symbol}</span> },
-    { key: 'company', label: 'Company', sortable, phone: 'end', phoneLabel: '', render: ({ name, nameMissing, registry }) => <>
-      {name ?? <MissingValue reason={nameMissing} />}
+    { key: 'company', label: 'Company', sortable, phone: 'end', phoneLabel: '', render: ({ name, nameMissing, registry }) => <span className={styles.company}>
+      <span className={styles.name}>{name ?? <MissingValue reason={nameMissing} />}</span>
       {registry ? <span className={styles.aside}>{registry}</span> : null}
-    </> },
+    </span> },
     { key: 'exchange', label: 'Exchange', width: 94, hideBelow: 840, muted: true, sortable, phone: 'hidden',
       render: ({ exchange, exchangeMissing }) => exchange ? <span className={exchange.code ? styles.mono : undefined}>{exchange.text}</span> : <MissingValue reason={exchangeMissing} /> },
     ...LIST_DOMAINS.map((domain, index): Column<Ticker> => {
