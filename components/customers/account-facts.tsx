@@ -4,6 +4,7 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
 import type { Fact } from '@/components/ui/FactList'
 import { billingText, internalPlanEnd, metricName, planText, sourceText, subscriptionText, type Account } from '@/lib/customers/accounts'
+import { hasNoEnd } from '@/lib/ops/access'
 import { formatTimestamp } from '@/lib/ui/format'
 import styles from './customers.module.css'
 
@@ -31,7 +32,7 @@ export function planFacts(account: Account, now: string): Fact[] {
     { label: 'Source', value: said(sourceText(plan)) },
     { label: 'Billing', value: billingCell(account) },
     ...(selected ? [
-      { label: 'Valid until', value: plan.valid_until ? <Timestamp value={plan.valid_until} format="datetime" zone="utc" now={now} /> : 'No end date' },
+      { label: 'Valid until', value: hasNoEnd(plan.valid_until) ? 'No end date' : <Timestamp value={plan.valid_until} format="datetime" zone="utc" now={now} /> },
       { label: 'Observed', value: <Timestamp value={plan.observed_at} format="datetime" zone="utc" now={now} missing="not_recorded" /> },
     ] : []),
     ...(selected && plan.source === 'stripe' ? [

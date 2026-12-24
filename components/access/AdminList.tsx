@@ -12,6 +12,7 @@ import { toColumnViews, toRowViews, type Column } from '@/components/ui/table-vi
 import { shortUser } from '@/lib/access/audit'
 import { brief, effectOf, endingNotices, ignoredRoles, ignoredText, KIND_NAMES, STATE_NAMES } from '@/lib/access/roles'
 import type { AccessGrant, AccessRole, AccessRoles } from '@/lib/answers/access-roles'
+import { hasNoEnd } from '@/lib/ops/access'
 import type { FilterSpec } from '@/lib/ui/filters'
 import RoleTable from './RoleTable'
 import styles from './access.module.css'
@@ -55,8 +56,10 @@ const grantColumns = (now: string, me: string, roles: readonly AccessRole[], cut
   { key: 'state', label: 'State', width: 84, phone: 'start', phoneLabel: '', render: grant => STATE_NAMES[grant.state] },
   { key: 'effect', label: 'Effect', phone: 'start', phoneLabel: '', render: grant => <EffectCell grant={grant} roles={roles} cut={cut} /> },
   { key: 'from', label: 'From, UTC', width: 124, mono: true, hideBelow: 1200, phone: 'hidden', render: grant => <Timestamp value={grant.valid_from} format="datetime" now={now} /> },
-  { key: 'until', label: 'Until, UTC', width: 176, mono: true, phone: 'end', phoneLabel: 'Until', render: grant => <><Timestamp value={grant.valid_until} format="datetime" now={now} />{grant.state === 'active' ? <span className={styles.phone}><Timestamp value={grant.valid_until} format="relative" now={now} /></span> : null}</> },
-  { key: 'left', label: 'Time left', width: 84, mono: true, hideBelow: 1000, phone: 'hidden', render: grant => grant.state === 'active' ? <Timestamp value={grant.valid_until} format="relative" now={now} /> : <QuietFact fact="None" /> },
+  { key: 'until', label: 'Until, UTC', width: 176, mono: true, phone: 'end', phoneLabel: 'Until', render: grant => hasNoEnd(grant.valid_until) ? <span className={styles.words}>No end date</span>
+    : <><Timestamp value={grant.valid_until} format="datetime" now={now} />{grant.state === 'active' ? <span className={styles.phone}><Timestamp value={grant.valid_until} format="relative" now={now} /></span> : null}</> },
+  // Empty when there is no end: "None" would say that no time is left.
+  { key: 'left', label: 'Time left', width: 84, mono: true, hideBelow: 1000, phone: 'hidden', render: grant => grant.state !== 'active' ? <QuietFact fact="None" /> : hasNoEnd(grant.valid_until) ? <></> : <Timestamp value={grant.valid_until} format="relative" now={now} /> },
 ]
 
 /** ", in 26 d", only for a grant that works or could work now. */
@@ -101,7 +104,7 @@ export default function AdminList({ answer, me }: { answer: AccessRoles; me: str
       footer={<section className={styles.roles} aria-labelledby="roles">
         <h2 id="roles" className={styles.heading}>Roles</h2>
         {roles.length ? <RoleTable columns={toColumnViews(rolesView)} rows={toRowViews({ columns: rolesView, rows: roles, rowKey: roleKey })} /> : <p className={styles.notes}>No roles returned.</p>}
-        <p className={styles.notes}>Grants are changed by the operator, not here. The internal plan is not read here. Its end date is in Accounts. <TextLink href="/customers">See accounts</TextLink></p>
+        <p className={styles.notes}>Grants are changed by the operator, not here. The internal plan is not read here. Its end, if it has one, is in Accounts. <TextLink href="/customers">See accounts</TextLink></p>
       </section>}
     />
   )
@@ -127,7 +130,7 @@ function GrantDetail({ grant, roles, cut, me, now }: EffectProps & { me: string;
       <PanelSection title="Grant">
         <FactList items={[
           { label: 'User', value: user, copy: user, mono: true }, { label: 'Role', value: grant.role_key, mono: true }, { label: 'State', value: STATE_NAMES[grant.state] },
-          { label: 'Effect', value: <Effect grant={grant} roles={roles} cut={cut} /> }, { label: 'From', value: at(grant.valid_from) }, { label: 'Until', value: <span>{at(grant.valid_until)}<Left grant={grant} now={now} /></span> },
+          { label: 'Effect', value: <Effect grant={grant} roles={roles} cut={cut} /> }, { label: 'From', value: at(grant.valid_from) }, { label: 'Until', value: hasNoEnd(grant.valid_until) ? 'No end date' : <span>{at(grant.valid_until)}<Left grant={grant} now={now} /></span> },
           ...(grant.revoked_at ? [{ label: 'Revoked', value: at(grant.revoked_at) }] : []),
           { label: 'Grant id', value: grant.id, copy: grant.id, mono: true },
         ]} />

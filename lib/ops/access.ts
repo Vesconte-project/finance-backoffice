@@ -6,6 +6,12 @@ export type AccessEnd = { userId: string; role: string; until: string }
 
 const SOON = 30 * 86_400_000
 
+// Null, or the year 9999. The backend never sends a role without an end, so the operator
+// writes 9999-12-31 for access that ends only when it is revoked.
+export function hasNoEnd(value: string | null): boolean {
+  return value === null || new Date(value).getUTCFullYear() === 9999
+}
+
 // One for each person and role: the last end of the grants that work now, the first to end
 // first. Null when the list was cut among the grants that are active, which the backend sends
 // first: a later grant of the same role may be missing.

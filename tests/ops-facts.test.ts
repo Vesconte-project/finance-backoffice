@@ -5,7 +5,7 @@ import { test } from 'vitest'
 import { parseAccessRoles } from '../lib/answers/access-roles'
 import { COVERAGE_DOMAINS, parseCoverage } from '../lib/answers/data-control-coverage'
 import { parseWeeklyHealth } from '../lib/atlas-weekly-admin'
-import { accessEndingSoon, ownAccessEnd } from '../lib/ops/access'
+import { accessEndingSoon, hasNoEnd, ownAccessEnd } from '../lib/ops/access'
 import { atlasState } from '../lib/ops/atlas'
 import { coverageCell, domainCount, missingRequired, tickersWithGaps } from '../lib/ops/coverage'
 import { exchangeName, jobDomainName, needName, readinessName, regionName, registryName, siteTickerUrl, suspensionReason, validationReason } from '../lib/ops/names'
@@ -86,6 +86,16 @@ test('access ends with its last grant that works', () => {
   assert.deepEqual(accessEndingSoon(read), [{ userId: ANA, role: 'other', until: '2026-12-30T00:00:00Z' }, { userId: ANA, role: 'reader', until: '2027-01-10T00:00:00Z' }])
   assert.deepEqual(ownAccessEnd(read, ANA), { state: 'ends', role: 'other', until: '2026-12-30T00:00:00Z' })
   assert.deepEqual(ownAccessEnd(read, RUI), { state: 'later' })
+})
+
+test('the year 9999 is access without an end, and it never ends soon', () => {
+  const NEVER = '9999-12-31T00:00:00+00:00'
+  assert.deepEqual([null, NEVER, '9999-12-31T00:00:00Z', '9998-12-31T23:30:00-01:00'].map(hasNoEnd), [true, true, true, true])
+  // The year is the one in UTC.
+  assert.deepEqual(['2027-01-17T00:00:00Z', '9998-12-31T00:00:00Z', '9999-01-01T00:30:00+01:00'].map(hasNoEnd), [false, false, false])
+  const read = roles([grant(ANA, NEVER), grant(ANA, '2027-01-01T00:00:00Z'), grant(RUI, NEVER), grant(RUI, '2027-01-01T00:00:00Z', { role_key: 'other' })])
+  assert.deepEqual(accessEndingSoon(read), [{ userId: RUI, role: 'other', until: '2027-01-01T00:00:00Z' }])
+  assert.deepEqual(ownAccessEnd(read, ANA), { state: 'later' })
 })
 
 test('the end of my access is not known without a grant, or when the list was cut', () => {

@@ -55,6 +55,14 @@ test('the page says who, which role and until when, with one line for each grant
   expect(calls.filter(path => path === '/v1/admin/me').length).toBe(1)
 })
 
+test('access without an end says so, and does not stand out', async () => {
+  const text = await open(roles([grant('1', { valid_until: '9999-12-31T00:00:00+00:00' }), grant('2', { role_key: 'data-viewer', valid_until: '2027-06-01T10:00:00Z' })]))
+  expect(text).toContain('Access ends 1No end date')
+  expect(text).toContain('Access ends 2Jun 1, 2027, 10:00 UTC, in 161 d')
+  expect(text).not.toContain('9999')
+  expect(document.querySelectorAll('strong')).toHaveLength(0)
+})
+
 test('a failure of the roles leaves the permissions and the way out', async () => {
   for (const [status, words] of [[403, 'You can’t read Roles and access. GET /v1/admin/access/roles'], [404, 'Not on this backend yet'], [503, 'Roles and access could not be read.'], [429, 'Roles and access could not be read. Wait a minute.']] as const) {
     const text = await open(() => Response.json({ detail: 'private text' }, { status }))
