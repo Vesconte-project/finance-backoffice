@@ -19,7 +19,7 @@ import type { ReadState } from '../lib/ops/read'
 type Json = Record<string, unknown>
 const NOW = '2026-12-22T09:02:00Z' // Tuesday
 const SENTINEL = 'SENTINEL-FREE-TEXT'
-const NOT_CRITICAL = ['entity-identity-refresh', 'listing-lifecycle-probe', 'event-observations-daily', 'feature-event-observations-daily', 'daily-production-inference']
+const NOT_CRITICAL = ['entity-identity-refresh', 'listing-lifecycle-probe', 'event-observations-daily', 'feature-event-observations-daily']
 
 const run = (overrides: Json = {}): Json => ({
   id: '3f0c2b1a-5d4e-4f60-8a7b-9c0d1e2f3a4b', state_type: 'COMPLETED', state_name: 'Completed', expected_start_at: '2026-12-21T18:00:00Z', started_at: '2026-12-21T18:00:00Z', ended_at: '2026-12-21T18:21:00Z',
