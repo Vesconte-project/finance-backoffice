@@ -3,12 +3,14 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
 import type { Fact } from '@/components/ui/FactList'
-import { billingText, internalPlanEnd, metricName, planText, sourceText, subscriptionText, type Account } from '@/lib/customers/accounts'
+import { billingText, internalPlanEnd, metricName, planText, sourceText, stateText, subscriptionText, type Account } from '@/lib/customers/accounts'
 import { hasNoEnd } from '@/lib/ops/access'
 import { formatTimestamp } from '@/lib/ui/format'
 import styles from './customers.module.css'
 
 export const PLAN_NOTE = 'The plan is a grant on record. It does not prove access.'
+/** What "Closing" means. The backend does not send the date. */
+export const CLOSING = { title: 'Deletion requested.', description: 'The person can keep the account until we begin to erase it. The date is not shown here.' }
 
 /** The width of an amount: whole up to 9,999,999.999. The last column of a table has less space after it. */
 export const AMOUNT = 134, LAST_AMOUNT = 104
@@ -16,6 +18,7 @@ export const AMOUNT = 134, LAST_AMOUNT = 104
 // Null is a value the backend could not decide, or a word this page does not know.
 const said = (text: string | null) => text === null ? <StatusBadge status="unknown" /> : text === 'None' ? <QuietFact fact="None" /> : text
 
+export const stateCell = (account: Account) => said(stateText(account))
 export const planCell = ({ plan }: Account) => said(planText(plan))
 export const billingCell = (account: Account) => said(billingText(account))
 export const subscriptionCell = ({ subscription }: Account) => said(subscriptionText(subscription))

@@ -7,10 +7,10 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import Skeleton from '@/components/ui/Skeleton'
 import Timestamp from '@/components/ui/Timestamp'
 import type { Column } from '@/components/ui/table-view'
-import { planLabel, usualMetric, STATE_NAMES, TYPE_NAMES, type AccountDetail, type UsagePeriod } from '@/lib/customers/accounts'
+import { planLabel, stateText, usualMetric, TYPE_NAMES, type AccountDetail, type UsagePeriod } from '@/lib/customers/accounts'
 import { credits } from '@/lib/customers/usage'
 import { shortId } from '@/lib/ui/palette'
-import { AMOUNT, internalPlanEnding, LAST_AMOUNT, MetricName, PLAN_NOTE, planFacts, subscriptionFacts, TestBillingLine } from './account-facts'
+import { AMOUNT, CLOSING, internalPlanEnding, LAST_AMOUNT, MetricName, PLAN_NOTE, planFacts, subscriptionFacts, TestBillingLine } from './account-facts'
 import styles from './customers.module.css'
 
 /** The backend sends the newest ones and does not say when there are more. */
@@ -30,16 +30,18 @@ const counts = (values: Record<string, number>) => Object.entries(values).map(([
 
 export default function AccountDetails({ detail, now }: { detail: AccountDetail; now: string }) {
   const { account, usage_periods: periods } = detail
-  const ending = internalPlanEnding(account, now)
+  const ending = internalPlanEnding(account, now), state = stateText(account), closing = account.status === 'closing'
   return (
     <ObjectPage
       header={<ObjectHeader
         name={`Account ${shortId(account.account_id)}`}
         copy={{ text: account.account_id, subject: 'Account id' }}
         context={<>{TYPE_NAMES[account.type]}, created <Timestamp value={account.created_at} format="day" now={now} /></>}
-        facts={<>{account.status === 'active' ? null : <strong className={styles.state}>{STATE_NAMES[account.status]}</strong>}<span>Opening this account was recorded.</span></>}
+        statuses={state === null ? [{ status: 'unknown', label: 'State not verified' }] : []}
+        facts={<>{state === null || account.status === 'active' ? null : <strong className={styles.state}>{state}</strong>}<span>Opening this account was recorded.</span></>}
       />}
-      notices={detail.environment === 'test' || ending ? <>
+      notices={closing || detail.environment === 'test' || ending ? <>
+        {closing ? <PromptPanel size="line" tone="empty" {...CLOSING} /> : null}
         {detail.environment === 'test' ? <TestBillingLine /> : null}
         {ending ? <PromptPanel size="line" tone="empty" title={`${ending}.`} /> : null}
       </> : null}

@@ -7,19 +7,19 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import SidePanel, { PanelSection } from '@/components/ui/SidePanel'
 import Timestamp from '@/components/ui/Timestamp'
 import type { Column } from '@/components/ui/table-view'
-import { STATE_NAMES, TYPE_NAMES, type Account, type AccountPage } from '@/lib/customers/accounts'
+import { stateText, STATES, TYPE_NAMES, type Account, type AccountPage } from '@/lib/customers/accounts'
 import type { FilterSpec } from '@/lib/ui/filters'
 import { shortId } from '@/lib/ui/palette'
-import { billingCell, internalPlanEnding, PLAN_NOTE, planCell, planFacts, subscriptionCell, subscriptionFacts, TestBillingLine } from './account-facts'
+import { billingCell, CLOSING, internalPlanEnding, PLAN_NOTE, planCell, planFacts, stateCell, subscriptionCell, subscriptionFacts, TestBillingLine } from './account-facts'
 import styles from './customers.module.css'
 
 const options = (names: Record<string, string>) => [{ value: '', label: 'Any' }, ...Object.entries(names).map(([value, label]) => ({ value, label }))]
-const FILTERS: FilterSpec = { selects: [{ param: 'status', label: 'State', options: options(STATE_NAMES) }, { param: 'type', label: 'Type', options: options(TYPE_NAMES) }] }
+const FILTERS: FilterSpec = { selects: [{ param: 'status', label: 'State', options: options(Object.fromEntries(STATES)) }, { param: 'type', label: 'Type', options: options(TYPE_NAMES) }] }
 
 const columns = (now: string): Column<Account>[] => [
   { key: 'account', label: 'Account', width: 128, mono: true, rowHeader: true, phone: 'title', render: ({ account_id: id }) => <span title={id}>{shortId(id)}</span> },
   { key: 'type', label: 'Type', width: 104, hideBelow: 840, phone: 'hidden', render: ({ type }) => TYPE_NAMES[type] },
-  { key: 'state', label: 'State', width: 88, phone: 'badge', render: ({ status }) => STATE_NAMES[status] },
+  { key: 'state', label: 'State', width: 116, phone: 'badge', render: stateCell },
   { key: 'plan', label: 'Plan', width: 116, phone: 'start', phoneLabel: '', render: planCell },
   { key: 'billing', label: 'Billing', phone: 'end', render: billingCell },
   { key: 'subscription', label: 'Subscription', width: 144, phone: 'hidden', render: subscriptionCell },
@@ -83,9 +83,11 @@ function Detail({ account, now }: { account: Account; now: string }) {
       next={{ text: 'Opening an account is recorded.', action: <LinkButton variant="primary" href={accountHref(account)}>Open account</LinkButton> }}>
       <PanelSection title="Account">
         <FactList items={[
-          { label: 'Identifier', value: id, copy: id, mono: true }, { label: 'Type', value: TYPE_NAMES[account.type] }, { label: 'State', value: STATE_NAMES[account.status] },
+          { label: 'Identifier', value: id, copy: id, mono: true }, { label: 'Type', value: TYPE_NAMES[account.type] }, { label: 'State', value: stateCell(account) },
+          ...(stateText(account) === null ? [{ label: 'State served', value: account.status, mono: true }] : []),
           { label: 'Created', value: <Timestamp value={account.created_at} format="datetime" zone="utc" now={now} /> }, { label: 'Members', value: account.member_count, mono: true },
         ]} />
+        {account.status === 'closing' ? <p className={styles.notes}>{CLOSING.title} {CLOSING.description}</p> : null}
       </PanelSection>
       <PanelSection title="Plan"><FactList items={planFacts(account, now)} /></PanelSection>
       <PanelSection title="Subscription"><FactList items={subscriptionFacts(account, now)} /></PanelSection>
