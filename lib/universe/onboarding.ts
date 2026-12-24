@@ -21,7 +21,11 @@ export type Target = { key: string; ticker: string; region: typeof REGIONS[numbe
 
 export type Candidate = {
   key: string; symbol: string
-  name: string | null; exchange: string | null; country: string | null; region: string | null; isin: string | null
+  name: string | null; exchange: string | null; region: string | null; isin: string | null
+  /** Where the company is from, as the registry says it. Null without a resolved listing there. */
+  country: string | null
+  /** The country that the list of the fund gives: where the share is listed. */
+  listingCountry: string | null
   themes: string[]; etfs: string[]
   resolvedBy: string | null; confidence: number | null
   /** Its state in the registry. Undefined: this source does not say it. */
@@ -47,10 +51,10 @@ const share: Reader<number> = value => {
 
 type Row = ReturnType<typeof readRow>
 const readRow = (value: unknown) => {
-  const item = row(value), country = words(item.country)
+  const item = row(value)
   return {
     shown: text(item.display_symbol), onboard: words(item.onboard_symbol), region: word(item.onboard_region), onboardExchange: words(item.onboard_exchange), sourceExchange: words(item.source_exchange),
-    name: words(item.name), country: country === 'UNKNOWN' ? null : country, isin: words(item.source_isin),
+    name: words(item.name), country: words(item.country), listingCountry: words(item.listing_country), isin: words(item.source_isin),
     resolvedBy: word(item.resolution_source), confidence: absent(share)(item.resolution_confidence),
     onboardable: flag(item.is_onboardable), reason: word(item.not_onboardable_reason),
   }
@@ -68,10 +72,10 @@ const REJECTED = registryName('rejected')
 const HELD = [registryName('pending_validation'), registryName('suspended'), REJECTED]
 
 function candidate(key: string, source: Source): Candidate {
-  const { shown, onboard, onboardExchange, sourceExchange, tracked, onboardable, reason, region, themes, etfs, name, country, isin, resolvedBy, confidence, registry } = source
+  const { shown, onboard, onboardExchange, sourceExchange, tracked, onboardable, reason, region, themes, etfs, name, country, listingCountry, isin, resolvedBy, confidence, registry } = source
   const target = targetOf(source)
   const state = tracked ? 'tracked' : !onboardable ? { blocked: reason === 'unknown' ? null : reason } : !region ? 'no_region' : !target ? { blocked: null } : registry && HELD.includes(registry) ? { registry } : 'ready'
-  return { key, symbol: onboard ?? shown, name, exchange: onboardExchange ?? sourceExchange, country, region, isin, themes, etfs, resolvedBy, confidence, registry, state, entryKey: target?.key ?? null,
+  return { key, symbol: onboard ?? shown, name, exchange: onboardExchange ?? sourceExchange, country, listingCountry, region, isin, themes, etfs, resolvedBy, confidence, registry, state, entryKey: target?.key ?? null,
     // One that was rejected can be asked for again.
     target: state === 'ready' || (registry === REJECTED && typeof state === 'object' && 'registry' in state) ? target : null }
 }
@@ -82,10 +86,11 @@ const joined = (a: readonly string[], b: readonly string[]) => [...new Set([...a
 function merged(rows: readonly Source[]): Candidate[] {
   const found = new Map<string, Source>()
   for (const item of rows) {
-    // Without the symbol to ask for, only what the fund says tells two companies apart.
-    const key = item.onboard ? [item.onboard, item.region, item.onboardExchange].map(part => part ?? '').join('|') : ['', item.shown, item.sourceExchange, item.country, item.isin].map(part => part ?? '').join('|')
+    // Two companies can share a ticker. Without the symbol to ask for, what the fund says tells them apart: the ISIN or, without one, all of it.
+    const parts = item.onboard ? [item.onboard, item.region, item.onboardExchange] : item.isin ? ['', item.shown, item.isin] : ['', item.shown, item.sourceExchange, item.listingCountry, item.name?.toLowerCase()]
+    const key = parts.map(part => part ?? '').join('|')
     const before = found.get(key)
-    found.set(key, !before ? item : { ...before, themes: joined(before.themes, item.themes), etfs: joined(before.etfs, item.etfs), name: before.name ?? item.name, country: before.country ?? item.country, isin: before.isin ?? item.isin,
+    found.set(key, !before ? item : { ...before, themes: joined(before.themes, item.themes), etfs: joined(before.etfs, item.etfs), name: before.name ?? item.name, country: before.country ?? item.country, listingCountry: before.listingCountry ?? item.listingCountry, isin: before.isin ?? item.isin,
       tracked: before.tracked || item.tracked, onboardable: before.onboardable && item.onboardable, reason: before.reason ?? item.reason })
   }
   return [...found].map(([key, item]) => candidate(key, item))

@@ -14,7 +14,7 @@ const entry = (symbol: string, status = 'pending_validation'): Row => ({
   registry_key: `${symbol}|us|NASDAQ`, input_symbol: symbol, normalized_symbol: symbol, exchange: 'NASDAQ', exchange_mic: 'XNAS', currency: 'USD', region: 'us', instrument_type: 'equity',
   status, validation_status: 'x', promotion_status: 'x', validation_reason: null, last_validated_at: null, updated_at: OLD,
   suspension_reason: null, suspended_at: null, review_by: null, validation_flow_run_id: null, backfill_flow_run_id: null, onboarding_flow_run_id: null, review_overdue: null })
-const found = { display_symbol: 'ARM', source_symbol: 'ARM', name: 'ARM Holdings', provider_symbol: 'ARM', onboard_symbol: 'ARM', onboard_region: 'us', onboard_exchange: 'NASDAQ', country: 'US', home_country: 'US', source_exchange: 'NASDAQ',
+const found = { display_symbol: 'ARM', source_symbol: 'ARM', name: 'ARM Holdings', provider_symbol: 'ARM', onboard_symbol: 'ARM', onboard_region: 'us', onboard_exchange: 'NASDAQ', country: 'US', listing_country: 'US', source_exchange: 'NASDAQ',
   source_isin: null, source_etf: 'SMH', theme: 'Semiconductors', resolution_source: 'provider', resolution_confidence: 0.914, is_onboardable: true, not_onboardable_reason: null, already_tracked: false, readiness_state: null }
 const run = (stateType: string): Row => ({ id: 'run-1', name: 'remove', deploymentName: 'x/ticker-removal', state: stateType, stateType, stateName: stateType, startTime: '2026-12-22T08:31:00Z', endTime: stateType === 'RUNNING' ? null : '2026-12-22T08:33:00Z', url: null })
 let runs: Row[]

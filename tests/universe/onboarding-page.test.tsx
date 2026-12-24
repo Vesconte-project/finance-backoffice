@@ -13,7 +13,7 @@ type Row = Record<string, unknown>
 const PRIVATE = 'private-text-never-echo', NOW = '2026-12-22T09:00:00Z', OLD = '2026-12-10T08:00:00Z'
 const ONE = 'POST /v1/admin/tickers/request', MANY = 'POST /v1/admin/tickers/backfill-bulk'
 const found = (symbol: string, overrides: Row = {}): Row => ({
-  display_symbol: symbol, source_symbol: symbol, name: `${symbol} Holdings`, provider_symbol: symbol, onboard_symbol: symbol, onboard_region: 'us', onboard_exchange: 'NASDAQ', country: 'US', home_country: 'US', source_exchange: 'NASDAQ',
+  display_symbol: symbol, source_symbol: symbol, name: `${symbol} Holdings`, provider_symbol: symbol, onboard_symbol: symbol, onboard_region: 'us', onboard_exchange: 'NASDAQ', country: 'US', listing_country: 'US', source_exchange: 'NASDAQ',
   source_isin: null, source_etf: 'SMH', theme: 'Semiconductors', resolution_source: 'provider', resolution_confidence: 0.914, is_onboardable: true, not_onboardable_reason: null, already_tracked: false, readiness_state: null, ...overrides })
 const preview = (candidates: Row[], reason: string | null = null) => ({ query: 'a', region_hint: null, candidates, reason })
 const frontier = (candidates: Row[], overrides: Row = {}) => ({ generatedAt: NOW, summary: { candidateCount: candidates.length }, adjacentCandidates: candidates.map(item => ({ ...item, themes: ['Water'], etfs: ['PHO'], registryStatus: null })),
