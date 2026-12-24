@@ -6,7 +6,7 @@ import AccountPage from '@/app/(admin)/customers/[id]/page'
 import * as accountRoute from '@/app/(admin)/customers/[id]/page'
 import AccountsPage from '@/app/(admin)/customers/(list)/page'
 import UsagePage from '@/app/(admin)/customers/usage/page'
-import { billingText, internalPlanEnd, metricName, parseAccountDetail, parseAccounts, planLabel, planText, sourceText, subscriptionText, type Account } from '@/lib/customers/accounts'
+import { billingText, internalPlanEnd, metricName, parseAccountDetail, parseAccounts, planLabel, planText, sourceText, stateText, subscriptionText, type Account } from '@/lib/customers/accounts'
 import { credits, lastClosedMonth, monthName, monthsUpTo, parseMonthlyUsage } from '@/lib/customers/usage'
 
 // Answers of the accounts and of the monthly usage, as the backend contract writes them.
@@ -52,6 +52,11 @@ test('no plan is never the free plan, and an undecided one is not verified', () 
   assert.deepEqual(['free', 'pro', 'premium', 'internal'].map(key => planText(read({ plan: plan({ key }) }).plan)), ['Free', 'Pro', 'Premium', 'Internal'])
 })
 
+test('an account state that is not known is not verified, and never active', () => {
+  assert.deepEqual(['active', 'closing', 'suspended', 'closed', 'new_word'].map(status => stateText(read({ status }))), ['Active', 'Closing', 'Suspended', 'Closed', null])
+  assert.equal(read({ status: 'some private text' }).status, 'unknown')
+})
+
 test('a word of Stripe that is not known is not verified', () => {
   const said = (status: string) => subscriptionText(read({ subscription: { ...subscription, status } }).subscription)
   assert.deepEqual(['active', 'trialing', 'past_due', 'unpaid', 'canceled', 'incomplete', 'incomplete_expired', 'paused', 'new_word'].map(said),
@@ -63,7 +68,7 @@ test('a word of Stripe that is not known is not verified', () => {
 
 test('one field that cannot be read makes the whole answer malformed, and one more does not', () => {
   assert.deepEqual(read({ email: 'someone@example.invalid' }), read({}))
-  for (const changes of [{ account_id: 'x' }, { type: 'team' }, { status: 'new' }, { created_at: '2026-11-30' }, { member_count: '1' }, { member_count: undefined }, { subscription: undefined },
+  for (const changes of [{ account_id: 'x' }, { type: 'team' }, { status: null }, { created_at: '2026-11-30' }, { member_count: '1' }, { member_count: undefined }, { subscription: undefined },
     { plan: plan({ status: 'other' }) }, { plan: plan({ key: null }) }, { plan: plan({ key: 'gold' }) }, { plan: plan({ billing_health: 'fine' }) }, { subscription: { ...subscription, other_count: null } }]) assert.throws(() => read(changes), JSON.stringify(changes))
   assert.throws(() => parseAccounts({ environment: 'staging', items: [], next_cursor: null }))
   assert.throws(() => parseAccounts({ environment: 'live', items: [] }))
@@ -164,6 +169,37 @@ test('an open row reads nothing, and only its link opens the account', async () 
   expect(calls).toHaveLength(1)
 })
 
+// The word of the state in each line of the list.
+const states = () => screen.getAllByRole('row').slice(1).map(row => within(row).getAllByRole('gridcell')[1].textContent)
+
+test('a closing account says that its deletion was asked for, in the panel and on its page', async () => {
+  const words = 'Deletion requested. The person can keep the account until we begin to erase it. The date is not shown here.'
+  for (const [status, name, asked] of [['closing', 'Closing', true], ['suspended', 'Suspended', false], ['active', 'Active', false]] as const) {
+    answer = accounts([account({ status })])
+    await list({ selected: ID })
+    expect(states()).toEqual([name])
+    expect(text().includes(words)).toBe(asked)
+    cleanup()
+    answer = () => Response.json(detail({ account: account({ status }) }))
+    await open()
+    expect(text().includes(words)).toBe(asked)
+    expect(within(screen.getByRole('banner')).queryByText(name) !== null).toBe(status !== 'active')
+    cleanup()
+  }
+})
+
+test('a new account state does not break the list or the account', async () => {
+  answer = accounts([account({ status: 'new_word' }), account({ account_id: ADMIN })])
+  await list({ selected: ID })
+  expect(states()).toEqual(['Not verified', 'Active'])
+  expect(within(screen.getByRole('complementary', { name: 'Detail' })).getByText('State served').nextElementSibling?.textContent).toBe('new_word')
+  cleanup()
+  answer = () => Response.json(detail({ account: account({ status: 'new_word' }) }))
+  await open()
+  expect(screen.getByText('State not verified')).toBeTruthy()
+  expect(text()).toContain(RECORDED)
+})
+
 test('a plan without an end says so, with an empty end or the year 9999', async () => {
   for (const [valid_until, words] of [[null, 'No end date'], ['9999-12-31T00:00:00+00:00', 'No end date'], ['2027-06-01T00:00:00Z', 'Jun 1, 2027, 00:00 UTC']] as const) {
     const internal = account({ plan: plan({ key: 'internal', source: 'admin', valid_until, billing_health: null, billing_confirmed_at: null }) })
@@ -192,6 +228,11 @@ test('the filters and the page go to the backend, and an unknown one is refused 
   cleanup()
   await list()
   expect(text()).toContain('No accountsThe backend returned no account.')
+  calls = []
+  cleanup()
+  await list({ status: 'closing' })
+  expect(screen.getByLabelText<HTMLSelectElement>('State').value).toBe('closing')
+  expect(calls).toEqual(['/v1/admin/accounts?status=closing&limit=50'])
   calls = []
   for (const query of [{ status: 'open' }, { status: ['active', 'closed'] }, { type: 'team' }] as Record<string, string | string[]>[]) {
     cleanup()

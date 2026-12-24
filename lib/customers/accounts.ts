@@ -13,8 +13,9 @@ export type AccountPlan = {
 }
 // `status` is the word of Stripe, which can add some.
 export type AccountSubscription = { status: string; current_period_end: string | null; cancel_at_period_end: boolean | null; observed_at: string; other_count: number }
+// `status` is a word of the backend, which can add some.
 export type Account = {
-  account_id: string; type: 'personal' | 'organization'; status: 'active' | 'suspended' | 'closed'; created_at: string; member_count: number
+  account_id: string; type: 'personal' | 'organization'; status: string; created_at: string; member_count: number
   plan: AccountPlan; subscription: AccountSubscription | null
 }
 export type AccountPage = { environment: 'test' | 'live'; items: Account[]; next_cursor: string | null }
@@ -46,7 +47,7 @@ const readSubscription: Reader<AccountSubscription> = value => {
 
 const readAccount: Reader<Account> = value => {
   const account = row(value)
-  return { account_id: uuid.parse(text(account.account_id)), type: oneOf('personal', 'organization')(account.type), status: oneOf('active', 'suspended', 'closed')(account.status),
+  return { account_id: uuid.parse(text(account.account_id)), type: oneOf('personal', 'organization')(account.type), status: code(account.status),
     created_at: instant(account.created_at), member_count: count(account.member_count), plan: readPlan(account.plan), subscription: nullable(readSubscription)(account.subscription) }
 }
 
@@ -73,7 +74,7 @@ export function parseAccountDetail(payload: unknown): AccountDetail {
 }
 
 export const TYPE_NAMES = { personal: 'Personal', organization: 'Organization' } as const
-export const STATE_NAMES = { active: 'Active', suspended: 'Suspended', closed: 'Closed' } as const
+export const STATES = new Map([['active', 'Active'], ['closing', 'Closing'], ['suspended', 'Suspended'], ['closed', 'Closed']])
 const PLANS = new Map([['free', 'Free'], ['pro', 'Pro'], ['premium', 'Premium'], ['internal', 'Internal']])
 const SOURCES = new Map([['stripe', 'Stripe'], ['admin', 'Admin']])
 const HEALTH = { current: 'Recently confirmed', degraded: 'Confirmation is old', expired: 'Confirmation expired', not_confirmed: 'Never confirmed', unavailable: null } as const
@@ -81,6 +82,7 @@ const SUBSCRIPTIONS = new Map([['active', 'Active'], ['trialing', 'Trial'], ['pa
   ['incomplete_expired', 'Incomplete, expired'], ['paused', 'Paused']])
 
 // Null means not verified, here and below.
+export const stateText = ({ status }: Account): string | null => STATES.get(status) ?? null
 export const planText = ({ status, key }: AccountPlan): string | null => status === 'none' ? 'No plan set' : status === 'selected' ? PLANS.get(key ?? '') ?? null : null
 export const sourceText = ({ status, source }: AccountPlan): string | null => status === 'none' ? 'None' : status === 'selected' ? SOURCES.get(source ?? '') ?? null : null
 export function billingText({ plan, subscription }: Account): string | null {
