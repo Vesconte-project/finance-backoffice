@@ -10,7 +10,7 @@ import type { Column } from '@/components/ui/table-view'
 import { stateText, STATES, TYPE_NAMES, type Account, type AccountPage } from '@/lib/customers/accounts'
 import type { FilterSpec } from '@/lib/ui/filters'
 import { shortId } from '@/lib/ui/palette'
-import { billingCell, CLOSING, internalPlanEnding, PLAN_NOTE, planCell, planFacts, stateCell, subscriptionCell, subscriptionFacts, TestBillingLine } from './account-facts'
+import { billingCell, CLOSING, PLAN_NOTE, planCell, planFacts, stateCell, subscriptionCell, subscriptionFacts, teamPlanEnding, TestBillingLine } from './account-facts'
 import styles from './customers.module.css'
 
 const options = (names: Record<string, string>) => [{ value: '', label: 'Any' }, ...Object.entries(names).map(([value, label]) => ({ value, label }))]
@@ -67,17 +67,17 @@ export function AccountListFailed({ prompt }: { prompt: ReactNode }) {
 const accountHref = ({ account_id: id }: Account) => `/customers/${id}`
 
 function notices({ environment, items }: AccountPage, now: string): ReactNode {
-  const ending = items.flatMap(account => { const text = internalPlanEnding(account, now); return text ? [{ account, text }] : [] })
+  const ending = items.flatMap(account => { const text = teamPlanEnding(account, now); return text ? [{ account, text }] : [] })
   if (environment !== 'test' && ending.length === 0) return null
   return <>
     {environment === 'test' ? <TestBillingLine /> : null}
-    {ending.length > 3 ? <PromptPanel size="line" tone="empty" title={`${ending.length} internal plans on this page end in under 30 days.`} />
+    {ending.length > 3 ? <PromptPanel size="line" tone="empty" title={`${ending.length} plans paid by the team on this page end in under 30 days.`} />
       : ending.map(({ account, text }) => <PromptPanel key={account.account_id} size="line" tone="empty" title={`${text}.`} description={<>Account <span className={styles.mono}>{shortId(account.account_id)}</span></>} />)}
   </>
 }
 
 function Detail({ account, now }: { account: Account; now: string }) {
-  const id = account.account_id, ending = internalPlanEnding(account, now)
+  const id = account.account_id, ending = teamPlanEnding(account, now)
   return (
     <SidePanel title={`Account ${shortId(id)}`} meta={ending}
       next={{ text: 'Opening an account is recorded.', action: <LinkButton variant="primary" href={accountHref(account)}>Open account</LinkButton> }}>

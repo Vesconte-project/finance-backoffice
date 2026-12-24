@@ -93,7 +93,7 @@ export const OPERATIONS = {
   'access.roles': read('/v1/admin/access/roles'),
   'accounts.list': read('/v1/admin/accounts', { query: { status: oneOf('active', 'closing', 'suspended', 'closed'), type: oneOf('personal', 'organization'), cursor, limit: limit(100) } }),
   'accounts.detail': read('/v1/admin/accounts/{account_id}', { params: { account_id: required(uuid) } }),
-  'usage.monthly': read('/v1/admin/usage/monthly', { query: { to_month: month, months: integer(1, 12) } }),
+  'usage.monthly': read('/v1/admin/usage/monthly', { query: { to_month: month, months: integer(1, 12), cursor, limit: limit(100) } }),
 
   'data-control.coverage': read('/v1/admin/data-control/coverage', { query: { search: text(), limit: limit(1000), offset: integer(0, 1000000) } }),
   'data-control.domains': read('/v1/admin/data-control/domains'),
