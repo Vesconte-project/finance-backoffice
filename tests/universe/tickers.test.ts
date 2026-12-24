@@ -17,7 +17,7 @@ const tracked = (symbol: string, states: Partial<Record<'financialStatements' | 
 })
 const coverage = (rows: Row[], overrides: Row = {}): Row => ({
   available: true, reason: null, total: rows.length, summary: { trackedTickers: rows.length, coreHealthy: 0, coreMissing: 0, coreUnavailable: 0, unavailableDomains: [] }, rows, ...overrides })
-const indexed = (symbol: string, overrides: Row = {}): Row => ({ symbol, name: `${symbol} Holdings`, exchange: 'NASDAQ', exchangeMic: 'XNAS', hasSignals: false, ...overrides })
+const indexed = (symbol: string, overrides: Row = {}): Row => ({ id: symbol, kind: 'company', name: `${symbol} Holdings`, exchange: 'NASDAQ', exchangeMic: 'XNAS', hasSignals: false, ...overrides })
 const index = (items: Row[]): Row => ({ generatedAt: '2026-12-22T09:00:00Z', version: 'v', items })
 
 const names = (...items: Parameters<typeof index>[0]) => ({ state: 'ok', data: parseTickerIndex(index(items)) }) as const

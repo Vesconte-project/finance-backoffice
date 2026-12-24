@@ -23,7 +23,7 @@ const tracked = (symbol: string, states: Partial<Record<'financialStatements' | 
 })
 const coverage = (rows: Row[], overrides: Row = {}): Row => ({
   available: true, reason: null, total: rows.length, summary: { trackedTickers: rows.length, coreHealthy: 0, coreMissing: 0, coreUnavailable: 0, unavailableDomains: [] }, rows, ...overrides })
-const indexed = (symbol: string, overrides: Row = {}): Row => ({ symbol, name: `${symbol} Holdings`, exchange: 'NASDAQ', exchangeMic: 'XNAS', hasSignals: false, ...overrides })
+const indexed = (symbol: string, overrides: Row = {}): Row => ({ id: symbol, kind: 'company', name: `${symbol} Holdings`, exchange: 'NASDAQ', exchangeMic: 'XNAS', hasSignals: false, ...overrides })
 const index = (items: Row[]): Row => ({ generatedAt: '2026-12-22T09:00:00Z', version: 'v', items })
 const requested = (symbol: string, overrides: Row = {}): Row => ({
   registry_key: `${symbol}|us|NASDAQ`, input_symbol: symbol, normalized_symbol: symbol, exchange: 'NASDAQ', exchange_mic: 'XNAS', currency: 'USD', region: 'us', instrument_type: 'equity',
@@ -49,7 +49,7 @@ vi.mock('next/navigation', async original => ({
 }))
 
 const json = (payload: unknown, status = 200): Answer => () => Response.json(payload, { status })
-const COVERAGE = '/v1/admin/data-control/coverage', INDEX = '/v1/tickers/index', REQUESTS = '/v1/admin/tickers/requests'
+const COVERAGE = '/v1/admin/data-control/coverage', INDEX = '/v1/instruments/index', REQUESTS = '/v1/admin/tickers/requests'
 
 beforeEach(() => {
   calls = []; admitted = true; replace.mockClear()

@@ -7,7 +7,7 @@ import { cleanOnboardingAddress, facetsOf, isOneListing, judge, onboardingFilter
 type Row = Record<string, unknown>
 const NOW = '2026-12-22T09:00:00Z'
 const found = (symbol: string, overrides: Row = {}): Row => ({
-  display_symbol: symbol, source_symbol: symbol, name: `${symbol} Holdings`, provider_symbol: symbol, onboard_symbol: symbol, onboard_region: 'us', onboard_exchange: 'NASDAQ', country: 'US', home_country: 'US',
+  display_symbol: symbol, source_symbol: symbol, name: `${symbol} Holdings`, provider_symbol: symbol, onboard_symbol: symbol, onboard_region: 'us', onboard_exchange: 'NASDAQ', country: 'US', listing_country: 'US',
   source_exchange: 'NASDAQ', source_isin: null, source_etf: 'SMH', theme: 'Semiconductors', resolution_source: 'provider', resolution_confidence: 0.914, is_onboardable: true, not_onboardable_reason: null, already_tracked: false, readiness_state: null, ...overrides })
 const search = (...candidates: Row[]) => parseSearch({ query: 'q', region_hint: null, candidates, reason: null }).candidates
 const only = (overrides: Row) => search(found('ARM', overrides))[0]
@@ -26,8 +26,8 @@ test('only a company that a request can name exactly is ready', () => {
 })
 
 test('what is not there is null, and the exchange is never a guess', () => {
-  const bare = only({ onboard_symbol: null, onboard_exchange: null, source_exchange: null, onboard_region: null, country: 'UNKNOWN', name: '', theme: null, source_etf: null, resolution_source: null, resolution_confidence: null, is_onboardable: false })
-  assert.deepEqual([bare.symbol, bare.exchange, bare.country, bare.name, bare.themes, bare.confidence, bare.target], ['ARM', null, null, null, [], null, null])
+  const bare = only({ onboard_symbol: null, onboard_exchange: null, source_exchange: null, onboard_region: null, country: null, listing_country: null, name: '', theme: null, source_etf: null, resolution_source: null, resolution_confidence: null, is_onboardable: false })
+  assert.deepEqual([bare.symbol, bare.exchange, bare.country, bare.listingCountry, bare.name, bare.themes, bare.confidence, bare.target], ['ARM', null, null, null, null, [], null, null])
   assert.equal(only({ onboard_exchange: null }).exchange, 'NASDAQ')
   assert.equal(only({}).registry, undefined)
 })
@@ -39,8 +39,14 @@ test('a company of several funds is one row, and two without a symbol are not on
   // One that cannot be added is not added because another fund says it can.
   for (const rows of [[{}, { is_onboardable: false }], [{ is_onboardable: false }, {}]]) assert.equal(search(...rows.map(item => found('ARM', item)))[0].target, null)
   assert.equal(search(found('ARM'), found('ARM', { onboard_exchange: 'NYSE' })).length, 2)
-  const unresolved = { onboard_symbol: null, is_onboardable: false }
-  assert.equal(search(found('ABB', { ...unresolved, country: 'CH' }), found('ABB', { ...unresolved, country: 'IN' })).length, 2)
+  // The registry says nothing of a company without a resolved listing: only the list of the fund does.
+  const unresolved = { onboard_symbol: null, is_onboardable: false, country: null }
+  const abb = (overrides: Row) => found('ABB', { ...unresolved, ...overrides })
+  assert.deepEqual(search(abb({ listing_country: 'CH' }), abb({ listing_country: 'IN' })).map(item => [item.country, item.listingCountry]), [[null, 'CH'], [null, 'IN']])
+  assert.equal(search(abb({ name: 'ABB Ltd' }), abb({ name: 'ABB India' })).length, 2)
+  assert.equal(search(abb({ name: 'ABB Ltd' }), abb({ name: 'ABB LTD', source_etf: 'SOXX' })).length, 1)
+  // One ISIN is one company, whatever else two funds say of it.
+  assert.equal(search(abb({ source_isin: 'CH0012221716', listing_country: 'CH' }), abb({ source_isin: 'CH0012221716', listing_country: 'SE', name: 'ABB' })).length, 1)
 })
 
 test('an answer with a field missing, of another type or new is not read by halves', () => {

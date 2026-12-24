@@ -54,7 +54,7 @@ test('the name comes from the Clerk session, and without it nobody is invented',
 test('the search gets every ticker of the index, and fails when the index cannot be read', async () => {
   const item = { name: null, exchange: null, exchangeMic: null, currency: null, hasSignals: false }
   const answer = (items: unknown) => vi.stubGlobal('fetch', async () => Response.json({ generatedAt: '2026-07-22T09:00:00Z', version: '1', items }))
-  answer([{ ...item, symbol: '^GSPC' }, { ...item, symbol: 'MC.PA', name: 'LVMH' }])
+  answer([{ ...item, id: '^GSPC' }, { ...item, id: 'MC.PA', name: 'LVMH' }])
   expect(await loadTickers()).toEqual([
     { type: 'Ticker', name: '^GSPC', identifier: '^GSPC', href: '/tickers/%5EGSPC' }, { type: 'Ticker', name: 'LVMH', identifier: 'MC.PA', href: '/tickers/MC.PA' }])
   answer(null)
@@ -64,7 +64,7 @@ test('the search gets every ticker of the index, and fails when the index cannot
 test('the search of the shell finds a ticker', async () => {
   HTMLDialogElement.prototype.showModal = function showModal() { this.open = true }
   HTMLDialogElement.prototype.close = function close() { this.open = false }
-  vi.stubGlobal('fetch', async () => Response.json({ generatedAt: '2026-07-22T09:00:00Z', version: '1', items: [{ symbol: 'MC.PA', name: 'LVMH', exchange: null, exchangeMic: null, currency: null, hasSignals: false }] }))
+  vi.stubGlobal('fetch', async () => Response.json({ generatedAt: '2026-07-22T09:00:00Z', version: '1', items: [{ id: 'MC.PA', kind: 'company', name: 'LVMH', exchange: null, exchangeMic: null, currency: null, hasSignals: false }] }))
   render(<AdminShell permissions={[]} environment={null} now="2026-07-22T09:02:00Z">page</AdminShell>)
   fireEvent.click(screen.getByRole('button', { name: 'Search' }))
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'lvmh' } })

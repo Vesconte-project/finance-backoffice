@@ -149,7 +149,7 @@ export const OPERATIONS = {
     // Fixed: the reason stays in the registry and in the public list of tickers.
     reason: required(choice('removed_by_request')) } }),
 
-  'market.index': read('/v1/tickers/index', { browser: true, permissions: [] }),
+  'market.index': read('/v1/instruments/index', { browser: true, permissions: [] }),
   'market.profile': market('profile', { currency }),
   'market.summary': market('summary', { currency }),
   'market.readings': market('readings'),
