@@ -232,10 +232,15 @@ test('the roles are exact, and a new word is not guessed', () => {
     { grants: [{ ...grant, valid_until: '2027-01-22' }] }, { grants_truncated: undefined }, { grants: null }]) malformed(() => parseAccessRoles(roles(overrides)), JSON.stringify(overrides))
 })
 
-// --- tickers/index
+// --- instruments/index
 
 test('a ticker of the index has a name only when it is not its symbol', () => {
-  const index = parseTickerIndex({ generatedAt: NOW, version: 'v', items: [{ symbol: 'ABC', name: 'ABC', hasSignals: false }, { symbol: 'SPY', name: 'SPDR S&P 500', hasSignals: true, lifecycle_state: 'suspended', sibling_symbols: ['SPY.DE'] }] })
+  const index = parseTickerIndex({ generatedAt: NOW, version: 'v', items: [{ id: 'ABC', kind: 'unclassified', name: 'ABC', hasSignals: false }, { id: 'SPY', kind: 'fund', line: 'ETF', name: 'SPDR S&P 500', hasSignals: true, lifecycle_state: 'suspended', sibling_symbols: ['SPY.DE'] }] })
   assert.deepEqual(index.items.map(item => [item.name, item.exchangeMic, item.lifecycle_state, item.sibling_symbols]), [[null, null, null, []], ['SPDR S&P 500', null, 'suspended', ['SPY.DE']]])
   for (const payload of [null, {}, { generatedAt: NOW, version: 'v', items: [{ name: 'x', hasSignals: true }] }]) malformed(() => parseTickerIndex(payload))
+})
+
+test('the tickers of the index are its listings, never another kind of instrument', () => {
+  const items = [{ id: 'ABC', kind: 'company', name: 'ABC Holdings', hasSignals: false }, { id: 'currency:euro', kind: 'currency', slug: 'euro', name: 'Euro', aliases: ['EUR'] }]
+  assert.deepEqual(parseTickerIndex({ generatedAt: NOW, version: 'v', items }).items.map(item => item.symbol), ['ABC'])
 })

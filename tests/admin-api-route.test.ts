@@ -108,7 +108,7 @@ const TARGETS: Record<OperationId, string> = {
   'tickers.request': 'POST /v1/admin/tickers/request',
   'tickers.backfill-bulk': 'POST /v1/admin/tickers/backfill-bulk',
   'tickers.remove': 'POST /v1/admin/tickers/remove',
-  'market.index': 'GET /v1/tickers/index',
+  'market.index': 'GET /v1/instruments/index',
   'market.profile': 'GET /v1/tickers/SPY/profile',
   'market.summary': 'GET /v1/tickers/SPY/summary',
   'market.readings': 'GET /v1/tickers/SPY/readings',

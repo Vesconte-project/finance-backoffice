@@ -8,7 +8,7 @@ const operations = Object.entries(OPERATIONS) as [OperationId, Operation][]
 test('every line of the table is complete and stays inside the closed surface', () => {
   for (const [id, operation] of operations) {
     assert.match(id, /^[a-z][a-z.-]*$/)
-    assert.match(operation.path, /^\/v1\/(?:admin|tickers)\/[a-z{}_/-]+$/)
+    assert.match(operation.path, /^\/v1\/(?:admin|instruments|tickers)\/[a-z{}_/-]+$/)
     assert.doesNotMatch(operation.path, /model-lab|fund-rebalances|\/series\//)
     assert.equal(operation.method, operation.access === 'read' ? 'GET' : 'POST')
     if (operation.access === 'write') assert.ok(operation.browser)
@@ -19,7 +19,7 @@ test('every line of the table is complete and stays inside the closed surface', 
     // The browser client sends path parameters in object order.
     assert.ok(Object.keys(operation.params).length <= 1)
     // Only market reads have no permission of their own.
-    assert.equal(operation.permissions.length === 0, operation.path.startsWith('/v1/tickers/'))
+    assert.equal(operation.permissions.length === 0, /^\/v1\/(?:instruments|tickers)\//.test(operation.path))
     if (operation.path.startsWith('/v1/admin/') && id !== 'resource-access') assert.ok(operation.permissions.includes(`${operation.method} ${operation.path}`))
   }
 })

@@ -50,7 +50,7 @@ beforeEach(() => {
   calls = []; search = ''; permissions = ['backoffice.access']; replace.mockClear()
   answers = {
     [at('summary')]: json(summary()), [REQUESTS]: json(requests([entry('A'), entry('AA', { status: 'suspended' })])), [COVERAGE]: json(coverage([tracked('AA', 'missing'), tracked('A')])),
-    '/v1/tickers/index': json({ generatedAt: '2026-12-22T09:00:00Z', version: 'v', items: [{ symbol: 'A', name: 'Alpha', exchange: 'NASDAQ', exchangeMic: 'XNAS', hasSignals: false }] }),
+    '/v1/instruments/index': json({ generatedAt: '2026-12-22T09:00:00Z', version: 'v', items: [{ id: 'A', kind: 'company', name: 'Alpha', exchange: 'NASDAQ', exchangeMic: 'XNAS', hasSignals: false }] }),
     '/v1/admin/entities/resolve': json({ available: true, resolved: true, entity: { entityId: '0d95ea94-0000-0000-0000-000000003d78', legalName: 'Alpha Legal', homeCountry: 'FR', lei: null }, provenance: { attachMethod: 'direct_isin', attachConfidence: 'high', resolutionConfidence: 0.98 } }),
     [SESSIONS]: json({ expected_calendar: 'xnys_trading_sessions_v1', days: [{ date: ago(4), status: 'ok' }, { date: ago(3), status: 'missing' }, { date: ago(0), status: 'missing' }] }),
     [at('ohlc')]: json([{ date: ago(4), close: 12.5 }]), [JOBS]: json({ jobs: [job('one', 'A'), job('two', 'AA')] }),
