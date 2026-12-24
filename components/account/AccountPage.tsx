@@ -9,7 +9,7 @@ import Unread from '@/components/ui/Unread'
 import WaitAndRead from '@/components/ui/WaitAndRead'
 import type { AdminContext } from '@/lib/admin-auth'
 import type { AccessRoles } from '@/lib/answers/access-roles'
-import { accessEndingSoon } from '@/lib/ops/access'
+import { accessEndingSoon, hasNoEnd } from '@/lib/ops/access'
 import type { ReadState } from '@/lib/ops/read'
 import type { Theme } from '@/lib/ui/theme'
 import { AccountName, SignOut, ThemeChoice } from './AccountControls'
@@ -34,7 +34,8 @@ function Grants({ reading, userId }: { reading: ReadState<AccessRoles>; userId: 
   const facts: Fact[] = own.length ? own.flatMap(({ role_key: role, valid_until: until }, index) => {
     const end = <><Timestamp value={until} format="datetime" zone="utc" now={at} />, <Timestamp value={until} format="relative" now={at} /></>
     const which = own.length > 1 ? ` ${index + 1}` : ''
-    return [{ label: `Role${which}`, value: role, mono: true }, { label: `Access ends${which}`, value: Date.parse(until) - Date.parse(at) < SOON ? <strong>{end}</strong> : end, mono: true }]
+    return [{ label: `Role${which}`, value: role, mono: true }, hasNoEnd(until) ? { label: `Access ends${which}`, value: 'No end date' }
+      : { label: `Access ends${which}`, value: Date.parse(until) - Date.parse(at) < SOON ? <strong>{end}</strong> : end, mono: true }]
   }) : [{ label: 'Role', value: null }, { label: 'Access ends', value: null }]
   return <><FactList items={facts} />{cut ? <p className={styles.note}>Not every grant was read, so one of yours may be missing.</p> : null}</>
 }

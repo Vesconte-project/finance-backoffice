@@ -76,7 +76,8 @@ took their place, and has the five redirects that replace the old pages, not in 
   no fallback.
 - Private resources have no list, search or batch view. `/access/private` opens one
   resource by ID, and the backend records the audit entry before it returns the content.
-- Grants are explicit, expire and are managed only with the backend's audited CLI.
+- Grants are explicit, end on a date or when revoked, and are managed only with the backend's
+  audited CLI.
 
 `next.config.ts` sets the security headers. Its content policy covers framing, plugins
 and `<base>`, not scripts, styles or connections.

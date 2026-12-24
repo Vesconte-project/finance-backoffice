@@ -12,6 +12,11 @@
   font-size: 12px;
 }
 
+/* In a column of dates, at their size. */
+.words {
+  font: 400 12px/18px var(--font-sans);
+}
+
 .brief {
   display: none;
 }

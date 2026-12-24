@@ -369,6 +369,25 @@ test('the admins page says who, until when and what has no effect, and changes n
   expect(screen.getAllByText('Does not open the backoffice on its own')).toHaveLength(1)
 })
 
+test('access without an end says so in the list and in the panel, and a real date stays as it is', async () => {
+  const NEVER = '9999-12-31T00:00:00+00:00'
+  answer = () => Response.json(access([role('founder-admin')], [grant(1, { valid_until: NEVER }), grant(2, { user_id: OTHER, valid_until: '2027-01-17T10:39:00Z' }), grant(3, { state: 'revoked', effective: false, valid_until: NEVER, revoked_at: '2026-12-20T10:00:00Z' })]))
+  await admins({ selected: `grant:${id(1)}` })
+  const table = within(screen.getByRole('grid', { name: 'Administrative access' })), from = table.getAllByRole('columnheader').findIndex(header => header.textContent === 'Until, UTC')
+  const ends = table.getAllByRole('row').slice(1).map(row => [...row.children].slice(from).map(cell => cell.textContent))
+  // The first column has the time left too, for the phone. A revoked grant has no time left.
+  expect(ends).toEqual([['Until No end date', ''], ['Until Jan 17, 2027, 10:39in 26 d', 'in 26 d'], ['Until No end date', 'None']])
+  const until = () => panel().getByText('Until', { selector: 'dt' }).nextElementSibling?.textContent
+  expect(until()).toBe('No end date')
+  expect(text()).not.toContain('9999')
+  expect(text()).not.toContain('Your access as')
+  expect(text()).toContain('founder-admin for 7be1920a ends Jan 17, 2027')
+  expect(text()).toContain('Its end, if it has one, is in Accounts.')
+  cleanup()
+  await admins({ selected: `grant:${id(2)}` })
+  expect(until()).toBe('Jan 17, 2027, 10:39 UTC, in 26 d')
+})
+
 test('a grant and a role open in the same panel', async () => {
   answer = () => Response.json(people())
   await admins({ selected: `grant:${id(4)}` })

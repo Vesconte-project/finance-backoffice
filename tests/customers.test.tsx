@@ -164,6 +164,23 @@ test('an open row reads nothing, and only its link opens the account', async () 
   expect(calls).toHaveLength(1)
 })
 
+test('a plan without an end says so, with an empty end or the year 9999', async () => {
+  for (const [valid_until, words] of [[null, 'No end date'], ['9999-12-31T00:00:00+00:00', 'No end date'], ['2027-06-01T00:00:00Z', 'Jun 1, 2027, 00:00 UTC']] as const) {
+    const internal = account({ plan: plan({ key: 'internal', source: 'admin', valid_until, billing_health: null, billing_confirmed_at: null }) })
+    answer = accounts([internal])
+    await list({ selected: ID })
+    const said = () => screen.getAllByText('Valid until').map(label => label.nextElementSibling?.textContent)
+    expect(said()).toEqual([words])
+    expect(text()).not.toMatch(/9999|Internal plan ends/)
+    cleanup()
+    answer = () => Response.json(detail({ account: internal }))
+    await open()
+    expect(said()).toEqual([words])
+    expect(text()).not.toMatch(/9999|Internal plan ends/)
+    cleanup()
+  }
+})
+
 test('the filters and the page go to the backend, and an unknown one is refused before it', async () => {
   answer = accounts([])
   await list({ status: 'closed', type: 'personal', cursor: ['a', 'b'] })
