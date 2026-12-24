@@ -20,7 +20,7 @@ const FAILURES: ReadState<never>[] = [{ state: 'not_served' }, { state: 'no_perm
 const REGISTRY: [key: string, critical: boolean, proof: boolean][] = [
   ['dataops-daily', true, false], ['market-daily.apac', true, true], ['market-daily.eu', true, true], ['market-daily.us', true, true], ['fundamentals-daily', true, true], ['earnings-daily', true, true], ['macro-daily', true, true],
   ['fx-daily', true, true], ['release-calendar-daily', true, true], ['trading-calendar-daily', true, true], ['entity-identity-refresh', false, false], ['listing-lifecycle-probe', false, false], ['event-observations-daily', false, false],
-  ['daily-production-inference', false, false], ['feature-build-daily', true, true], ['feature-event-observations-daily', false, false],
+  ['feature-build-daily', true, true], ['feature-event-observations-daily', false, false],
 ]
 
 const run = (overrides: Row = {}): Row => ({ id: ID, state_type: 'COMPLETED', state_name: 'Completed', expected_start_at: '2026-12-21T18:00:00Z', started_at: '2026-12-21T18:00:00Z', ended_at: '2026-12-21T18:21:00Z', url: null, ...overrides })
@@ -47,14 +47,13 @@ test('each pipeline of the registry has a name, an effect and a deployment', () 
     assert.ok(effectOnReaders(key) === 'Nothing visible' || effectOnReaders(key).includes(' may '), key)
   }
   assert.deepEqual([pipelineName('new-pipeline'), effectOnReaders('new-pipeline'), pipelineName('constructor')], ['new-pipeline', 'Effect not described', 'constructor'])
-  assert.deepEqual([...new Set(PIPELINE_KEYS.map(deploymentOf))].sort(), ['daily-production-inference', 'dataops-daily', 'earnings-daily', 'entity-identity-refresh', 'event-observations-daily', 'feature-build-daily', 'feature-event-observations-daily',
+  assert.deepEqual([...new Set(PIPELINE_KEYS.map(deploymentOf))].sort(), ['dataops-daily', 'earnings-daily', 'entity-identity-refresh', 'event-observations-daily', 'feature-build-daily', 'feature-event-observations-daily',
     'fundamentals-daily', 'fx-daily', 'listing-lifecycle-probe', 'macro-daily', 'market-daily', 'release-calendar-daily', 'trading-calendar-daily'])
 })
 
 test('the pipelines without a write check are the ones of the registry', () => {
   assert.deepEqual(NO_WRITE_CHECK, REGISTRY.filter(([, critical, proof]) => critical && !proof).map(([key]) => key))
-  // The inference is off on purpose, so nothing is asked of it.
-  assert.deepEqual([...WITHOUT_WRITE_CHECK, 'daily-production-inference'].sort(), REGISTRY.filter(([, , proof]) => !proof).map(([key]) => key).sort())
+  assert.deepEqual([...WITHOUT_WRITE_CHECK].sort(), REGISTRY.filter(([, , proof]) => !proof).map(([key]) => key).sort())
 })
 
 test('a flow has the name of its pipeline, unless several share it', () => {
@@ -79,11 +78,11 @@ test('the next step takes its values from the row and its parent', () => {
 test('a row that asks for nothing has no next step, and nothing to clear', () => {
   const running = { last_run: run({ state_type: 'RUNNING', state_name: 'Running', ended_at: null }) }, idle = pipeline('fx-daily', 'x').schedule as Row
   for (const [key, reason, overrides] of [['earnings-daily', 'run_in_progress', running], ['macro-daily', 'run_in_progress', { last_run: run({ state_type: 'PENDING' }) }], ['feature-build-daily', 'waiting_for_parent', { last_run: null }], ['fx-daily', 'run_returned_rows', {}],
-    ['listing-lifecycle-probe', 'output_not_verified', {}], ['daily-production-inference', 'disabled_on_purpose', { headline: 'NOT_DUE', schedule: { ...idle, live_state: 'inactive' } }]] as const) {
+    ['listing-lifecycle-probe', 'output_not_verified', {}], ['fx-daily', 'disabled_on_purpose', { headline: 'NOT_DUE', schedule: { ...idle, live_state: 'inactive' } }]] as const) {
     const read = answer([pipeline(key, reason, overrides)])
     assert.deepEqual([pipelineStep(read.pipelines[0], read, written), clearsWhen(read.pipelines[0], read, written.day)], [null, undefined], key)
   }
-  const read = answer([pipeline('daily-production-inference', 'disabled_on_purpose', { headline: 'NOT_DUE', last_run: null })])
+  const read = answer([pipeline('fx-daily', 'disabled_on_purpose', { headline: 'NOT_DUE', last_run: null })])
   assert.equal(statusOf(read.pipelines[0]).label, 'Not verified')
   assert.equal(pipelineStep(read.pipelines[0], read, written)?.pane, 'The registry says this pipeline is off, but its schedule is active.')
   assert.equal(clearsWhen(read.pipelines[0], read, written.day), 'The registry and the schedule agree')

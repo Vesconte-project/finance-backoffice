@@ -21,8 +21,6 @@ const PIPELINES = new Map<string, { name: string; effect: string }>([
   ['listing-lifecycle-probe', { name: 'Listing probe', effect: 'Paused listings may come back late' }],
   ['event-observations-daily', { name: 'Event pilot', effect: NOTHING }],
   ['feature-event-observations-daily', { name: 'Feature event pilot', effect: NOTHING }],
-  // C2 takes it out of the registry.
-  ['daily-production-inference', { name: 'Daily inference', effect: NOTHING }],
 ])
 export const PIPELINE_KEYS: readonly string[] = [...PIPELINES.keys()]
 
