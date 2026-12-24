@@ -91,7 +91,7 @@ export const OPERATIONS = {
   'access.audit': read('/v1/admin/access/audit', { query: { from: instant, to: instant, event: text(64), allowed: oneOf('none', 'writes', 'all'), denied: oneOf('administrators', 'all'),
     actor_kind: oneOf('human', 'agent', 'operator'), actor_user_id: uuid, actor_agent: text(), subject_user_id: uuid, role_key: text(64), permission: text(), cursor, limit: limit(200) } }),
   'access.roles': read('/v1/admin/access/roles'),
-  'accounts.list': read('/v1/admin/accounts', { query: { status: oneOf('active', 'suspended', 'closed'), type: oneOf('personal', 'organization'), cursor, limit: limit(100) } }),
+  'accounts.list': read('/v1/admin/accounts', { query: { status: oneOf('active', 'closing', 'suspended', 'closed'), type: oneOf('personal', 'organization'), cursor, limit: limit(100) } }),
   'accounts.detail': read('/v1/admin/accounts/{account_id}', { params: { account_id: required(uuid) } }),
   'usage.monthly': read('/v1/admin/usage/monthly', { query: { to_month: month, months: integer(1, 12) } }),
 
