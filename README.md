@@ -63,6 +63,9 @@ took their place, and has the five redirects that replace the old pages, not in 
 - A server page reads through `readState` in `lib/ops/read.ts`, which gives one closed state
   for each reading. `lib/answers/*` checks the answers that several pages use: free text of
   the backend stops there, and what was not read is never an empty list or a zero.
+- The backend says what a plan is called and who pays for it. No page compares or lists the names
+  of plans, so a new plan needs no change here. `tests/plan-names.test.ts` fails on a new name, and
+  says what it cannot see.
 - The other files of `lib/ops` hold the rules that several pages share, such as the health
   of a pipeline and the end of a ticker request. Pages read the runs of Prefect with
   `parseRuns`, never with `parsePrefectOverview`: the latter keeps the raw message of a run.
