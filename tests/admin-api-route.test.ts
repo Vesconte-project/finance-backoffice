@@ -80,6 +80,7 @@ const TARGETS: Record<OperationId, string> = {
   'data-control.coverage': 'GET /v1/admin/data-control/coverage',
   'data-control.domains': 'GET /v1/admin/data-control/domains',
   'data-control.quality': 'GET /v1/admin/data-control/quality',
+  'data-control.sources': 'GET /v1/admin/data-control/sources',
   'data-ops.coverage': 'GET /v1/admin/analyst/data-ops/coverage?domain=market&entity_key=SPY',
   'data-ops.jobs.list': 'GET /v1/admin/analyst/data-ops/rebuild-jobs',
   'data-ops.jobs.detail': 'GET /v1/admin/analyst/data-ops/rebuild-jobs/job-1',

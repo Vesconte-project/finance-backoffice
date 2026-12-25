@@ -10,7 +10,7 @@ export const STATUSES = [
 export type Status = (typeof STATUSES)[number]
 
 /** Facts without a mark. None of them says that the data is good. */
-export const NORMAL_LABELS = ['Completed', 'Wrote rows', 'Off', 'None'] as const
+export const NORMAL_LABELS = ['Completed', 'Wrote rows', 'Off', 'None', 'Free'] as const
 
 export type NormalLabel = (typeof NORMAL_LABELS)[number]
 
