@@ -76,7 +76,7 @@ test('the navigation is the closed list of the plan', () => {
   expect(NAVIGATION.map(group => `${group.label}: ${group.entries.map(entry => entry.href).join(' ')}`)).toEqual([
     'Home: /',
     'Universe: /universe /universe/requests /universe/onboarding',
-    'Data: /data /data/entities /data/atlas /data/jobs',
+    'Data: /data /data/sources /data/entities /data/atlas /data/jobs',
     'Operations: /operations /operations/runs /operations/system',
     'Customers: /customers /customers/usage',
     'Access: /access/audit /access/admins /access/private',
@@ -166,6 +166,7 @@ test('every permission that opens a page belongs to an operation', () => {
   expect(opened('GET /v1/admin/analyst/entity-layer/tail')).toEqual(['/data/entities'])
   expect(opened('GET /v1/admin/analyst/entity-layer/summary')).toEqual([])
   expect(opened('GET /v1/admin/data-control/quality')).toEqual(['/data'])
+  expect(opened('GET /v1/admin/data-control/sources')).toEqual(['/data/sources'])
   expect(opened('GET /v1/admin/ops/prefect/overview')).toEqual(['/operations/runs', '/operations/system'])
 })
 
