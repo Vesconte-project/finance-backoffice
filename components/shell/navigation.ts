@@ -39,6 +39,7 @@ export const NAVIGATION: readonly NavigationGroup[] = [
   ] },
   { label: 'Data', icon: 'data', tab: true, entries: [
     { label: 'Domains', href: '/data', opensWith: ['GET /v1/admin/data-control/domains', 'GET /v1/admin/data-control/quality'] },
+    { label: 'Sources', href: '/data/sources', opensWith: ['GET /v1/admin/data-control/sources'] },
     { label: 'Entities', href: '/data/entities', opensWith: ['GET /v1/admin/analyst/entity-layer/tail', 'GET /v1/admin/analyst/entity-layer/entities'] },
     { label: 'Atlas', href: '/data/atlas', opensWith: ['GET /v1/admin/relationship-map/source-health', 'GET /v1/admin/analyst/relationship-map/coverage'] },
     { label: 'Repair jobs', href: '/data/jobs', objects: '/data/jobs', problem: 'failed', period: 'in 8 days', opensWith: ['GET /v1/admin/analyst/data-ops/rebuild-jobs'] },

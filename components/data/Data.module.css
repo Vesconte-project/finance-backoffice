@@ -95,6 +95,20 @@
   color: var(--text-muted);
 }
 
+.replacements {
+  display: grid;
+  gap: 14px;
+}
+
+.late {
+  font-weight: 500;
+}
+
+.detail {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
 .mono {
   color: var(--text-small);
   font: 400 12px/18px var(--font-mono);

@@ -87,6 +87,10 @@ The `/data` page reads these operations. Each one has its own state on the page:
 - `GET /v1/admin/data-control/coverage`
 - `GET /v1/admin/analyst/data-ops/duplicates`, only after a click
 
+`/data/sources` reads `GET /v1/admin/data-control/sources`. Its names and sentences are the
+register's, which finance-data-ops writes: never copy one into the code or into a test. A part
+that was not read says so, and never makes a kind of data missing or a use of it allowed.
+
 `/data/entities` reads `GET /v1/admin/analyst/entity-layer/*` and `/data/atlas` reads the
 weekly map. `/data/jobs` and `/data/jobs/[id]` read
 `GET /v1/admin/analyst/data-ops/rebuild-jobs`. A repair is only offered as a dry run, by the

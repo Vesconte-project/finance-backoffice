@@ -23,7 +23,7 @@ const EXCHANGES = new Map([
   ['XNYS', 'NYSE'], ['XASE', 'NYSE American'], ['ARCX', 'NYSE Arca'], ['BATS', 'Cboe BZX'], ['XNAS', 'Nasdaq'], ['XNGS', 'Nasdaq'], ['XNMS', 'Nasdaq'], ['XNCM', 'Nasdaq'],
   ['XPAR', 'Paris'], ['XAMS', 'Amsterdam'], ['XLIS', 'Lisbon'], ['XLON', 'London'], ['XETR', 'Xetra'], ['XCSE', 'Copenhagen'], ['XMIL', 'Milan'], ['XSWX', 'SIX Swiss'],
   ['XASX', 'Australia'], ['XHKG', 'Hong Kong'], ['XTKS', 'Tokyo'], ['XSHG', 'Shanghai'], ['XSHE', 'Shenzhen'], ['XNSE', 'NSE India'], ['XBOM', 'BSE India'],
-  ['XKRX', 'Korea'], ['XKOS', 'Kosdaq'], ['XTAI', 'Taiwan'], ['XTAE', 'Tel Aviv'], ['BVMF', 'São Paulo'], ['XTSE', 'Toronto'],
+  ['XKRX', 'Korea'], ['XKOS', 'Kosdaq'], ['XTAI', 'Taiwan'], ['ROCO', 'Taipei Exchange'], ['XTAE', 'Tel Aviv'], ['BVMF', 'São Paulo'], ['XTSE', 'Toronto'],
 ])
 export function exchangeName({ mic, exchange }: { mic: string | null; exchange: string | null }): Name | null {
   if (mic) return named(EXCHANGES, mic)
