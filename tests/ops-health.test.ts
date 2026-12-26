@@ -334,7 +334,7 @@ test('the severity order is the one of the specification, then weight, age and k
 test('a data date that is missing is not one that is not measured', () => {
   const mark = (status: string, value: string | null): Proof[] => [{ source: 'watermarks', kind: 'watermark_date', status, value }]
   const show = (key: string, freshness_reason: string, evidence: Proof[]) => dataDate({ key, freshness_reason, evidence }).show
-  assert.equal(show('fx-daily', 'no_watermark', []), 'Not measured')
-  for (const [key, reason, evidence] of [['market-daily.eu', 'no_watermark', mark('missing', null)], ['market-daily.eu', 'no_watermark', []], ['market-daily.us', 'source_unavailable', []], ['fx-daily', 'new_reason', []], ['fx-daily', 'no_watermark', mark('missing', null)]] as const) assert.equal(show(key, reason, [...evidence]), 'Not known', key + reason)
+  assert.equal(show('release-calendar-daily', 'no_watermark', []), 'Not measured')
+  for (const [key, reason, evidence] of [['market-daily.eu', 'no_watermark', mark('missing', null)], ['market-daily.eu', 'no_watermark', []], ['market-daily.us', 'source_unavailable', []], ['release-calendar-daily', 'new_reason', []], ['release-calendar-daily', 'no_watermark', mark('missing', null)]] as const) assert.equal(show(key, reason, [...evidence]), 'Not known', key + reason)
   assert.equal(show('macro-daily', 'deadline_undecided', mark('ok', '2026-12-18')), '2026-12-18')
 })
