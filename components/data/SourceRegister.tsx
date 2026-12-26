@@ -48,7 +48,8 @@ function NewestDay({ newest, now }: { newest: Newest | null; now: string }) {
   }
 }
 
-const sinceText = ({ partialDate }: Newest, now: string) => partialDate ? `, since ${dayText(now)(partialDate)}` : ''
+// The day is of the last good figure, and never of when figures began to be missing.
+const dataToText = ({ date, partialDate }: Newest, now: string) => partialDate && partialDate !== date ? `, data to ${dayText(now)(partialDate)}` : ''
 
 const columnsOf = (kinds: readonly DataKind[], { named, now }: Context): Column<DataKind>[] => [
   { key: 'data', label: 'Data', strong: true, wrap: true, phone: 'title', render: kind => { const detail = kindDetail(kind, kinds); return <>{kind.name}{detail ? <span className={styles.detail}> {detail}</span> : null}</> } },
@@ -61,7 +62,7 @@ const columnsOf = (kinds: readonly DataKind[], { named, now }: Context): Column<
       <span className={styles.facts}>
         <NewestDay newest={newest} now={now} />
         {late ? <span className={styles.late}> {late} late</span> : null}
-        {read?.partial ? <span className={styles.late}> {read.partial} partial{sinceText(read, now)}</span> : null}
+        {read?.partial ? <span className={styles.late}> {read.partial} partial{dataToText(read, now)}</span> : null}
       </span>
     )
   } },
@@ -125,7 +126,7 @@ function KindPanel({ kind, named, now }: Context & { kind: DataKind }) {
             { label: 'Last checked', value: <Timestamp value={newest.checkedAt} format="datetime" now={now} missing="not_recorded" /> },
             ...(oldest === undefined ? [] : [{ label: 'Oldest check', value: <Timestamp value={oldest} format="datetime" now={now} missing="not_recorded" /> }]),
             { label: 'Late', value: ofLines(newest.late, newest.lines) },
-            ...(partial === undefined ? [] : [{ label: 'Partial', value: partial && `${partial}${sinceText(newest!, now)}` }]),
+            ...(partial === undefined ? [] : [{ label: 'Partial', value: partial && `${partial}${dataToText(newest!, now)}` }]),
           ] : []),
         ]} />
       </PanelSection>

@@ -8,7 +8,7 @@ import type { StatusView } from '../ui/status'
 // Undefined: the backend does not send it yet. Null: not known.
 export type Newest = {
   status: string; date: string | null; checkedAt: string | null; oldestCheckedAt?: string | null; lines: number | null; late: number | null
-  // Not late, with some of the data missing since `partialDate`.
+  // Not late, with some of the data missing. `partialDate`: the oldest day among their last good figures, null when one of them has none.
   partial?: number | null; partialDate?: string | null
 }
 export type Right = { status: string; display: string | null; storage: string | null; models: string | null; evidence: string | null; checkedOn: string | null }

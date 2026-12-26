@@ -103,10 +103,14 @@ test('a group of economic series says how many are late, and claims nothing that
   expect(section('Data')).not.toContain('Markets')
 })
 
-test('a line with some of its data missing says how much, and since when', async () => {
+test('a line with some of its data missing says how much, and to which day its data goes when that is not the newest', async () => {
   await showRow({ newest: newest({ late: 1, partial: 2, partial_date: '2026-12-20' }) })
-  expect(cells('Kind one')[4]).toBe('Newest Dec 24 1 of 4 late 2 partial, since Dec 20')
-  expect(section('Data')).toMatch(/Late1 of 4Partial2 of 4, since Dec 20$/)
+  expect(cells('Kind one')[4]).toBe('Newest Dec 24 1 of 4 late 2 partial, data to Dec 20')
+  expect(section('Data')).toMatch(/Late1 of 4Partial2 of 4, data to Dec 20$/)
+  cleanup()
+  await showRow({ newest: newest({ partial: 1, partial_date: '2026-12-24' }) })
+  expect(cells('Kind one')[4]).toBe('Newest Dec 24 1 partial')
+  expect(section('Data')).toMatch(/Partial1 of 4$/)
   cleanup()
   // One of them has no day, so the oldest is not known.
   await showRow({ newest: newest({ partial: 2, partial_date: null }) })
