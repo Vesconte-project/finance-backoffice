@@ -1,11 +1,16 @@
-import { code, count, day, flag, instant, list, MalformedAnswer, nullable, oneOf, row, text, type Reader } from '../answers/shape'
+import { code, count, day, flag, instant, list, MalformedAnswer, nullable, oneOf, optional, row, text, type Reader } from '../answers/shape'
 import { exchangeName } from '../ops/names'
 import type { StatusView } from '../ui/status'
 
 // GET /v1/admin/data-control/sources. It answers 200 also when a part of it was not read: `parts`
 // says which. The names and the sentences are the ones of the register, never of this app.
 
-export type Newest = { status: string; date: string | null; checkedAt: string | null; lines: number | null; late: number | null }
+// Undefined: the backend does not send it yet. Null: not known.
+export type Newest = {
+  status: string; date: string | null; checkedAt: string | null; oldestCheckedAt?: string | null; lines: number | null; late: number | null
+  // Not late, with some of the data missing since `partialDate`.
+  partial?: number | null; partialDate?: string | null
+}
 export type Right = { status: string; display: string | null; storage: string | null; models: string | null; evidence: string | null; checkedOn: string | null }
 export type DataSource = { id: string; name: string; url: string | null; cost: string; lastResort: boolean; endedOn: string | null; right: Right }
 export type DataKind = {
@@ -34,7 +39,13 @@ export type SourceRegister = {
   generatedAt: string
   parts: Record<PartKey, PartState>
   // Null when nothing else can be said: the register was not read, or has no row.
-  register: { rows: DataKind[]; sources: DataSource[]; summary: { free: number; lastResort: number; missing: number } | null } | null
+  register: {
+    rows: DataKind[]; sources: DataSource[]
+    // Ids of the lines that could not be read. They are not in `rows`.
+    unreadLines: string[]
+    // `attention`: with a line that is late, partial or never recorded. Undefined and null as in Newest.
+    summary: { free: number; lastResort: number; missing: number; attention?: number | null } | null
+  } | null
   // Why there is no `register`.
   registerState: PartState
 }
@@ -43,7 +54,10 @@ const PARTS: readonly PartKey[] = ['rights', 'freshness', 'series']
 
 const readNewest: Reader<Newest> = value => {
   const item = row(value)
-  return { status: code(item.status), date: nullable(day)(item.date), checkedAt: nullable(instant)(item.checked_at), lines: nullable(count)(item.lines), late: nullable(count)(item.late) }
+  return {
+    status: code(item.status), date: nullable(day)(item.date), checkedAt: nullable(instant)(item.checked_at), oldestCheckedAt: optional(nullable(instant))(item.oldest_checked_at),
+    lines: nullable(count)(item.lines), late: nullable(count)(item.late), partial: optional(nullable(count))(item.partial), partialDate: optional(nullable(day))(item.partial_date),
+  }
 }
 
 const readRight: Reader<Right> = value => {
@@ -81,8 +95,8 @@ export function parseSources(payload: unknown): SourceRegister {
     parts: Object.fromEntries(PARTS.map(key => [key, stateOf(key)])) as Record<PartKey, PartState>,
     registerState,
     register: registerState !== 'read' ? null : {
-      rows: list(readKind)(answer.rows), sources: list(readSource)(answer.sources),
-      summary: nullable(value => { const summary = row(value); return { free: count(summary.free), lastResort: count(summary.last_resort), missing: count(summary.missing) } })(answer.summary),
+      rows: list(readKind)(answer.rows), sources: list(readSource)(answer.sources), unreadLines: optional(list(text))(answer.unread_lines) ?? [],
+      summary: nullable(value => { const summary = row(value); return { free: count(summary.free), lastResort: count(summary.last_resort), missing: count(summary.missing), attention: optional(nullable(count))(summary.attention) } })(answer.summary),
     },
   }
 }
@@ -123,4 +137,16 @@ export function kindDetail(kind: DataKind, kinds: readonly DataKind[]): string |
 }
 
 /** Null: not known. */
-export const lateText = ({ lines, late }: Pick<Newest, 'lines' | 'late'>): string | null => lines === null || late === null ? null : `${late === 0 ? 'None' : late} of ${lines}`
+export const ofLines = (some: number | null, lines: number | null): string | null => lines === null || some === null ? null : `${some === 0 ? 'None' : some} of ${lines}`
+
+const minuteOf = (instant: string | null) => instant === null ? null : Math.floor(Date.parse(instant) / 60_000)
+/** Undefined: nothing to add to the last check, which the page writes to the minute. */
+export const oldestCheck = ({ checkedAt, oldestCheckedAt }: Newest): string | null | undefined =>
+  oldestCheckedAt === undefined || minuteOf(oldestCheckedAt) === minuteOf(checkedAt) ? undefined : oldestCheckedAt
+
+/** After the counts of the top line. A count that is not known is not zero. */
+export function attentionText(attention: number | null | undefined): string {
+  if (attention === undefined) return ''
+  if (attention === null) return ' How many need attention is not known.'
+  return attention === 0 ? ' None needs attention.' : ` ${attention} ${attention === 1 ? 'needs' : 'need'} attention.`
+}

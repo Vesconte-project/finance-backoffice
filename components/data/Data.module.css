@@ -122,6 +122,14 @@
   vertical-align: middle;
 }
 
+.facts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  vertical-align: middle;
+}
+
 .lines {
   display: grid;
   justify-items: start;

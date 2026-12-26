@@ -103,6 +103,78 @@ test('a group of economic series says how many are late, and claims nothing that
   expect(section('Data')).not.toContain('Markets')
 })
 
+test('a line with some of its data missing says how much, and since when', async () => {
+  await showRow({ newest: newest({ late: 1, partial: 2, partial_date: '2026-12-20' }) })
+  expect(cells('Kind one')[4]).toBe('Newest Dec 24 1 of 4 late 2 partial, since Dec 20')
+  expect(section('Data')).toMatch(/Late1 of 4Partial2 of 4, since Dec 20$/)
+  cleanup()
+  // One of them has no day, so the oldest is not known.
+  await showRow({ newest: newest({ partial: 2, partial_date: null }) })
+  expect(cells('Kind one')[4]).toBe('Newest Dec 24 2 partial')
+  expect(section('Data')).toMatch(/LateNone of 4Partial2 of 4$/)
+})
+
+test('no partial line is none, and a count that is not known is not zero', async () => {
+  await showRow({ newest: newest({ partial: 0, partial_date: null }) })
+  expect(cells('Kind one')[4]).toBe('Newest Dec 24')
+  expect(section('Data')).toMatch(/PartialNone of 4$/)
+  cleanup()
+  await showRow({ newest: newest({ partial: null, partial_date: null }) })
+  expect(cells('Kind one')[4]).toBe('Newest Dec 24')
+  expect(section('Data')).toMatch(/PartialNot known$/)
+})
+
+test('the oldest check is said when it is not the last one', async () => {
+  const checks = async (oldest_checked_at: string | null, checked_at: string | null = '2026-12-24T23:41:07Z') => { cleanup(); await showRow({ newest: newest({ checked_at, oldest_checked_at }) }); return /Last checked(.*)Late/.exec(section('Data')!)![1] }
+  expect(await checks('2026-12-22T06:15:00Z')).toBe('Dec 24, 23:41Oldest checkDec 22, 06:15')
+  // Seconds apart, the page would write the same twice.
+  expect(await checks('2026-12-24T23:41:02Z')).toBe('Dec 24, 23:41')
+  expect(await checks(null)).toBe('Dec 24, 23:41Oldest checkNot recorded')
+  expect(await checks(null, null)).toBe('Not recorded')
+})
+
+test.each([
+  [5, '1 missing. 5 need attention. The last resort'], [1, '1 missing. 1 needs attention. The last resort'], [0, '1 missing. None needs attention. The last resort'],
+  [null, '1 missing. How many need attention is not known. The last resort'], [undefined, '1 missing. The last resort'],
+])('with %s kinds that need attention the top line says it', async (attention, words) => {
+  serve(answer({ summary: { free: 2, last_resort: 1, missing: 1, attention } }))
+  await show()
+  expect(page()).toContain(words)
+})
+
+test('lines of the register that could not be read are named, and nothing is counted', async () => {
+  serve(answer({ summary: null, rows: [free, series], unread_lines: ['dividends', 'splits'] }))
+  await show()
+  expect(page()).toContain('These lines could not be read: dividends, splits. They are not in this list, so nothing is counted.')
+  expect(screen.getAllByRole('radio').map(option => option.textContent)).toEqual(['All, count not known', 'Last resort, count not known', 'Missing, count not known'])
+  expect(page()).not.toMatch(/kinds of data:/)
+  expect(screen.getAllByRole('rowheader')).toHaveLength(2)
+  cleanup()
+  serve(answer({ summary: null, unread_lines: ['dividends'] }))
+  await show()
+  expect(page()).toContain('This line could not be read: dividends. It is not in this list, so nothing is counted.')
+  cleanup()
+  serve(answer({ unread_lines: [] }))
+  await show()
+  expect(page()).not.toContain('could not be read')
+})
+
+test('an answer without the newer fields claims nothing about them', async () => {
+  await show()
+  expect(await open('Kind last')).not.toMatch(/partial|oldest/i)
+  expect(page()).not.toMatch(/attention|could not be read/)
+})
+
+test.each<[string, Sample]>([
+  ['a count of partial lines', { rows: [row('one', { newest: newest({ partial: -1 }) })] }], ['a day of the partial lines', { rows: [row('one', { newest: newest({ partial: 1, partial_date: 'yesterday' }) })] }],
+  ['an oldest check', { rows: [row('one', { newest: newest({ oldest_checked_at: '2026-12-24' }) })] }], ['a count that needs attention', { summary: { free: 1, last_resort: 0, missing: 0, attention: '1' } }],
+  ['a list of lines not read', { unread_lines: null }], ['a line not read', { unread_lines: [7] }],
+])('%s in another format makes the answer unreadable', async (_name, fields) => {
+  serve(answer(fields))
+  await show()
+  expect(page()).toContain('The answer could not be read')
+})
+
 test('the panel says what a line feeds, on which terms, and what could take its place', async () => {
   await show()
   const text = await open('Kind last')
