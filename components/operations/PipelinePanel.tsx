@@ -150,7 +150,7 @@ function ScheduleSection({ row, now }: Pick<PanelProps, 'row' | 'now'>) {
   const { kind, times_utc: times, weekdays, live_state, matches_registry: matches } = row.schedule, live = liveState(live_state)
   const hours = kind === 'cron' ? [
     { label: 'Hours, UTC', value: times.join(', '), mono: true }, { label: 'Days', value: weekdaysText(weekdays) },
-    { label: 'In Prefect', value: live && <span>{live}{matches === false ? ', Prefect has other hours' : null}</span> },
+    { label: 'In Prefect', value: live && <span>{live}{live_state === 'active' && matches === false ? ', Prefect has other hours' : null}</span> },
     ...(matches === null ? [{ label: 'Same hours', value: null }] : []),
   ] : []
   return (

@@ -9,7 +9,7 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
 import Unread from '@/components/ui/Unread'
 import type { Column } from '@/components/ui/table-view'
-import { kindDetail, lateText, marketsText, standingView, termName, type DataKind, type DataSource, type Newest, type PartKey, type Right, type SourceRegister as Register } from '@/lib/data/sources'
+import { attentionText, kindDetail, marketsText, ofLines, oldestCheck, standingView, termName, type DataKind, type DataSource, type Newest, type PartKey, type Right, type SourceRegister as Register } from '@/lib/data/sources'
 import { dayText } from '@/lib/data/names'
 import type { ReadState } from '@/lib/ops/read'
 import type { FilterSpec } from '@/lib/ui/filters'
@@ -48,14 +48,23 @@ function NewestDay({ newest, now }: { newest: Newest | null; now: string }) {
   }
 }
 
+// The day is of the last good figure, and never of when figures began to be missing.
+const dataToText = ({ date, partialDate }: Newest, now: string) => partialDate && partialDate !== date ? `, data to ${dayText(now)(partialDate)}` : ''
+
 const columnsOf = (kinds: readonly DataKind[], { named, now }: Context): Column<DataKind>[] => [
   { key: 'data', label: 'Data', strong: true, wrap: true, phone: 'title', render: kind => { const detail = kindDetail(kind, kinds); return <>{kind.name}{detail ? <span className={styles.detail}> {detail}</span> : null}</> } },
   { key: 'source', label: 'Source today', wrap: true, phone: 'start', phoneLabel: '', render: kind => <Sources kind={kind} named={named} /> },
   { key: 'standing', label: 'Standing', width: 120, phone: 'badge', render: ({ standing }) => <StatusBadge {...standingView(standing)} /> },
   { key: 'since', label: 'Since', width: 116, hideBelow: 720, phone: 'hidden', render: kind => <Since kind={kind} now={now} /> },
-  { key: 'newest', label: 'Newest data', width: 190, phone: 'start', phoneLabel: 'Newest', render: ({ newest }) => {
-    const late = newest?.status === 'ok' && newest.late ? lateText(newest) : null
-    return <span className={styles.inline}><NewestDay newest={newest} now={now} />{late ? <span className={styles.late}> {late} late</span> : null}</span>
+  { key: 'newest', label: 'Newest data', width: 190, wrap: true, phone: 'start', phoneLabel: 'Newest', render: ({ newest }) => {
+    const read = newest?.status === 'ok' ? newest : null, late = read?.late ? ofLines(read.late, read.lines) : null
+    return (
+      <span className={styles.facts}>
+        <NewestDay newest={newest} now={now} />
+        {late ? <span className={styles.late}> {late} late</span> : null}
+        {read?.partial ? <span className={styles.late}> {read.partial} partial{dataToText(read, now)}</span> : null}
+      </span>
+    )
   } },
 ]
 
@@ -66,11 +75,12 @@ const PARTS: Record<PartKey, { failed: string; rest: string; empty: string }> = 
 }
 
 function Notices({ parts, register }: { parts: Register['parts']; register: NonNullable<Register['register']> }) {
-  const { summary, sources } = register, last = sources.filter(({ lastResort }) => lastResort).map(({ name }) => name)
+  const { summary, sources, unreadLines } = register, one = unreadLines.length === 1, last = sources.filter(({ lastResort }) => lastResort).map(({ name }) => name)
   const total = summary ? summary.free + summary.lastResort + summary.missing : 0
   return (
     <>
-      {summary ? <PromptPanel size="line" tone="empty" title={`${total} ${total === 1 ? 'kind' : 'kinds'} of data: ${summary.free} free, ${summary.lastResort} on the last resort, ${summary.missing} missing.`} description={last.length > 0 ? `The last resort is ${last.join(', ')}.` : undefined} /> : null}
+      {summary ? <PromptPanel size="line" tone="empty" title={`${total} ${total === 1 ? 'kind' : 'kinds'} of data: ${summary.free} free, ${summary.lastResort} on the last resort, ${summary.missing} missing.${attentionText(summary.attention)}`} description={last.length > 0 ? `The last resort is ${last.join(', ')}.` : undefined} /> : null}
+      {unreadLines.length > 0 ? <PromptPanel size="line" tone="warning" title={`${one ? 'This line' : 'These lines'} could not be read: ${unreadLines.join(', ')}.`} description={`${one ? 'It is' : 'They are'} not in this list, so nothing is counted.`} /> : null}
       {(Object.keys(PARTS) as PartKey[]).map(key => parts[key] === 'read' ? null
         : <PromptPanel key={key} size="line" tone="warning" title={parts[key] === 'empty' ? PARTS[key].empty : PARTS[key].failed} description={parts[key] === 'empty' ? undefined : PARTS[key].rest} />)}
     </>
@@ -102,7 +112,8 @@ export default function SourceRegister({ reading, actions, now }: { reading: Rea
 
 function KindPanel({ kind, named, now }: Context & { kind: DataKind }) {
   const { origin, name, fields, standing, sources, how, next, newest, feedsSite, feedsModels, candidates, noneKnown } = kind
-  const inRegister = origin === 'register'
+  const inRegister = origin === 'register', oldest = newest ? oldestCheck(newest) : undefined
+  const partial = newest?.partial === undefined ? undefined : ofLines(newest.partial, newest.lines)
   const feeds = (value: string | null) => value ?? (inRegister ? <QuietFact fact="None" /> : null)
   return (
     <SidePanel title={name} status={standingView(standing)}>
@@ -112,7 +123,10 @@ function KindPanel({ kind, named, now }: Context & { kind: DataKind }) {
           ...(inRegister ? [{ label: 'Markets', value: marketsText(kind) ?? 'All, except those with a line of their own' }] : []),
           { label: 'Newest', value: <NewestDay newest={newest} now={now} /> },
           ...(newest?.status === 'ok' ? [
-            { label: 'Last checked', value: <Timestamp value={newest.checkedAt} format="datetime" now={now} missing="not_recorded" /> }, { label: 'Late', value: lateText(newest) },
+            { label: 'Last checked', value: <Timestamp value={newest.checkedAt} format="datetime" now={now} missing="not_recorded" /> },
+            ...(oldest === undefined ? [] : [{ label: 'Oldest check', value: <Timestamp value={oldest} format="datetime" now={now} missing="not_recorded" /> }]),
+            { label: 'Late', value: ofLines(newest.late, newest.lines) },
+            ...(partial === undefined ? [] : [{ label: 'Partial', value: partial && `${partial}${dataToText(newest!, now)}` }]),
           ] : []),
         ]} />
       </PanelSection>
