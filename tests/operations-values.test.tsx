@@ -22,7 +22,7 @@ test('the age of a restore is the distance between the two dates', () => {
 })
 
 test('a run that ended is measured to its end, and one still going to now', () => {
-  const row = (state_type: string, reason: string, ended_at: string | null) => ({ key: 'fx-daily', critical: true, headline: 'UNKNOWN', reason, evidence: [], schedule: { live_state: 'active' }, last_run: { state_type, state_name: null, started_at: '2026-12-22T08:00:00Z', ended_at } }) as unknown as PipelineRow
+  const row = (state_type: string, reason: string, ended_at: string | null) => ({ key: 'release-calendar-daily', critical: true, headline: 'UNKNOWN', reason, evidence: [], schedule: { live_state: 'active' }, last_run: { state_type, state_name: null, started_at: '2026-12-22T08:00:00Z', ended_at } }) as unknown as PipelineRow
   const last = (...values: Parameters<typeof row>) => text(<LastRun row={row(...values)} now={NOW} />)
   assert.match(last('COMPLETED', 'run_returned_rows', '2026-12-22T08:21:00Z'), /21 min$/)
   assert.match(last('RUNNING', 'run_in_progress', null), /1 h 2 min so far$/)

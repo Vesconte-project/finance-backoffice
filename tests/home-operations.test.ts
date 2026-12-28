@@ -19,7 +19,7 @@ import type { ReadState } from '../lib/ops/read'
 type Json = Record<string, unknown>
 const NOW = '2026-12-22T09:02:00Z' // Tuesday
 const SENTINEL = 'SENTINEL-FREE-TEXT'
-const NOT_CRITICAL = ['entity-identity-refresh', 'listing-lifecycle-probe', 'event-observations-daily', 'feature-event-observations-daily']
+const NOT_CRITICAL = ['source-files-daily', 'entity-identity-refresh', 'listing-lifecycle-probe', 'event-observations-daily', 'feature-event-observations-daily']
 
 const run = (overrides: Json = {}): Json => ({
   id: '3f0c2b1a-5d4e-4f60-8a7b-9c0d1e2f3a4b', state_type: 'COMPLETED', state_name: 'Completed', expected_start_at: '2026-12-21T18:00:00Z', started_at: '2026-12-21T18:00:00Z', ended_at: '2026-12-21T18:21:00Z',
@@ -58,7 +58,7 @@ function hostPayload({ sections = {}, ...overrides }: Json = {}): Json {
 const now = new Date(NOW)
 const ok = <T>(data: T): ReadState<T> => ({ state: 'ok', data })
 const problems = (rows: Json[], overrides: Json = {}) => homeProblems(answer(rows, overrides), now)
-const quiet = pipeline('fx-daily', 'run_returned_rows')
+const quiet = pipeline('release-calendar-daily', 'run_returned_rows')
 
 test('a failure says its effect, since when, whose it is and what clears it', () => {
   const [item] = problems([pipeline('dataops-daily', 'run_failed', FAILED), quiet])
@@ -78,20 +78,20 @@ test('a run that was not seen follows the pipeline that starts it', () => {
 })
 
 test('what no field gives is not known, and an empty field was not recorded', () => {
-  const [inactive] = problems([pipeline('fx-daily', 'schedule_not_active', { last_run: null })])
+  const [inactive] = problems([pipeline('release-calendar-daily', 'schedule_not_active', { last_run: null })])
   assert.deepEqual([inactive.since, inactive.elapsed, inactive.text], [{ at: null, served: false }, null, ', its schedule is not active'])
-  const [failed] = problems([pipeline('fx-daily', 'run_failed', { headline: 'FAILED', last_run: failedRun({ ended_at: null }) })])
+  const [failed] = problems([pipeline('release-calendar-daily', 'run_failed', { headline: 'FAILED', last_run: failedRun({ ended_at: null }) })])
   assert.deepEqual([failed.since, failed.failure, failed.text], [{ at: null, served: true }, 'failed', ''])
 })
 
 test('the alarms of the host stand first and a host that was not read stands last', () => {
-  const rows = [pipeline('fx-daily', 'run_failed', FAILED)]
+  const rows = [pipeline('release-calendar-daily', 'run_failed', FAILED)]
   const alarms = problems(rows, { host_alarms: [alarm('suspected'), alarm('confirmed'), alarm('confirmed', { pending: true })] })
   assert.deepEqual(alarms.map(({ effect, mark, owner, elapsed }) => [effect, mark, owner, elapsed]), [
-    ['A run is stuck, pipeline not named', 'stuck', 'infra', 'seen 5 min ago'], ['A run may be stuck', 'stuck_suspected', 'infra', 'seen 5 min ago'], ['Converted figures may use an older rate', 'failed', 'data-ops', '9 h 30 min']])
+    ['A run is stuck, pipeline not named', 'stuck', 'infra', 'seen 5 min ago'], ['A run may be stuck', 'stuck_suspected', 'infra', 'seen 5 min ago'], ['The economic calendar may be out of date', 'failed', 'data-ops', '9 h 30 min']])
   assert.deepEqual([alarms[0].step, alarms[0].clearsWhen], [{ label: 'See running runs', href: '/operations/runs?state=running' }, 'The host monitor reports OK'])
   const unread = problems(rows, { sources: sources({ host_monitor: { status: 'unavailable', observed_at: '2026-12-22T08:30:00Z' } }) })
-  assert.deepEqual(unread.map(({ effect }) => effect), ['Converted figures may use an older rate', 'Stuck runs are not checked'])
+  assert.deepEqual(unread.map(({ effect }) => effect), ['The economic calendar may be out of date', 'Stuck runs are not checked'])
   assert.deepEqual([unread[1].text, unread[1].since], ['could not be read, last read 08:30', { at: null, served: false }])
 })
 
@@ -105,7 +105,7 @@ test('a summary that nothing explains is an item, never an empty list', () => {
 
 test('without Prefect there is one item with the number of pipelines', () => {
   const unread = (key: string) => pipeline(key, 'run_source_unavailable', { last_run: null })
-  const items = problems([unread('fx-daily'), unread('macro-daily'), unread('event-observations-daily'), pipeline('fundamentals-daily', 'run_failed', FAILED)])
+  const items = problems([unread('release-calendar-daily'), unread('macro-daily'), unread('event-observations-daily'), pipeline('fundamentals-daily', 'run_failed', FAILED)])
   assert.deepEqual(items.map(({ effect, text }) => [effect, text]), [['New statements and ratios may be missing', 'after 22 min'], ['Pipelines could not be checked', 'did not answer for 3 pipelines']])
   assert.deepEqual(items[1].step, { label: 'Read again', href: null })
 })
@@ -113,7 +113,7 @@ test('without Prefect there is one item with the number of pipelines', () => {
 test('the parts leave the zeros out and add up with the title', () => {
   const data = answer([quiet, pipeline('dataops-daily', 'run_failed', FAILED), pipeline('event-observations-daily', 'run_cancelled'), pipeline('macro-daily', 'waiting_for_parent')])
   assert.deepEqual(homeParts(data), ['1 ran, freshness not proven', '1 running or waiting', '1 other not verified'])
-  assert.deepEqual(homeParts(answer([pipeline('fx-daily', 'run_source_unavailable', { last_run: null }), pipeline('macro-daily', 'run_source_unavailable', { last_run: null, critical: false }), pipeline('event-observations-daily', 'disabled_on_purpose', { headline: 'NOT_DUE', last_run: null, schedule: { live_state: 'inactive' } })])), ['1 off'])
+  assert.deepEqual(homeParts(answer([pipeline('release-calendar-daily', 'run_source_unavailable', { last_run: null }), pipeline('macro-daily', 'run_source_unavailable', { last_run: null, critical: false }), pipeline('event-observations-daily', 'disabled_on_purpose', { headline: 'NOT_DUE', last_run: null, schedule: { live_state: 'inactive' } })])), ['1 off'])
   assert.equal(headline(data.pipelines, data).total, 4)
 })
 
@@ -122,7 +122,7 @@ test('the night begins at 18:00, and a new one only after three hours', () => {
   assert.deepEqual([NOW, '2026-12-22T18:00:00Z', '2026-12-22T20:59:00Z', '2026-12-22T21:00:00Z'].map(from), ['2026-12-21T18:00:00.000Z', '2026-12-21T18:00:00.000Z', '2026-12-21T18:00:00.000Z', '2026-12-22T18:00:00.000Z'])
 })
 
-const drawn = (reason: string, overrides: Json = {}, key = 'fx-daily') => { const { state, word } = nightRun(answer([pipeline(key, reason, overrides)]).pipelines[0]); return word ? `${state}: ${word}` : state }
+const drawn = (reason: string, overrides: Json = {}, key = 'release-calendar-daily') => { const { state, word } = nightRun(answer([pipeline(key, reason, overrides)]).pipelines[0]); return word ? `${state}: ${word}` : state }
 test('only a run with an hour is drawn, and the rest is a word', () => {
   const open = (state_type: string, overrides: Json = {}) => ({ last_run: run({ state_type, state_name: state_type, ended_at: null, ...overrides }) })
   assert.equal(drawn('run_returned_rows'), 'ran')
@@ -143,7 +143,7 @@ test('what ran before the window is said below, and only what ran well', () => {
   const early = { last_run: run({ started_at: '2026-12-21T11:30:00Z', ended_at: '2026-12-21T11:52:00Z' }) }
   const rows = answer([quiet, pipeline('market-daily.apac', 'run_returned_rows', early), pipeline('macro-daily', 'run_failed', { ...FAILED, ...early }), pipeline('event-observations-daily', 'disabled_on_purpose', { headline: 'NOT_DUE', schedule: { kind: 'disabled', live_state: 'inactive' } })]).pipelines
   const night = nightRows(rows, now)
-  assert.deepEqual(night.rows.map(({ key }) => key), ['fx-daily', 'macro-daily'])
+  assert.deepEqual(night.rows.map(({ key }) => key), ['release-calendar-daily', 'macro-daily'])
   assert.equal(night.summary, '1 pipeline since Mon 18:00. 1 last run outside this window: 1 with a problem.')
   assert.equal(earlierText(night.earlier, now), 'Asia prices ran earlier, Mon 11:30.')
   assert.equal(earlierText(Array(4).fill(night.earlier[0]), now), null)
@@ -151,24 +151,24 @@ test('what ran before the window is said below, and only what ran well', () => {
 
 test('the pipeline that starts another one comes before it, whatever the order of the answer', () => {
   const child = pipeline('feature-build', 'not_triggered_or_not_seen', { last_run: null, expected_at: '2026-12-21T23:10:00Z', schedule: { kind: 'triggered', triggered_by: 'dataops-daily' } })
-  const looped = pipeline('fx-daily', 'run_returned_rows', { schedule: { triggered_by: 'fx-daily' } })
+  const looped = pipeline('release-calendar-daily', 'run_returned_rows', { schedule: { triggered_by: 'release-calendar-daily' } })
   const rows = answer([child, looped, pipeline('dataops-daily', 'run_failed', FAILED)]).pipelines
-  assert.deepEqual(nightRows(rows, now).rows.map(({ key }) => key), ['dataops-daily', 'feature-build', 'fx-daily'])
+  assert.deepEqual(nightRows(rows, now).rows.map(({ key }) => key), ['dataops-daily', 'feature-build', 'release-calendar-daily'])
 })
 
 test('the words of the night count since its start only what is in it', () => {
   const said = (rows: Json[], at = now) => nightRows(answer(rows).pipelines, at).summary
-  const friday = (reason: string, overrides: Json = {}) => pipeline('fx-daily', reason, { last_run: run({ started_at: '2026-12-18T18:00:00Z', ended_at: '2026-12-18T18:20:00Z', ...overrides }) })
+  const friday = (reason: string, overrides: Json = {}) => pipeline('release-calendar-daily', reason, { last_run: run({ started_at: '2026-12-18T18:00:00Z', ended_at: '2026-12-18T18:20:00Z', ...overrides }) })
   const monday = new Date('2026-12-21T09:00:00Z')
   assert.equal(said([{ ...friday('run_failed', { state_type: 'FAILED' }), headline: 'FAILED' }, { ...friday('output_not_verified'), key: 'macro-daily' }], monday), '2 last runs outside this window: 1 with a problem.')
   const unread = (key: string) => pipeline(key, 'run_source_unavailable', { last_run: null })
-  assert.equal(said([unread('fx-daily'), unread('macro-daily')]), '2 last runs not known.')
+  assert.equal(said([unread('release-calendar-daily'), unread('macro-daily')]), '2 last runs not known.')
   assert.equal(said([quiet, pipeline('macro-daily', 'no_run_seen_tolerance_undecided', { last_run: null }), unread('dataops-daily'), pipeline('earnings-daily', 'run_failed', { ...FAILED, last_run: failedRun({ started_at: null }) })]),
     '2 pipelines since Mon 18:00: 1 without a run seen. 1 last run without a known start. 1 last run not known.')
   // It has a word and no bar, and it began in the window.
-  assert.equal(said([pipeline('fx-daily', 'run_in_progress', { last_run: run({ state_type: 'PAUSED', state_name: 'Paused', ended_at: null }) })]), '1 pipeline since Mon 18:00.')
+  assert.equal(said([pipeline('release-calendar-daily', 'run_in_progress', { last_run: run({ state_type: 'PAUSED', state_name: 'Paused', ended_at: null }) })]), '1 pipeline since Mon 18:00.')
   // The figure cuts this one at its edge.
-  assert.equal(said([pipeline('fx-daily', 'run_failed', { ...FAILED, last_run: failedRun({ started_at: '2026-12-21T17:50:00Z', ended_at: '2026-12-21T18:10:00Z' }) })]), '1 pipeline since Mon 18:00: 1 with a problem.')
+  assert.equal(said([pipeline('release-calendar-daily', 'run_failed', { ...FAILED, last_run: failedRun({ started_at: '2026-12-21T17:50:00Z', ended_at: '2026-12-21T18:10:00Z' }) })]), '1 pipeline since Mon 18:00: 1 with a problem.')
 })
 
 test('later today has the hours that are left, and says when a schedule is not proven', () => {
@@ -252,7 +252,7 @@ test('no alarm needs a fresh reading of each kind', () => {
 })
 
 test('a stuck run is never put on a pipeline, and an old alert does not count', () => {
-  const kinds = (overrides: Json) => stuckNotices(answer([pipeline('fx-daily', 'run_returned_rows')], overrides)).map(({ kind }) => kind)
+  const kinds = (overrides: Json) => stuckNotices(answer([pipeline('release-calendar-daily', 'run_returned_rows')], overrides)).map(({ kind }) => kind)
   assert.deepEqual(kinds({}), [])
   assert.deepEqual(kinds({ host_alarms: [alarm('confirmed', { pending: true }), alarm('suspected'), alarm('confirmed')] }), ['confirmed', 'suspected', 'waiting'])
   assert.deepEqual(kinds({ summary: { headline: 'STUCK' } }), ['suspected'])
@@ -260,7 +260,7 @@ test('a stuck run is never put on a pipeline, and an old alert does not count', 
 })
 
 test('each source that was not read whole has one line', () => {
-  const titles = (changed: Json) => sourceNotices(answer([pipeline('fx-daily', 'run_returned_rows')], { sources: sources(changed) }).sources).map(({ title }) => title)
+  const titles = (changed: Json) => sourceNotices(answer([pipeline('release-calendar-daily', 'run_returned_rows')], { sources: sources(changed) }).sources).map(({ title }) => title)
   assert.deepEqual(titles({}), [])
   assert.deepEqual(titles({ prefect: { status: 'unavailable' }, source_runs: { status: 'unavailable', observed_at: null } }), ['Prefect could not be read.', 'Receipts could not be read.'])
   assert.deepEqual(titles({ prefect: { status: 'partial' }, source_runs: { status: 'partial' }, watermarks: { status: 'partial' } }), ['Only part of the last 8 days was read.', 'Only part of the data dates was read.'])
@@ -272,20 +272,20 @@ test('each source that was not read whole has one line', () => {
 test('the list is in the order of Home, then the newest run first', () => {
   const at = (started_at: string | null) => ({ last_run: run({ started_at }) })
   const rows = answer([
-    pipeline('macro-daily', 'run_returned_rows', at('2026-12-21T01:00:00Z')), pipeline('fx-daily', 'run_returned_rows', at(null)), pipeline('earnings-daily', 'run_returned_rows', at('2026-12-21T09:00:00Z')),
+    pipeline('macro-daily', 'run_returned_rows', at('2026-12-21T01:00:00Z')), pipeline('release-calendar-daily', 'run_returned_rows', at(null)), pipeline('earnings-daily', 'run_returned_rows', at('2026-12-21T09:00:00Z')),
     pipeline('fundamentals-daily', 'run_failed', FAILED), pipeline('market-daily.eu', 'output_not_verified'), pipeline('dataops-daily', 'run_refused', FAILED),
   ]).pipelines
-  assert.deepEqual(listOrder(rows).map(({ key }) => key), ['fundamentals-daily', 'dataops-daily', 'market-daily.eu', 'earnings-daily', 'macro-daily', 'fx-daily'])
+  assert.deepEqual(listOrder(rows).map(({ key }) => key), ['fundamentals-daily', 'dataops-daily', 'market-daily.eu', 'earnings-daily', 'macro-daily', 'release-calendar-daily'])
   assert.deepEqual(listGroups(rows).map(({ note }) => note), ['1 failed, 1 refused, 1 not verified', 'Running now, or waiting to run', 'Not critical', 'No proof yet that the data is up to date', 'Turned off on purpose'])
 })
 
 const receipt = (status: string, value: string | null, kind = 'refresh_rows:fx_rates_daily') => proof('source_runs', kind, status, value)
 test('rows are counted only from receipts that ended well', () => {
-  const rows = (evidence: Json[], key = 'fx-daily', whole: Json = {}) => { const fact = rowsReturned(row(key, 'run_returned_rows', { evidence }, whole)); return fact.state === 'count' ? fact.count : fact.state }
+  const rows = (evidence: Json[], key = 'release-calendar-daily', whole: Json = {}) => { const fact = rowsReturned(row(key, 'run_returned_rows', { evidence }, whole)); return fact.state === 'count' ? fact.count : fact.state }
   assert.equal(rows([receipt('fresh', '17'), receipt('success', '3', 'refresh_rows:other')]), 20)
   assert.equal(rows([receipt('fresh', '0')]), 0)
   for (const wrong of [[], [receipt('running', '0')], [receipt('fresh', null)], [receipt('fresh', '17'), receipt('missing', null)], [receipt('fresh', '17 rows')], [receipt('success', '5', 'orchestration:fx')]]) assert.equal(rows(wrong), 'not_known')
-  assert.equal(rows([receipt('fresh', '17')], 'fx-daily', { sources: sources({ source_runs: { status: 'unavailable' } }) }), 'not_known')
+  assert.equal(rows([receipt('fresh', '17')], 'release-calendar-daily', { sources: sources({ source_runs: { status: 'unavailable' } }) }), 'not_known')
   assert.equal(rows([receipt('success', '4210', 'orchestration:calendar')], 'trading-calendar-daily'), 4210)
   const build = proof('feature_builds', 'build:scorecard_daily', 'success', '412')
   assert.deepEqual([rows([build], 'feature-build-daily'), rows([], 'dataops-daily')], ['builds', 'not_measured'])
@@ -293,7 +293,7 @@ test('rows are counted only from receipts that ended well', () => {
   assert.equal(rows([], 'feature-build-daily', { sources: sources({ feature_builds: { status: 'unavailable', observed_at: null } }) }), 'not_known')
 })
 
-const lines = (...evidence: Json[]) => evidenceLines(row('fx-daily', 'run_returned_rows', { evidence }))
+const lines = (...evidence: Json[]) => evidenceLines(row('release-calendar-daily', 'run_returned_rows', { evidence }))
 test('every kind of evidence has its words', () => {
   const said = (status: string) => lines(receipt(status, null))[0].status
   assert.deepEqual(['success', 'failed_hard', 'partial', 'running', 'missing', 'a_new_one'].map(said), [{ status: 'normal', label: 'Completed' }, { status: 'failed' }, { status: 'partial' }, { status: 'running' }, null, { status: 'unknown' }])
@@ -306,7 +306,7 @@ test('every kind of evidence has its words', () => {
 })
 
 test('the code that the next step speaks of is there', () => {
-  const codes = (reason: string, overrides: Json = {}) => panelCodes(row('fx-daily', reason, overrides)).map(({ label, code, text }) => [label, code, text])
+  const codes = (reason: string, overrides: Json = {}) => panelCodes(row('release-calendar-daily', reason, overrides)).map(({ label, code, text }) => [label, code, text])
   const refused = proof('prefect', 'refused_run', 'FAILED', 'MAINTENANCE_ACTIVE_FLOW')
   assert.deepEqual(codes('run_refused', { headline: 'FAILED', last_run: run({ refusal_code: 'manual_daily_outside_window' }) }), [['Refusal', 'manual_daily_outside_window', 'The run was outside its window.']])
   assert.deepEqual(codes('MAINTENANCE_ACTIVE_FLOW', { headline: 'FAILED' }), [['Refusal', 'MAINTENANCE_ACTIVE_FLOW', null]])
@@ -314,17 +314,17 @@ test('the code that the next step speaks of is there', () => {
   assert.deepEqual(codes('no_run_seen_tolerance_undecided', { last_run: null, evidence: [refused] }), [['Refusal', 'MAINTENANCE_ACTIVE_FLOW', null]])
   assert.deepEqual(codes('a_new_reason'), [['Reason', 'a_new_reason', null], ['State', 'UNKNOWN', null]])
   assert.deepEqual(codes('run_failed', FAILED), [])
-  assert.equal(unknownRunState(row('fx-daily', 'run_in_progress', { last_run: run({ state_type: 'RESUMING' }) })), 'RESUMING')
-  assert.deepEqual([unknownRunState(row('fx-daily', 'run_in_progress', { last_run: null })), unknownRunState(row('fx-daily', 'run_failed', FAILED))], [null, undefined])
+  assert.equal(unknownRunState(row('release-calendar-daily', 'run_in_progress', { last_run: run({ state_type: 'RESUMING' }) })), 'RESUMING')
+  assert.deepEqual([unknownRunState(row('release-calendar-daily', 'run_in_progress', { last_run: null })), unknownRunState(row('release-calendar-daily', 'run_failed', FAILED))], [null, undefined])
 })
 
 const history = (overrides: Json = {}) => ({ history: { last_success_at: '2026-12-18T18:22:00Z', partial_streak: 6, partial_streak_at_least: true, partial_streak_reason: null, window_from: '2026-12-14T09:00:00Z', ...overrides } })
 test('a history that is absent, null, zero and cut are four things', () => {
-  const streak = (overrides: Json, key = 'fx-daily') => { const read = answer([pipeline(key, 'run_returned_rows', overrides)]).pipelines; const fact = partialStreak(read[0], read); return fact.state === 'text' ? fact.text : fact.state }
+  const streak = (overrides: Json, key = 'release-calendar-daily') => { const read = answer([pipeline(key, 'run_returned_rows', overrides)]).pipelines; const fact = partialStreak(read[0], read); return fact.state === 'text' ? fact.text : fact.state }
   assert.deepEqual([streak({}), streak({ history: null }), streak({ history: null }, 'dataops-daily'), streak(history({ partial_streak: 0, partial_streak_at_least: false })), streak(history())], ['not_served', 'not_known', 'not_measured', 'none', 'At least 6 nights'])
   assert.equal(streak(history({ partial_streak: null, partial_streak_at_least: false, partial_streak_reason: 'latest_outcome_unknown' })), 'not_known')
   assert.equal(streak({ ...history({ partial_streak: 1, partial_streak_at_least: false }), schedule: { times_utc: ['08:00', '20:00'] } }), '1 run')
-  assert.deepEqual(lastSuccess(row('fx-daily', 'run_returned_rows', history({ last_success_at: null }))), { state: 'none_since', at: '2026-12-14T09:00:00Z' })
+  assert.deepEqual(lastSuccess(row('release-calendar-daily', 'run_returned_rows', history({ last_success_at: null }))), { state: 'none_since', at: '2026-12-14T09:00:00Z' })
 })
 
 test('the last 8 days say when they were not read whole', () => {
@@ -333,7 +333,7 @@ test('the last 8 days say when they were not read whole', () => {
   const window = { from: '2026-12-14T09:00:00Z', to: NOW, complete: true }
   assert.deepEqual(days({ flows: [flow], window }), { state: 'read', text: '18 runs, 2 failed, 2 refused', delay: 48, allRegions: true })
   assert.deepEqual([{ ...window, complete: false }, null].map(cut => (days({ flows: [flow], window: cut }) as { text: string }).text), Array(2).fill('At least 18 runs, 2 failed, 2 refused'))
-  assert.deepEqual([days({}).state, days({ flows: null, window: null }).state, days({ flows: [flow], window }, 'fx-daily').state], ['not_served', 'not_known', 'not_known'])
+  assert.deepEqual([days({}).state, days({ flows: null, window: null }).state, days({ flows: [flow], window }, 'release-calendar-daily').state], ['not_served', 'not_known', 'not_known'])
 })
 
 test('a schedule is written in days, and a day that does not exist is not known', () => {
@@ -357,7 +357,7 @@ const json = (body: unknown): Answer => () => Response.json(body)
 const status = (code: number, headers?: HeadersInit): Answer => () => Response.json({ detail: SENTINEL }, { status: code, headers })
 const ROWS = [
   pipeline('dataops-daily', 'run_failed', { ...FAILED, evidence: [proof('prefect', `${SENTINEL} kind`, 'ok', SENTINEL), proof('source_runs', 'orchestration:daily', 'failed_hard', SENTINEL)] }),
-  pipeline('fx-daily', 'run_returned_rows', { evidence: [proof('source_runs', 'refresh_rows:fx', 'fresh', '17')] }), pipeline('macro-daily', 'run_returned_rows', { last_run: run({ state_name: 'Completed' }) }),
+  pipeline('release-calendar-daily', 'run_returned_rows', { evidence: [proof('source_runs', 'refresh_rows:economic_release_calendar', 'fresh', '17')] }), pipeline('macro-daily', 'run_returned_rows', { last_run: run({ state_name: 'Completed' }) }),
 ]
 
 // Each test loads the whole page again, which is slow on a busy machine.
@@ -398,12 +398,12 @@ describe('the two pages', { timeout: 30_000 }, () => {
 
   test('with Prefect down and nothing verified, Home says neither that there is no problem nor that nothing needs attention', async () => {
     const unread = { last_run: null }
-    answers[PIPELINES] = json(payload(['fx-daily', 'macro-daily'].map(key => pipeline(key, 'run_source_unavailable', unread)), { sources: sources({ prefect: { status: 'unavailable' } }) }))
+    answers[PIPELINES] = json(payload(['release-calendar-daily', 'macro-daily'].map(key => pipeline(key, 'run_source_unavailable', unread)), { sources: sources({ prefect: { status: 'unavailable' } }) }))
     const home = await html('home')
     assert.match(home, /<h1[^>]*>Pipelines not verified<\/h1>/)
-    answers[PIPELINES] = json(payload([pipeline('fx-daily', 'run_source_unavailable', { ...unread, critical: false })], { sources: sources({ prefect: { status: 'unavailable' } }) }))
+    answers[PIPELINES] = json(payload([pipeline('release-calendar-daily', 'run_source_unavailable', { ...unread, critical: false })], { sources: sources({ prefect: { status: 'unavailable' } }) }))
     hasNot(await html('home'), 'Nothing needs attention', 'No known pipeline problems')
-    answers[PIPELINES] = json(payload([pipeline('fx-daily', 'run_source_unavailable', unread), pipeline('macro-daily', 'run_returned_rows')]))
+    answers[PIPELINES] = json(payload([pipeline('release-calendar-daily', 'run_source_unavailable', unread), pipeline('macro-daily', 'run_returned_rows')]))
     has(await html('home'), 'No known pipeline problems, 1 not verified')
   })
 
@@ -460,7 +460,7 @@ describe('the two pages', { timeout: 30_000 }, () => {
 
   test('on the phone the effect of a run that went well is not said as a problem', async () => {
     const page = await html('operations'), before = (words: string) => page.slice(0, page.indexOf(words)).slice(-200)
-    assert.match(before('Converted figures may use an older rate</'), /If it fails: <\/span><span [^>]*>$/)
+    assert.match(before('The economic calendar may be out of date</'), /If it fails: <\/span><span [^>]*>$/)
     // This one failed.
     assert.doesNotMatch(before('Last night’s source data may be incomplete</span'), /If it fails/)
   })
@@ -477,13 +477,24 @@ describe('the two pages', { timeout: 30_000 }, () => {
   })
 
   test('the panel of each pipeline says what the backend does not serve yet', async () => {
-    const page = await html('operations', 'fx-daily')
-    has(page, 'Exchange rates', 'Rows returned by the source', '17', 'Not on this backend yet', 'Not in this list', 'Weekly Atlas')
+    const page = await html('operations', 'release-calendar-daily')
+    has(page, 'Release calendar', 'Rows returned by the source', '17', 'Not on this backend yet', 'Not in this list', 'Weekly Atlas')
+  })
+
+  test('the panel compares the hours only of a schedule that is active in Prefect', async () => {
+    const inPrefect = async (schedule: Json) => {
+      answers[PIPELINES] = json(payload([pipeline('source-files-daily', 'schedule_not_active', { critical: false, last_run: null, schedule })]))
+      return /In Prefect(.*?)Owner/.exec((await html('operations', 'source-files-daily')).replace(/<[^>]+>/g, ''))?.[1]
+    }
+    // The backend says that the hours are not the same also when there are none to compare.
+    assert.equal(await inPrefect({ live_state: 'missing', matches_registry: false }), 'Not in Prefect')
+    assert.equal(await inPrefect({ live_state: 'inactive', matches_registry: false }), 'Not active')
+    assert.equal(await inPrefect({ live_state: 'active', matches_registry: false }), 'Active, Prefect has other hours')
   })
 
   test('a key that names nothing opens nothing and is said', async () => {
     has(await html('operations', 'no-such-key'), 'No pipeline has that key.')
-    hasNot(await html('operations', 'fx-daily'), 'No pipeline has that key.')
+    hasNot(await html('operations', 'release-calendar-daily'), 'No pipeline has that key.')
   })
 
   test('each failure of the list has its own words, and the strip below stays', async () => {

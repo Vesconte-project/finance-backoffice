@@ -98,6 +98,7 @@ export const OPERATIONS = {
   'data-control.coverage': read('/v1/admin/data-control/coverage', { query: { search: text(), limit: limit(1000), offset: integer(0, 1000000) } }),
   'data-control.domains': read('/v1/admin/data-control/domains'),
   'data-control.quality': read('/v1/admin/data-control/quality'),
+  'data-control.sources': read('/v1/admin/data-control/sources'),
 
   'data-ops.coverage': read('/v1/admin/analyst/data-ops/coverage', { query: { domain: required(text()), entity_key: required(text()), start_date: date, end_date: date } }),
   'data-ops.duplicates': read('/v1/admin/analyst/data-ops/duplicates', { query: { domain: text(), ticker: symbol, limit: limit(500) } }),

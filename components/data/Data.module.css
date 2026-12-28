@@ -95,6 +95,20 @@
   color: var(--text-muted);
 }
 
+.replacements {
+  display: grid;
+  gap: 14px;
+}
+
+.late {
+  font-weight: 500;
+}
+
+.detail {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
 .mono {
   color: var(--text-small);
   font: 400 12px/18px var(--font-mono);
@@ -105,6 +119,14 @@
   align-items: center;
   gap: 8px;
   /* A mark has another baseline than a word. */
+  vertical-align: middle;
+}
+
+.facts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
   vertical-align: middle;
 }
 

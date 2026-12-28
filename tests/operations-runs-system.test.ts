@@ -18,13 +18,13 @@ const REFUSED = 'Flow run encountered an exception: ManualRunRefused: '
 const SHA = 'cf84d53'.padEnd(40, '0'), OTHER_SHA = 'd753230'.padEnd(40, '0')
 
 const run = (id: string, overrides: Json = {}): Json => ({
-  id, name: `name-${id}`, deploymentName: 'dataops_fx_daily/fx-daily', stateType: 'COMPLETED', stateName: 'Completed',
+  id, name: `name-${id}`, deploymentName: 'dataops_release_calendar_daily/release-calendar-daily', stateType: 'COMPLETED', stateName: 'Completed',
   startTime: '2026-12-22T07:30:00Z', endTime: '2026-12-22T07:33:00Z', url: `https://prefect.vesconte.com/runs/flow-run/${id}`, ...overrides,
 })
 const failure = (id: string, message: string | null, overrides: Json = {}) => run(id, { stateType: 'FAILED', stateName: 'Failed', message, ...overrides })
 const overview = (overrides: Json = {}): Json => ({
   uiUrl: 'https://prefect.vesconte.com', generatedAt: '2026-12-22T09:01:00Z', errors: [],
-  deployments: [{ name: 'dataops_fx_daily/fx-daily', workPoolName: 'pool', hasSchedule: true, url: null }],
+  deployments: [{ name: 'dataops_release_calendar_daily/release-calendar-daily', workPoolName: 'pool', hasSchedule: true, url: null }],
   workPools: [{ name: 'pool-a', type: 'process', status: 'READY', isPaused: false }, { name: 'pool-b', type: 'process', status: 'PAUSED', isPaused: true }],
   recentRuns: [run('r1')], recentFailures: [], scheduledRuns: [], ...overrides,
 })
@@ -101,8 +101,8 @@ test('nothing that is free text, and no other address, leaves the reader of the 
 
 test('the flow of a link stays a choice without a run, and an invented one does not', () => {
   const { rows } = parseRunsPage(overview())
-  assert.deepEqual(flowOptions(rows, null), [{ value: 'fx-daily', label: 'Exchange rates' }])
-  assert.deepEqual(flowOptions(rows, 'market-daily').map(({ label }) => label), ['Exchange rates', 'Market prices'])
+  assert.deepEqual(flowOptions(rows, null), [{ value: 'release-calendar-daily', label: 'Release calendar' }])
+  assert.deepEqual(flowOptions(rows, 'market-daily').map(({ label }) => label), ['Market prices', 'Release calendar'])
   assert.equal(flowOptions(rows, SENTINEL).length, 1)
 })
 
@@ -219,7 +219,7 @@ describe('the two pages', { timeout: 30_000 }, () => {
     hasNot(await html('runs'), 'No running run')
     answers[PREFECT] = json(overview({ recentRuns: [run('r1', { stateType: 'RUNNING', endTime: null })] }))
     hasNot(await html('runs', 'state=running'), 'No running run')
-    hasNot(await html('runs', 'state=running&flow=fx-daily'), 'No running run')
+    hasNot(await html('runs', 'state=running&flow=release-calendar-daily'), 'No running run')
     has(await html('runs', 'state=running&flow=macro-daily'), 'No running run of this flow in the latest 1.')
   })
 

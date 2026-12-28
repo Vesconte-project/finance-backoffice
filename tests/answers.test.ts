@@ -131,13 +131,13 @@ test('a list that was not read is null, and only a proven one is empty', () => {
   assert.deepEqual(read(['Prefect recent runs unavailable: x']), [null, [], []])
   assert.deepEqual(read(['Prefect recent failures unavailable']), [[], null, []])
   assert.deepEqual(read(['Prefect work pools unavailable: x']), [[], [], null])
-  assert.deepEqual(read(['Expected Prefect deployment not found: fx-daily/fx-daily', 'Prefect last runs unavailable for some deployments']), [[], [], []])
+  assert.deepEqual(read(['Expected Prefect deployment not found: release-calendar-daily/release-calendar-daily', 'Prefect last runs unavailable for some deployments']), [[], [], []])
   assert.deepEqual(read(['Prefect late runs unavailable']), [[], [], []], '`lateRuns` says it itself')
   assert.deepEqual(read(['something new']), [null, null, null])
   assert.deepEqual(read([`Expected Prefect deployment not found: ${SENTINEL}`]), [null, null, null])
   assert.deepEqual(read([], { deployments: [] }), [null, null, []], 'the backend asks for the runs by deployment')
   assert.equal(parsePrefectOverview(overview({ errors: ['something new'] })).recentRuns?.length, 1)
-  assert.deepEqual(parsePrefectOverview(overview({ errors: ['Expected Prefect deployment not found: fx-daily/fx-daily'] })).missingDeployments, ['fx-daily/fx-daily'])
+  assert.deepEqual(parsePrefectOverview(overview({ errors: ['Expected Prefect deployment not found: release-calendar-daily/release-calendar-daily'] })).missingDeployments, ['release-calendar-daily/release-calendar-daily'])
 })
 
 test('the later lists of the overview are undefined, null or read', () => {
