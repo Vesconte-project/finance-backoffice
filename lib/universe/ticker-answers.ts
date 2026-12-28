@@ -1,6 +1,8 @@
 import { parseCoverage, type CoverageRow } from '../answers/data-control-coverage'
 import { absent, code, count, flag, instant, list, MalformedAnswer, nullable, row, text, UnavailableAnswer, type Reader } from '../answers/shape'
 import { asRecord } from '../payload'
+import type { ResultVersion } from '../result-versions'
+import { readWhen, type When } from '../when'
 
 // The answers about one ticker. A value the page does not use is not read, above all the free
 // texts of the providers and of the registry.
@@ -169,14 +171,15 @@ export const parseFilings = section<FilingRow & { id: string }>(({ id }) => id, 
 })
 
 export type EarningsRow = {
-  period: string | null; reportDate: string | null; status: string; epsActual: number | null; epsEstimate: number | null; revenueActual: number | null
-  time: string | null; zone: string | null; confirmed: boolean | null; revenueEstimate: number | null; epsSurprise: number | null; epsSurprisePercent: number | null; revenueSurprise: number | null; revenueSurprisePercent: number | null
-  source: string | null; knownAt: string | null
+  id: string; period: string | null; when: When; status: string; epsActual: number | null; epsEstimate: number | null; revenueActual: number | null
+  revenueEstimate: number | null; epsSurprise: number | null; epsSurprisePercent: number | null; revenueSurprise: number | null; revenueSurprisePercent: number | null
+  source: string | null; knownAt: string | null; version: ResultVersion
 }
-export const parseEarnings = section<EarningsRow & { id: string }>(({ id, knownAt }) => `${id}|${knownAt}`, value => {
+/** Which version each row is comes from another reading. */
+export const parseEarnings = section<Omit<EarningsRow, 'version'>>(({ id, knownAt }) => `${id}|${knownAt}`, value => {
   const item = row(value)
-  return { id: text(item.eventId), period: known(text)(item.fiscalPeriod), reportDate: known(moment)(item.reportDate), status: known(code)(item.eventStatus) ?? 'unknown', epsActual: absent(number)(item.epsActual), epsEstimate: absent(number)(item.epsEstimate),
-    revenueActual: absent(number)(item.revenueActual), time: known(text)(item.reportTime), zone: known(text)(item.timezone), confirmed: absent(flag)(item.isConfirmed), revenueEstimate: absent(number)(item.revenueEstimate),
+  return { id: text(item.eventId), period: known(text)(item.fiscalPeriod), when: readWhen(item.when) ?? malformed(), status: known(code)(item.eventStatus) ?? 'unknown', epsActual: absent(number)(item.epsActual), epsEstimate: absent(number)(item.epsEstimate),
+    revenueActual: absent(number)(item.revenueActual), revenueEstimate: absent(number)(item.revenueEstimate),
     epsSurprise: absent(number)(item.epsSurprise), epsSurprisePercent: absent(number)(item.epsSurprisePercent), revenueSurprise: absent(number)(item.revenueSurprise), revenueSurprisePercent: absent(number)(item.revenueSurprisePercent),
     source: known(text)(item.source), knownAt: known(moment)(item.knownAt) }
 })

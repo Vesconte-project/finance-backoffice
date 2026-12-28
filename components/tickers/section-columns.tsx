@@ -1,5 +1,6 @@
 import type { Column } from '@/components/ui/table-view'
 import type { ActionRow, EarningsRow, FilingRow, MetricRow, StatementRow } from '@/lib/universe/ticker-answers'
+import { resultWhen, VERSION_WORDS } from '@/lib/result-versions'
 import { ACTION_TYPES, EVENT_STATES, periodOf, type SectionId } from '@/lib/universe/ticker-tabs'
 import { amount, day, NOT_RECORDED, option, stored } from './Values'
 
@@ -8,6 +9,17 @@ type Rows = { metrics: MetricRow; statements: StatementRow; filings: FilingRow; 
 function paid({ type, cash, currency, ratio }: ActionRow) {
   if (type === 'split' || (cash === null && ratio !== null)) return stored(ratio)
   return cash === null ? NOT_RECORDED : <>{amount(cash)} {currency ?? 'currency not recorded'}</>
+}
+
+/** The hour is in the panel. */
+function resultDay({ when, version }: EarningsRow) {
+  const { lead, day, stamp } = resultWhen(when, version)
+  return <time dateTime={stamp}>{lead ? `${lead} ${day}` : day}</time>
+}
+
+function resultStatus({ status, version }: EarningsRow) {
+  const state = option(EVENT_STATES, status), words = VERSION_WORDS[version]
+  return words ? `${state ?? 'Status not known'}, ${words}` : state
 }
 
 /** On the phone each table keeps three columns. The panel has the rest. */
@@ -35,8 +47,8 @@ export const sectionColumns = (now: string): { [Tab in SectionId]: Column<Rows[T
   ],
   earnings: [
     { key: 'period', label: 'Period', rowHeader: true, mono: true, phone: 'title', render: row => stored(row.period) },
-    { key: 'report', label: 'Report date', width: 130, mono: true, phone: 'hidden', render: row => day(row.reportDate, now) },
-    { key: 'status', label: 'Status', width: 120, phone: 'badge', render: row => option(EVENT_STATES, row.status) },
+    { key: 'when', label: 'When', width: 210, mono: true, phone: 'hidden', render: resultDay },
+    { key: 'status', label: 'Status', width: 190, phone: 'badge', render: resultStatus },
     { key: 'eps', label: 'EPS actual', width: 130, align: 'end', mono: true, phone: 'start', phoneLabel: 'EPS actual', render: row => amount(row.epsActual) },
     { key: 'estimate', label: 'EPS estimate', width: 130, align: 'end', mono: true, hideBelow: 640, phone: 'hidden', render: row => amount(row.epsEstimate) },
     { key: 'revenue', label: 'Revenue actual', width: 180, align: 'end', mono: true, hideBelow: 840, phone: 'hidden', render: row => amount(row.revenueActual) },

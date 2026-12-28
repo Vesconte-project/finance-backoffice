@@ -1,0 +1,1890 @@
+{
+ "format": "when_examples.v1",
+ "examples": [
+  {
+   "id": "new-york-1605",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-17",
+    "hour": "16:05-05:00",
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-17",
+    "hour": "16:05",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "America/New_York",
+    "at": "2026-11-17T21:05:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-11-17",
+    "first": "2026-11-18",
+    "last": "2026-11-18",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 17, 2026 · 16:05, New York time",
+    "left": null,
+    "session": "After the close"
+   }
+  },
+  {
+   "id": "new-york-1605-place-not-known",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-17",
+    "hour": "16:05-05:00",
+    "clock": null,
+    "place": null,
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-17",
+    "hour": "16:05",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": null,
+    "at": "2026-11-17T21:05:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-11-17",
+    "first": "2026-11-18",
+    "last": "2026-11-18",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 17, 2026 · 16:05, exchange time",
+    "left": null,
+    "session": "After the close"
+   }
+  },
+  {
+   "id": "new-york-0700",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-17",
+    "hour": "07:00-05:00",
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-17",
+    "hour": "07:00",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "America/New_York",
+    "at": "2026-11-17T12:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "before_open",
+    "partTo": "before_open",
+    "before": "2026-11-16",
+    "first": "2026-11-17",
+    "last": "2026-11-17",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 17, 2026 · 07:00, New York time",
+    "left": null,
+    "session": "Before the open"
+   }
+  },
+  {
+   "id": "new-york-1100",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-17",
+    "hour": "11:00-05:00",
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-17",
+    "hour": "11:00",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "America/New_York",
+    "at": "2026-11-17T16:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "during",
+    "partTo": "during",
+    "before": "2026-11-16",
+    "first": "2026-11-17",
+    "last": "2026-11-17",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 17, 2026 · 11:00, New York time",
+    "left": null,
+    "session": "During the session"
+   }
+  },
+  {
+   "id": "new-york-1600-sharp",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-17",
+    "hour": "16:00-05:00",
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-17",
+    "hour": "16:00",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "America/New_York",
+    "at": "2026-11-17T21:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-11-17",
+    "first": "2026-11-18",
+    "last": "2026-11-18",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 17, 2026 · 16:00, New York time",
+    "left": null,
+    "session": "After the close"
+   }
+  },
+  {
+   "id": "new-york-page-hour-16",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-17",
+    "hour": "16:00/17:00-05:00",
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-17",
+    "hour": "16:00",
+    "until": "17:00",
+    "lastDay": null,
+    "hourIs": "whole_hour",
+    "timezone": "America/New_York",
+    "at": "2026-11-17T21:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-11-17",
+    "first": "2026-11-18",
+    "last": "2026-11-18",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 17, 2026 · between 16:00 and 17:00, New York time",
+    "left": null,
+    "session": "After the close"
+   }
+  },
+  {
+   "id": "new-york-old-form-of-the-hour",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-17",
+    "hour": "16:00:00-05:00",
+    "clock": null,
+    "place": null,
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-17",
+    "hour": "16:00",
+    "until": "17:00",
+    "lastDay": null,
+    "hourIs": "whole_hour",
+    "timezone": null,
+    "at": "2026-11-17T21:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-11-17",
+    "first": "2026-11-18",
+    "last": "2026-11-18",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 17, 2026 · between 16:00 and 17:00, exchange time",
+    "left": null,
+    "session": "After the close"
+   }
+  },
+  {
+   "id": "new-york-page-hour-9-holds-the-open",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-17",
+    "hour": "09:00/10:00-05:00",
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-17",
+    "hour": "09:00",
+    "until": "10:00",
+    "lastDay": null,
+    "hourIs": "whole_hour",
+    "timezone": "America/New_York",
+    "at": "2026-11-17T14:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "before_open",
+    "partTo": "during",
+    "before": "2026-11-16",
+    "first": "2026-11-17",
+    "last": "2026-11-17",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 17, 2026 · between 09:00 and 10:00, New York time",
+    "left": null,
+    "session": "Before the open or during the session: we only know the hour"
+   }
+  },
+  {
+   "id": "new-york-no-hour",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-17",
+    "hour": null,
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-17",
+    "hour": null,
+    "until": null,
+    "lastDay": null,
+    "hourIs": "not_known",
+    "timezone": "America/New_York",
+    "at": null,
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "before_open",
+    "partTo": "after_close",
+    "before": "2026-11-16",
+    "first": "2026-11-17",
+    "last": "2026-11-18",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 17, 2026 · hour not known",
+    "left": null,
+    "session": "It could be before or after the close"
+   }
+  },
+  {
+   "id": "thanksgiving-no-hour",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-26",
+    "hour": null,
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-26",
+    "hour": null,
+    "until": null,
+    "lastDay": null,
+    "hourIs": "not_known",
+    "timezone": "America/New_York",
+    "at": null,
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "no_session",
+    "partTo": "no_session",
+    "before": "2026-11-25",
+    "first": "2026-11-27",
+    "last": "2026-11-27",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 26, 2026 · hour not known",
+    "left": null,
+    "session": "New York was closed that day"
+   }
+  },
+  {
+   "id": "half-day-1330",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-27",
+    "hour": "13:30-05:00",
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-27",
+    "hour": "13:30",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "America/New_York",
+    "at": "2026-11-27T18:30:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-11-27",
+    "first": "2026-11-30",
+    "last": "2026-11-30",
+    "closedEarlyAt": "2026-11-27T18:00:00Z"
+   },
+   "says": {
+    "moment": "Nov 27, 2026 · 13:30, New York time",
+    "left": null,
+    "session": "After the close: New York closed early, at 13:00"
+   }
+  },
+  {
+   "id": "nasdaq-share",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-24",
+    "hour": "16:05-05:00",
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-24",
+    "hour": "16:05",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "America/New_York",
+    "at": "2026-11-24T21:05:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNAS",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-11-24",
+    "first": "2026-11-25",
+    "last": "2026-11-25",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 24, 2026 · 16:05, New York time",
+    "left": null,
+    "session": "After the close"
+   }
+  },
+  {
+   "id": "tokyo-1535",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-10",
+    "hour": "15:35+09:00",
+    "clock": null,
+    "place": "Asia/Tokyo",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-10",
+    "hour": "15:35",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "Asia/Tokyo",
+    "at": "2026-11-10T06:35:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XTKS",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-11-10",
+    "first": "2026-11-11",
+    "last": "2026-11-11",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 10, 2026 · 15:35, Tokyo time",
+    "left": null,
+    "session": "After the close"
+   }
+  },
+  {
+   "id": "tokyo-1535-asked-by-new-york",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-10",
+    "hour": "15:35+09:00",
+    "clock": null,
+    "place": "Asia/Tokyo",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-10",
+    "hour": "15:35",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "Asia/Tokyo",
+    "at": "2026-11-10T06:35:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "before_open",
+    "partTo": "before_open",
+    "before": "2026-11-09",
+    "first": "2026-11-10",
+    "last": "2026-11-10",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 10, 2026 · 15:35, Tokyo time",
+    "left": null,
+    "session": "Before the open"
+   }
+  },
+  {
+   "id": "tokyo-page-hour-15",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-10",
+    "hour": "15:00/16:00+09:00",
+    "clock": null,
+    "place": "Asia/Tokyo",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-10",
+    "hour": "15:00",
+    "until": "16:00",
+    "lastDay": null,
+    "hourIs": "whole_hour",
+    "timezone": "Asia/Tokyo",
+    "at": "2026-11-10T06:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XTKS",
+    "partFrom": "during",
+    "partTo": "after_close",
+    "before": "2026-11-09",
+    "first": "2026-11-10",
+    "last": "2026-11-11",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 10, 2026 · between 15:00 and 16:00, Tokyo time",
+    "left": null,
+    "session": "During the session or after the close: we only know the hour"
+   }
+  },
+  {
+   "id": "tokyo-page-hour-11-lunch-break",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-10",
+    "hour": "11:00/12:00+09:00",
+    "clock": null,
+    "place": "Asia/Tokyo",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-10",
+    "hour": "11:00",
+    "until": "12:00",
+    "lastDay": null,
+    "hourIs": "whole_hour",
+    "timezone": "Asia/Tokyo",
+    "at": "2026-11-10T02:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XTKS",
+    "partFrom": "during",
+    "partTo": "during",
+    "before": "2026-11-09",
+    "first": "2026-11-10",
+    "last": "2026-11-10",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 10, 2026 · between 11:00 and 12:00, Tokyo time",
+    "left": null,
+    "session": "During the session"
+   }
+  },
+  {
+   "id": "tokyo-old-row-in-utc",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-24",
+    "hour": "06:45:00",
+    "clock": null,
+    "place": null,
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-24",
+    "hour": "06:45",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "UTC",
+    "at": "2026-11-24T06:45:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XTKS",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-11-24",
+    "first": "2026-11-25",
+    "last": "2026-11-25",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 24, 2026 · 06:45, UTC",
+    "left": null,
+    "session": "After the close"
+   }
+  },
+  {
+   "id": "tokyo-before-a-holiday",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-20",
+    "hour": "15:35+09:00",
+    "clock": null,
+    "place": "Asia/Tokyo",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-20",
+    "hour": "15:35",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "Asia/Tokyo",
+    "at": "2026-11-20T06:35:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XTKS",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-11-20",
+    "first": "2026-11-24",
+    "last": "2026-11-24",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 20, 2026 · 15:35, Tokyo time",
+    "left": null,
+    "session": "After the close"
+   }
+  },
+  {
+   "id": "mumbai-page-hour-1530",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-12",
+    "hour": "15:30/16:30+05:30",
+    "clock": null,
+    "place": "Asia/Kolkata",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-12",
+    "hour": "15:30",
+    "until": "16:30",
+    "lastDay": null,
+    "hourIs": "whole_hour",
+    "timezone": "Asia/Kolkata",
+    "at": "2026-11-12T10:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XBOM",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-11-12",
+    "first": "2026-11-13",
+    "last": "2026-11-13",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 12, 2026 · between 15:30 and 16:30, Kolkata time",
+    "left": null,
+    "session": "After the close"
+   }
+  },
+  {
+   "id": "mumbai-page-hour-0830",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-12",
+    "hour": "08:30/09:30+05:30",
+    "clock": null,
+    "place": "Asia/Kolkata",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-12",
+    "hour": "08:30",
+    "until": "09:30",
+    "lastDay": null,
+    "hourIs": "whole_hour",
+    "timezone": "Asia/Kolkata",
+    "at": "2026-11-12T03:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XBOM",
+    "partFrom": "before_open",
+    "partTo": "during",
+    "before": "2026-11-11",
+    "first": "2026-11-12",
+    "last": "2026-11-12",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 12, 2026 · between 08:30 and 09:30, Kolkata time",
+    "left": null,
+    "session": "Before the open or during the session: we only know the hour"
+   }
+  },
+  {
+   "id": "mumbai-old-form-of-the-hour",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-12",
+    "hour": "08:30:00+05:30",
+    "clock": null,
+    "place": null,
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-12",
+    "hour": "08:30",
+    "until": "09:30",
+    "lastDay": null,
+    "hourIs": "whole_hour",
+    "timezone": null,
+    "at": "2026-11-12T03:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XBOM",
+    "partFrom": "before_open",
+    "partTo": "during",
+    "before": "2026-11-11",
+    "first": "2026-11-12",
+    "last": "2026-11-12",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 12, 2026 · between 08:30 and 09:30, exchange time",
+    "left": null,
+    "session": "Before the open or during the session: we only know the hour"
+   }
+  },
+  {
+   "id": "mumbai-old-form-of-an-exact-hour",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-12",
+    "hour": "16:00:00+05:30",
+    "clock": null,
+    "place": null,
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-12",
+    "hour": "16:00",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": null,
+    "at": "2026-11-12T10:30:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XBOM",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-11-12",
+    "first": "2026-11-13",
+    "last": "2026-11-13",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 12, 2026 · 16:00, exchange time",
+    "left": null,
+    "session": "After the close"
+   }
+  },
+  {
+   "id": "hong-kong-saturday",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-14",
+    "hour": "12:05+08:00",
+    "clock": null,
+    "place": "Asia/Hong_Kong",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-14",
+    "hour": "12:05",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "Asia/Hong_Kong",
+    "at": "2026-11-14T04:05:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XHKG",
+    "partFrom": "no_session",
+    "partTo": "no_session",
+    "before": "2026-11-13",
+    "first": "2026-11-16",
+    "last": "2026-11-16",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 14, 2026 · 12:05, Hong Kong time",
+    "left": null,
+    "session": "Hong Kong was closed that day"
+   }
+  },
+  {
+   "id": "london-winter-offset-is-utc",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-17",
+    "hour": "07:00+00:00",
+    "clock": null,
+    "place": null,
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-17",
+    "hour": "07:00",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "UTC",
+    "at": "2026-11-17T07:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XLON",
+    "partFrom": "before_open",
+    "partTo": "before_open",
+    "before": "2026-11-16",
+    "first": "2026-11-17",
+    "last": "2026-11-17",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 17, 2026 · 07:00, UTC",
+    "left": null,
+    "session": "Before the open"
+   }
+  },
+  {
+   "id": "shanghai-before-a-week-closed",
+   "event": {
+    "kind": "results",
+    "day": "2026-09-30",
+    "hour": "16:00+08:00",
+    "clock": null,
+    "place": "Asia/Shanghai",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-09-30",
+    "hour": "16:00",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "Asia/Shanghai",
+    "at": "2026-09-30T08:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XSHG",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-09-30",
+    "first": "2026-10-08",
+    "last": "2026-10-08",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Sep 30, 2026 · 16:00, Shanghai time",
+    "left": null,
+    "session": "After the close"
+   }
+  },
+  {
+   "id": "madrid-no-hours",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-10",
+    "hour": "07:30+01:00",
+    "clock": null,
+    "place": "Europe/Madrid",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-10",
+    "hour": "07:30",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "Europe/Madrid",
+    "at": "2026-11-10T06:30:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XMAD",
+    "partFrom": null,
+    "partTo": null,
+    "before": null,
+    "first": null,
+    "last": null,
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 10, 2026 · 07:30, Madrid time",
+    "left": null,
+    "session": "We do not have the opening hours of this exchange"
+   }
+  },
+  {
+   "id": "page-hour-over-midnight",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-10",
+    "hour": "23:00/00:00-05:00",
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-10",
+    "hour": "23:00",
+    "until": "00:00",
+    "lastDay": null,
+    "hourIs": "whole_hour",
+    "timezone": "America/New_York",
+    "at": "2026-11-11T04:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-11-10",
+    "first": "2026-11-11",
+    "last": "2026-11-11",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 10, 2026 · between 23:00 and 00:00, New York time",
+    "left": null,
+    "session": "After the close"
+   }
+  },
+  {
+   "id": "a-word-is-no-hour",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-17",
+    "hour": "amc",
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-17",
+    "hour": null,
+    "until": null,
+    "lastDay": null,
+    "hourIs": "not_known",
+    "timezone": "America/New_York",
+    "at": null,
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "before_open",
+    "partTo": "after_close",
+    "before": "2026-11-16",
+    "first": "2026-11-17",
+    "last": "2026-11-18",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 17, 2026 · hour not known",
+    "left": null,
+    "session": "It could be before or after the close"
+   }
+  },
+  {
+   "id": "next-results-plan",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-17",
+    "hour": "16:05-05:00",
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-11-17T14:00:00Z",
+   "published": false,
+   "when": {
+    "day": "2026-11-17",
+    "hour": "16:05",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "America/New_York",
+    "at": "2026-11-17T21:05:00Z",
+    "state": "to_come",
+    "dayIs": "expected"
+   },
+   "session": null,
+   "says": {
+    "moment": "Nov 17, 2026 · 16:05, New York time · expected day",
+    "left": "in 7 hours",
+    "session": null
+   }
+  },
+  {
+   "id": "next-results-passed-and-not-out",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-17",
+    "hour": "16:05-05:00",
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-11-17T22:00:00Z",
+   "published": false,
+   "when": {
+    "day": "2026-11-17",
+    "hour": "16:05",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "America/New_York",
+    "at": "2026-11-17T21:05:00Z",
+    "state": "due",
+    "dayIs": null
+   },
+   "session": null,
+   "says": {
+    "moment": "Expected Nov 17, 2026 · we have no figure yet",
+    "left": null,
+    "session": null
+   }
+  },
+  {
+   "id": "next-results-no-hour-tokyo-evening",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-10",
+    "hour": null,
+    "clock": null,
+    "place": "Asia/Tokyo",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-11-10T14:00:00Z",
+   "published": false,
+   "when": {
+    "day": "2026-11-10",
+    "hour": null,
+    "until": null,
+    "lastDay": null,
+    "hourIs": "not_known",
+    "timezone": "Asia/Tokyo",
+    "at": null,
+    "state": "to_come",
+    "dayIs": "expected"
+   },
+   "session": null,
+   "says": {
+    "moment": "Nov 10, 2026 · hour not known · expected day",
+    "left": null,
+    "session": null
+   }
+  },
+  {
+   "id": "next-results-no-hour-tokyo-next-day",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-10",
+    "hour": null,
+    "clock": null,
+    "place": "Asia/Tokyo",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-11-10T15:00:00Z",
+   "published": false,
+   "when": {
+    "day": "2026-11-10",
+    "hour": null,
+    "until": null,
+    "lastDay": null,
+    "hourIs": "not_known",
+    "timezone": "Asia/Tokyo",
+    "at": null,
+    "state": "due",
+    "dayIs": null
+   },
+   "session": null,
+   "says": {
+    "moment": "Expected Nov 10, 2026 · we have no figure yet",
+    "left": null,
+    "session": null
+   }
+  },
+  {
+   "id": "next-results-no-hour-place-not-known",
+   "event": {
+    "kind": "results",
+    "day": "2026-11-10",
+    "hour": null,
+    "clock": null,
+    "place": null,
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-11-11T11:59:00Z",
+   "published": false,
+   "when": {
+    "day": "2026-11-10",
+    "hour": null,
+    "until": null,
+    "lastDay": null,
+    "hourIs": "not_known",
+    "timezone": null,
+    "at": null,
+    "state": "to_come",
+    "dayIs": "expected"
+   },
+   "session": null,
+   "says": {
+    "moment": "Nov 10, 2026 · hour not known · expected day",
+    "left": null,
+    "session": null
+   }
+  },
+  {
+   "id": "next-results-period",
+   "event": {
+    "kind": "results",
+    "day": "2027-01-27",
+    "hour": "00:00/2027-02-01T24:00-05:00",
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2027-01-28T12:00:00Z",
+   "published": false,
+   "when": {
+    "day": "2027-01-27",
+    "hour": null,
+    "until": null,
+    "lastDay": "2027-02-01",
+    "hourIs": "not_known",
+    "timezone": "America/New_York",
+    "at": null,
+    "state": "to_come",
+    "dayIs": "expected"
+   },
+   "session": null,
+   "says": {
+    "moment": "From Jan 27 to Feb 1, 2027 · expected days",
+    "left": null,
+    "session": null
+   }
+  },
+  {
+   "id": "us-inflation-new-york",
+   "event": {
+    "kind": "release",
+    "day": "2026-11-10",
+    "hour": "08:30",
+    "clock": "America/New_York",
+    "place": null,
+    "dayIs": null,
+    "usual": true
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-10",
+    "hour": "08:30",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "usual",
+    "timezone": "America/New_York",
+    "at": "2026-11-10T13:30:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "before_open",
+    "partTo": "before_open",
+    "before": "2026-11-09",
+    "first": "2026-11-10",
+    "last": "2026-11-10",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 10, 2026 · 08:30, New York time",
+    "left": null,
+    "session": "Before the open, by its usual hour"
+   }
+  },
+  {
+   "id": "us-inflation-london",
+   "event": {
+    "kind": "release",
+    "day": "2026-11-10",
+    "hour": "08:30",
+    "clock": "America/New_York",
+    "place": null,
+    "dayIs": null,
+    "usual": true
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-10",
+    "hour": "08:30",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "usual",
+    "timezone": "America/New_York",
+    "at": "2026-11-10T13:30:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XLON",
+    "partFrom": "during",
+    "partTo": "during",
+    "before": "2026-11-09",
+    "first": "2026-11-10",
+    "last": "2026-11-10",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 10, 2026 · 08:30, New York time",
+    "left": null,
+    "session": "During the session, by its usual hour"
+   }
+  },
+  {
+   "id": "us-inflation-tokyo",
+   "event": {
+    "kind": "release",
+    "day": "2026-11-10",
+    "hour": "08:30",
+    "clock": "America/New_York",
+    "place": null,
+    "dayIs": null,
+    "usual": true
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-10",
+    "hour": "08:30",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "usual",
+    "timezone": "America/New_York",
+    "at": "2026-11-10T13:30:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XTKS",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-11-10",
+    "first": "2026-11-11",
+    "last": "2026-11-11",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 10, 2026 · 08:30, New York time",
+    "left": null,
+    "session": "After the close, by its usual hour"
+   }
+  },
+  {
+   "id": "us-inflation-a-coin",
+   "event": {
+    "kind": "release",
+    "day": "2026-11-10",
+    "hour": "08:30",
+    "clock": "America/New_York",
+    "place": null,
+    "dayIs": null,
+    "usual": true
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-10",
+    "hour": "08:30",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "usual",
+    "timezone": "America/New_York",
+    "at": "2026-11-10T13:30:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "24:00 UTC every day",
+    "partFrom": "before_close",
+    "partTo": "before_close",
+    "before": "2026-11-09",
+    "first": "2026-11-10",
+    "last": "2026-11-10",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 10, 2026 · 08:30, New York time",
+    "left": null,
+    "session": "Before the figure of that day was fixed, by its usual hour"
+   }
+  },
+  {
+   "id": "us-inflation-the-ecb-s-euro",
+   "event": {
+    "kind": "release",
+    "day": "2026-11-10",
+    "hour": "08:30",
+    "clock": "America/New_York",
+    "place": null,
+    "dayIs": null,
+    "usual": true
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-10",
+    "hour": "08:30",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "usual",
+    "timezone": "America/New_York",
+    "at": "2026-11-10T13:30:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "14:15 Europe/Berlin Mon-Fri",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-11-10",
+    "first": "2026-11-11",
+    "last": "2026-11-11",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 10, 2026 · 08:30, New York time",
+    "left": null,
+    "session": "After the figure of that day was fixed, by its usual hour"
+   }
+  },
+  {
+   "id": "us-inflation-to-come",
+   "event": {
+    "kind": "release",
+    "day": "2027-01-13",
+    "hour": "08:30",
+    "clock": "America/New_York",
+    "place": null,
+    "dayIs": null,
+    "usual": true
+   },
+   "now": "2027-01-10T13:30:00Z",
+   "published": false,
+   "when": {
+    "day": "2027-01-13",
+    "hour": "08:30",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "usual",
+    "timezone": "America/New_York",
+    "at": "2027-01-13T13:30:00Z",
+    "state": "to_come",
+    "dayIs": "scheduled"
+   },
+   "session": null,
+   "says": {
+    "moment": "Jan 13, 2027 · 08:30, New York time",
+    "left": "in 3 days",
+    "session": null
+   }
+  },
+  {
+   "id": "us-inflation-london-clocks-changed",
+   "event": {
+    "kind": "release",
+    "day": "2026-03-10",
+    "hour": "08:30",
+    "clock": "America/New_York",
+    "place": null,
+    "dayIs": null,
+    "usual": true
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-03-10",
+    "hour": "08:30",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "usual",
+    "timezone": "America/New_York",
+    "at": "2026-03-10T12:30:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XLON",
+    "partFrom": "during",
+    "partTo": "during",
+    "before": "2026-03-09",
+    "first": "2026-03-10",
+    "last": "2026-03-10",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Mar 10, 2026 · 08:30, New York time",
+    "left": null,
+    "session": "During the session, by its usual hour"
+   }
+  },
+  {
+   "id": "euro-inflation",
+   "event": {
+    "kind": "release",
+    "day": "2027-01-06",
+    "hour": "11:00",
+    "clock": "Europe/Luxembourg",
+    "place": null,
+    "dayIs": null,
+    "usual": true
+   },
+   "now": "2027-01-06T09:30:00Z",
+   "published": false,
+   "when": {
+    "day": "2027-01-06",
+    "hour": "11:00",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "usual",
+    "timezone": "Europe/Luxembourg",
+    "at": "2027-01-06T10:00:00Z",
+    "state": "to_come",
+    "dayIs": "scheduled"
+   },
+   "session": null,
+   "says": {
+    "moment": "Jan 6, 2027 · 11:00, Luxembourg time",
+    "left": "in 30 minutes",
+    "session": null
+   }
+  },
+  {
+   "id": "release-late",
+   "event": {
+    "kind": "release",
+    "day": "2027-01-13",
+    "hour": "08:30",
+    "clock": "America/New_York",
+    "place": null,
+    "dayIs": null,
+    "usual": true
+   },
+   "now": "2027-01-13T15:00:00Z",
+   "published": false,
+   "when": {
+    "day": "2027-01-13",
+    "hour": "08:30",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "usual",
+    "timezone": "America/New_York",
+    "at": "2027-01-13T13:30:00Z",
+    "state": "due",
+    "dayIs": null
+   },
+   "session": null,
+   "says": {
+    "moment": "Expected Jan 13, 2027 · we have no figure yet",
+    "left": null,
+    "session": null
+   }
+  },
+  {
+   "id": "meeting-that-may-move",
+   "event": {
+    "kind": "meeting",
+    "day": "2027-04-28",
+    "hour": null,
+    "clock": "America/New_York",
+    "place": null,
+    "dayIs": "tentative",
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": false,
+   "when": {
+    "day": "2027-04-28",
+    "hour": null,
+    "until": null,
+    "lastDay": null,
+    "hourIs": "not_known",
+    "timezone": "America/New_York",
+    "at": null,
+    "state": "to_come",
+    "dayIs": "tentative"
+   },
+   "session": null,
+   "says": {
+    "moment": "Apr 28, 2027 · hour not known · the day may still move",
+    "left": null,
+    "session": null
+   }
+  },
+  {
+   "id": "meeting-with-its-usual-hour",
+   "event": {
+    "kind": "meeting",
+    "day": "2027-01-27",
+    "hour": "14:00",
+    "clock": "America/New_York",
+    "place": null,
+    "dayIs": "scheduled",
+    "usual": true
+   },
+   "now": "2027-01-27T18:00:00Z",
+   "published": false,
+   "when": {
+    "day": "2027-01-27",
+    "hour": "14:00",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "usual",
+    "timezone": "America/New_York",
+    "at": "2027-01-27T19:00:00Z",
+    "state": "to_come",
+    "dayIs": "scheduled"
+   },
+   "session": null,
+   "says": {
+    "moment": "Jan 27, 2027 · 14:00, New York time",
+    "left": "in 1 hour",
+    "session": null
+   }
+  },
+  {
+   "id": "rate-in-force",
+   "event": {
+    "kind": "rate_change",
+    "day": "2026-11-12",
+    "hour": null,
+    "clock": "Europe/Berlin",
+    "place": null,
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-12",
+    "hour": null,
+    "until": null,
+    "lastDay": null,
+    "hourIs": "starts_the_day",
+    "timezone": "Europe/Berlin",
+    "at": "2026-11-11T23:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": null,
+   "says": {
+    "moment": "Nov 12, 2026 · first day in force",
+    "left": null,
+    "session": null
+   }
+  },
+  {
+   "id": "meeting-on-a-sunday",
+   "event": {
+    "kind": "meeting",
+    "day": "2020-03-15",
+    "hour": "17:00",
+    "clock": "America/New_York",
+    "place": null,
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2020-03-15",
+    "hour": "17:00",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "America/New_York",
+    "at": "2020-03-15T21:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "no_session",
+    "partTo": "no_session",
+    "before": "2020-03-13",
+    "first": "2020-03-16",
+    "last": "2020-03-16",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Mar 15, 2020 · 17:00, New York time",
+    "left": null,
+    "session": "New York was closed that day"
+   }
+  },
+  {
+   "id": "filing-1745",
+   "event": {
+    "kind": "filing",
+    "day": "2026-11-17",
+    "hour": "17:45",
+    "clock": "America/New_York",
+    "place": null,
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": true,
+   "when": {
+    "day": "2026-11-17",
+    "hour": "17:45",
+    "until": null,
+    "lastDay": null,
+    "hourIs": "exact",
+    "timezone": "America/New_York",
+    "at": "2026-11-17T22:45:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "after_close",
+    "partTo": "after_close",
+    "before": "2026-11-17",
+    "first": "2026-11-18",
+    "last": "2026-11-18",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 17, 2026 · 17:45, New York time",
+    "left": null,
+    "session": "After the close"
+   }
+  },
+  {
+   "id": "ex-dividend",
+   "event": {
+    "kind": "ex_dividend",
+    "day": "2026-11-12",
+    "hour": null,
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": false,
+   "when": {
+    "day": "2026-11-12",
+    "hour": null,
+    "until": null,
+    "lastDay": null,
+    "hourIs": "starts_the_day",
+    "timezone": "America/New_York",
+    "at": "2026-11-12T05:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "before_open",
+    "partTo": "before_open",
+    "before": "2026-11-11",
+    "first": "2026-11-12",
+    "last": "2026-11-12",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 12, 2026 · ex-dividend date: whoever buys from this day on does not get it",
+    "left": null,
+    "session": null
+   }
+  },
+  {
+   "id": "ex-dividend-on-a-holiday",
+   "event": {
+    "kind": "ex_dividend",
+    "day": "2026-11-26",
+    "hour": null,
+    "clock": null,
+    "place": "America/New_York",
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-12-28T12:00:00Z",
+   "published": false,
+   "when": {
+    "day": "2026-11-26",
+    "hour": null,
+    "until": null,
+    "lastDay": null,
+    "hourIs": "starts_the_day",
+    "timezone": "America/New_York",
+    "at": "2026-11-26T05:00:00Z",
+    "state": "out",
+    "dayIs": null
+   },
+   "session": {
+    "exchange": "XNYS",
+    "partFrom": "no_session",
+    "partTo": "no_session",
+    "before": "2026-11-25",
+    "first": "2026-11-27",
+    "last": "2026-11-27",
+    "closedEarlyAt": null
+   },
+   "says": {
+    "moment": "Nov 26, 2026 · ex-dividend date: whoever buys from this day on does not get it",
+    "left": null,
+    "session": null
+   }
+  },
+  {
+   "id": "split-place-not-known",
+   "event": {
+    "kind": "split",
+    "day": "2026-11-12",
+    "hour": null,
+    "clock": null,
+    "place": null,
+    "dayIs": null,
+    "usual": false
+   },
+   "now": "2026-11-12T11:00:00Z",
+   "published": false,
+   "when": {
+    "day": "2026-11-12",
+    "hour": null,
+    "until": null,
+    "lastDay": null,
+    "hourIs": "starts_the_day",
+    "timezone": null,
+    "at": null,
+    "state": "to_come",
+    "dayIs": null
+   },
+   "session": null,
+   "says": {
+    "moment": "Nov 12, 2026 · first day after the split",
+    "left": null,
+    "session": null
+   }
+  }
+ ]
+}

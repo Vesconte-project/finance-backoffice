@@ -152,7 +152,9 @@ const answer = (rows: Record<string, unknown>[]) => ({ available: true, reason: 
 test('a value that is not there is never a zero, and no written text passes as a flag', () => {
   const [metric] = parseMetrics(answer([{ metric: 'pe', value: null, currency: '', data: 'x', dataQualityFlags: { stale: true, late: false, 'Free text, here': true } }])).rows
   expect(metric).toMatchObject({ value: null, currency: null, knownAt: null, flags: ['stale', 'Not recognised'] })
-  expect(parseEarnings(answer([{ eventId: 'e', eventStatus: 'reported', epsActual: 0, isConfirmed: null }])).rows[0]).toMatchObject({ epsActual: 0, epsEstimate: null, confirmed: null })
+  const when = { day: '2026-11-17', hour: null, until: null, lastDay: null, hourIs: 'not_known', timezone: null, at: null, state: 'out', dayIs: null, knownOn: '2026-11-18' }
+  expect(parseEarnings(answer([{ eventId: 'e', eventStatus: 'reported', epsActual: 0, when }])).rows[0]).toMatchObject({ epsActual: 0, epsEstimate: null, when })
+  expect(() => parseEarnings(answer([{ eventId: 'e', eventStatus: 'reported', reportDate: '2026-11-17' }]))).toThrow()
   expect(() => parseMetrics({ available: true, rows: 'x' })).toThrow()
   expect(() => parseMetrics({ available: false, rows: [] })).toThrow('The section could not be read.')
 })

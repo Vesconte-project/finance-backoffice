@@ -20,7 +20,8 @@ function discoveredFiles(): string[] {
 }
 
 test('every test file of the repository runs in npm test', () => {
-  const expected = filesUnder(root).filter(file => file.startsWith('tests/') || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file)).sort()
+  // `tests/contracts` has the examples that are the same file in other repositories.
+  const expected = filesUnder(root).filter(file => (file.startsWith('tests/') && !/^tests\/contracts\/\w+\.json$/.test(file)) || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file)).sort()
   assert.ok(expected.includes('tests/test-discovery.test.ts'))
   assert.deepEqual(discoveredFiles(), expected)
 }, 30_000)
