@@ -7,10 +7,10 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import Skeleton from '@/components/ui/Skeleton'
 import Timestamp from '@/components/ui/Timestamp'
 import type { Column } from '@/components/ui/table-view'
-import { planLabel, stateText, usualMetric, TYPE_NAMES, type AccountDetail, type UsagePeriod } from '@/lib/customers/accounts'
+import { stateText, usualMetric, TYPE_NAMES, type AccountDetail, type UsagePeriod } from '@/lib/customers/accounts'
 import { credits } from '@/lib/customers/usage'
 import { shortId } from '@/lib/ui/palette'
-import { AMOUNT, CLOSING, internalPlanEnding, LAST_AMOUNT, MetricName, PLAN_NOTE, planFacts, subscriptionFacts, TestBillingLine } from './account-facts'
+import { AMOUNT, CLOSING, LAST_AMOUNT, MetricName, PLAN_NOTE, planFacts, RecordedPlan, subscriptionFacts, teamPlanEnding, TestBillingLine } from './account-facts'
 import styles from './customers.module.css'
 
 /** The backend sends the newest ones and does not say when there are more. */
@@ -19,7 +19,7 @@ const PERIOD_LIMIT = 12
 /** `several`: more than the usual metric, so each line says which one, beside its plan, which takes what the others leave. */
 const columns = (now: string, several = false): Column<UsagePeriod>[] => [
   { key: 'period', label: 'Period, UTC', width: several ? 168 : undefined, mono: true, rowHeader: true, phone: 'title', render: period => <span className={styles.mono}><Timestamp value={period.starts_at} format="day" now={now} /> to <Timestamp value={period.ends_at} format="day" now={now} /></span> },
-  { key: 'plan', label: several ? 'Plan, metric' : 'Plan', width: several ? undefined : 128, wrap: true, phone: 'start', phoneLabel: '', render: period => <>{planLabel(period.plan_key, period.plan_source)}<span className={several ? undefined : styles.phone}>, <MetricName metric={period.metric} /></span></> },
+  { key: 'plan', label: several ? 'Plan, metric' : 'Plan', width: several ? undefined : 128, wrap: true, phone: 'start', phoneLabel: '', render: period => <><RecordedPlan {...period} /><span className={several ? undefined : styles.phone}>, <MetricName metric={period.metric} /></span></> },
   ...(several ? [] : [{ key: 'metric', label: 'Metric', width: 150, hideBelow: 840, phone: 'hidden', render: period => <MetricName metric={period.metric} /> } satisfies Column<UsagePeriod>]),
   { key: 'quota', label: 'Quota', width: AMOUNT, align: 'end', mono: true, phone: 'hidden', render: period => credits(period.quota_milli) },
   { key: 'reserved', label: 'Reserved', width: AMOUNT, align: 'end', mono: true, phone: 'hidden', render: period => credits(period.reserved_milli) },
@@ -30,7 +30,7 @@ const counts = (values: Record<string, number>) => Object.entries(values).map(([
 
 export default function AccountDetails({ detail, now }: { detail: AccountDetail; now: string }) {
   const { account, usage_periods: periods } = detail
-  const ending = internalPlanEnding(account, now), state = stateText(account), closing = account.status === 'closing'
+  const ending = teamPlanEnding(account, now), state = stateText(account), closing = account.status === 'closing'
   return (
     <ObjectPage
       header={<ObjectHeader

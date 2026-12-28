@@ -5,10 +5,11 @@ import MissingValue, { QuietFact } from '@/components/ui/MissingValue'
 import PageSection from '@/components/ui/PageSection'
 import PromptPanel from '@/components/ui/PromptPanel'
 import Timestamp from '@/components/ui/Timestamp'
+import Unread from '@/components/ui/Unread'
 import type { Column } from '@/components/ui/table-view'
-import { metricName, planLabel, usualMetric } from '@/lib/customers/accounts'
-import { credits, monthName, type CompanyQuota, type CompanyWork, type CustomerMonth, type CustomerUse, type InternalCap, type MonthlyUsage } from '@/lib/customers/usage'
-import { AMOUNT, LAST_AMOUNT, MetricName } from './account-facts'
+import { metricName, usualMetric } from '@/lib/customers/accounts'
+import { credits, monthName, USAGE_REQUESTS, type CompanyQuota, type CompanyWork, type CustomerMonth, type CustomerUse, type InternalCap, type UsageReading } from '@/lib/customers/usage'
+import { AMOUNT, LAST_AMOUNT, MetricName, RecordedPlan } from './account-facts'
 import styles from './customers.module.css'
 
 const Phone = ({ children }: { children: ReactNode }) => <span className={styles.phone}>{children}</span>
@@ -18,14 +19,14 @@ const ORIGINS = { customer: 'Customer', internal: 'Internal', platform: 'Platfor
 type UsageRow = { month: string; metric: string }
 const month: Column<{ month: string }> = { key: 'month', label: 'Month', width: 76, rowHeader: true, phone: 'title', render: row => monthName(row.month) }
 /** The plan, and the metric where there is room. With more than the usual metric each line says which one, beside its plan. */
-function planColumns<Row extends UsageRow>(rows: readonly Row[], label: (row: Row) => string): Column<Row>[] {
+function planColumns<Row extends UsageRow>(rows: readonly Row[], label: (row: Row) => ReactNode): Column<Row>[] {
   const several = !rows.every(row => usualMetric(row.metric))
   return [
     ...(several ? [] : [{ key: 'metric', label: 'Metric', width: 124, hideBelow: 1000, phone: 'hidden', render: row => <MetricName metric={row.metric} /> } satisfies Column<Row>]),
     { key: 'plan', label: several ? 'Plan, metric' : 'Plan', wrap: true, phone: 'badge', render: row => <>{label(row)}{several ? <>, <MetricName metric={row.metric} /></> : null}</> },
   ]
 }
-const recordedPlan = (row: { plan_key: string | null; plan_source: string | null }) => planLabel(row.plan_key, row.plan_source)
+const recordedPlan = (row: { plan_key: string | null; plan_source: string | null }) => <RecordedPlan {...row} />
 const amount = <Row,>(key: string, label: string, milli: (row: Row) => number, phone?: (row: Row) => string): Column<Row> => ({ key, label, width: AMOUNT, align: 'end', mono: true,
   ...(phone ? { phone: 'start', phoneLabel: '' } : { phone: 'hidden' }), render: row => phone ? <><span className={styles.wide}>{credits(milli(row))}</span><span className={styles.phone}>{phone(row)}</span></> : credits(milli(row)) })
 
@@ -63,18 +64,24 @@ const ADMIN_COLUMNS: Column<AdminRow>[] = [month, { key: 'admin', label: 'Commit
 
 function adminRows({ month, per_admin_milli: most, by_admin: admins, by_admin_omitted: omitted }: InternalCap): AdminRow[] {
   const line = (key: string, value: ReactNode): AdminRow => ({ month, key: `${month} ${key}`, value })
-  if (admins === undefined || omitted === undefined) return [line('missing', <MissingValue reason="not_available" label="Not on this backend yet" />)]
   return [
     ...admins.map(({ user_id: id, committed_milli: milli }) => line(id, <><span className={styles.mono} title={id}>{id.slice(0, 8)}</span>, <span className={styles.mono}>{credits(milli)}</span> of <span className={styles.mono}>{credits(most)}</span></>)),
-    ...(omitted > 0 ? [line('more', `and ${omitted} more`)] : []),
+    ...(omitted > 0 ? [line('more', `and ${omitted} more, not shown`)] : []),
     ...(admins.length === 0 && omitted === 0 ? [line('none', <QuietFact fact="None" />)] : []),
   ]
 }
 
-const rowKey = (row: UsageRow & { plan_key: string | null; plan_source: string | null; group?: string; origin?: string }) => [row.month, row.metric, row.group ?? row.origin ?? '', row.plan_key, row.plan_source].join(' ')
+const rowKey = (row: UsageRow & { plan_key: string | null; plan_source: string | null; group?: string; origin?: string }) => JSON.stringify([row.month, row.metric, row.group ?? row.origin, row.plan_key, row.plan_source])
+
+/** Why the admins of some month are not all in the table under it. */
+function AdminsLeftOut({ rest }: { rest: NonNullable<UsageReading['rest']> }) {
+  const note = 'An admin who is not shown may have a larger amount.'
+  return rest.state === 'too_many' ? <PromptPanel size="line" tone="warning" title={`The list by admin stops after ${USAGE_REQUESTS} requests.`} description={note} />
+    : <Unread form="line" name="The other admins" reading={rest} rest={note} />
+}
 
 /** The four parts of the usage. `asked`: the months of the request, newest first. */
-export default function UsageSections({ usage, asked, now }: { usage: MonthlyUsage; asked: readonly string[]; now: string }) {
+export default function UsageSections({ usage, rest, asked, now }: UsageReading & { asked: readonly string[]; now: string }) {
   const { grouped, caps } = usage
   const mixed = usage.environment_separated ? null : ' Test and live usage are not separated.'
   const capRows = asked.map(month => ({ month, cap: caps.find(cap => cap.month === month) }))
@@ -107,6 +114,7 @@ export default function UsageSections({ usage, asked, now }: { usage: MonthlyUsa
     </PageSection>
     <PageSection title="Internal caps">
       <DataTable embedded caption="Internal caps by month, in credits" rows={capRows} rowKey={row => row.month} columns={CAP_COLUMNS} />
+      {rest ? <div className={styles.gap}><AdminsLeftOut rest={rest} /></div> : null}
       {configured.length ? <div className={styles.gap}><DataTable embedded caption="Committed by each admin, by month, in credits" rows={configured.flatMap(adminRows)} rowKey={row => row.key} columns={ADMIN_COLUMNS} /></div> : null}
       <p className={styles.notes}>Committed is reserved minus returned. It is not consumption. Only this backend&apos;s billing environment.</p>
     </PageSection>

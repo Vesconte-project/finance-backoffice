@@ -358,7 +358,7 @@ test('the admins page says who, until when and what has no effect, and changes n
   answer = () => Response.json(people())
   await admins()
   for (const words of ['Your access as founder-admin ends Jan 17, 2027, in\u00a026\u00a0d.', 'old is ignored by the backend. Its 1 active grant has no effect.', 'Does not open the backoffice on its own', 'Has a permission this backend does not know',
-    'The internal plan is not read here.', 'Grants are changed by the operator, not here.', 'Evaluated 09:01 UTC']) expect(text()).toContain(words)
+    'Plans are not read here.', 'Grants are changed by the operator, not here.', 'Evaluated 09:01 UTC']) expect(text()).toContain(words)
   expect(screen.getByRole('link', { name: 'See accounts' }).getAttribute('href')).toBe('/customers')
   for (const control of [...screen.queryAllByRole('button'), ...screen.queryAllByRole('link')]) expect(control.textContent).not.toMatch(/grant|extend|renew|revoke/i)
   cleanup()
@@ -382,7 +382,7 @@ test('access without an end says so in the list and in the panel, and a real dat
   expect(text()).not.toContain('9999')
   expect(text()).not.toContain('Your access as')
   expect(text()).toContain('founder-admin for 7be1920a ends Jan 17, 2027')
-  expect(text()).toContain('Its end, if it has one, is in Accounts.')
+  expect(text()).toContain('The end of a plan, if it has one, is in Accounts.')
   cleanup()
   await admins({ selected: `grant:${id(2)}` })
   expect(until()).toBe('Jan 17, 2027, 10:39 UTC, in 26 d')

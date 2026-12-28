@@ -3,12 +3,12 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Timestamp from '@/components/ui/Timestamp'
 import type { Fact } from '@/components/ui/FactList'
-import { billingText, internalPlanEnd, metricName, planText, sourceText, stateText, subscriptionText, type Account } from '@/lib/customers/accounts'
+import { billingText, metricName, payerText, planText, sourceName, sourceText, stateText, subscriptionText, teamPlanEnd, type Account } from '@/lib/customers/accounts'
 import { hasNoEnd } from '@/lib/ops/access'
 import { formatTimestamp } from '@/lib/ui/format'
 import styles from './customers.module.css'
 
-export const PLAN_NOTE = 'The plan is a grant on record. It does not prove access.'
+export const PLAN_NOTE = 'The plan on record does not prove access.'
 /** What "Closing" means. The backend does not send the date. */
 export const CLOSING = { title: 'Deletion requested.', description: 'The person can keep the account until we begin to erase it. The date is not shown here.' }
 
@@ -28,10 +28,17 @@ export function MetricName({ metric }: { metric: string }) {
   return code ? <span className={styles.mono}>{text}</span> : text
 }
 
+/** Of a usage row, which has the key of its plan and not its name. */
+export function RecordedPlan({ plan_key: key, plan_source: source }: { plan_key: string | null; plan_source: string | null }) {
+  return key === null ? 'No plan recorded' : <><span className={styles.mono}>{key}</span>{source === null ? null : `, ${sourceName(source)}`}</>
+}
+
 export function planFacts(account: Account, now: string): Fact[] {
   const { plan } = account, selected = plan.status === 'selected'
   return [
     { label: 'Plan', value: planCell(account) },
+    // The usage names a plan by its key.
+    ...(selected ? [{ label: 'Plan key', value: plan.key, mono: true }, { label: 'Paid by', value: payerText(plan) }] : []),
     { label: 'Source', value: said(sourceText(plan)) },
     { label: 'Billing', value: billingCell(account) },
     ...(selected ? [
@@ -58,10 +65,10 @@ export function subscriptionFacts(account: Account, now: string): Fact[] {
   ]
 }
 
-/** "Internal plan ends in 26 d", or null when it does not end soon. */
-export function internalPlanEnding(account: Account, now: string): string | null {
-  const end = formatTimestamp(internalPlanEnd(account, now), { format: 'relative', now })
-  return end.state === 'ok' ? `Internal plan ends ${end.text}` : null
+/** Its name, and "plan ends in 26 d". Null when the team does not pay for it or it does not end soon. */
+export function teamPlanEnding(account: Account, now: string): string | null {
+  const end = formatTimestamp(teamPlanEnd(account, now), { format: 'relative', now })
+  return end.state === 'ok' ? `${account.plan.label} plan ends ${end.text}` : null
 }
 
 export function TestBillingLine() {

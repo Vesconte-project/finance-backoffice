@@ -104,7 +104,7 @@ export default function AdminList({ answer, me }: { answer: AccessRoles; me: str
       footer={<section className={styles.roles} aria-labelledby="roles">
         <h2 id="roles" className={styles.heading}>Roles</h2>
         {roles.length ? <RoleTable columns={toColumnViews(rolesView)} rows={toRowViews({ columns: rolesView, rows: roles, rowKey: roleKey })} /> : <p className={styles.notes}>No roles returned.</p>}
-        <p className={styles.notes}>Grants are changed by the operator, not here. The internal plan is not read here. Its end, if it has one, is in Accounts. <TextLink href="/customers">See accounts</TextLink></p>
+        <p className={styles.notes}>Grants are changed by the operator, not here. Plans are not read here. The end of a plan, if it has one, is in Accounts. <TextLink href="/customers">See accounts</TextLink></p>
       </section>}
     />
   )
