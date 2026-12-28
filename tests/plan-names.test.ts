@@ -12,6 +12,11 @@ const NAMES = 'free|pro|premium|internal'
 /** The same words where they name something else, with the number of places. Nothing that names a plan enters. */
 const OTHER_WORDS: Record<string, Record<string, [places: number, what: string]>> = {
   'components/customers/UsageSections.tsx': { "internal: 'Internal'": [1, 'the origin of a job'] },
+  'components/data/SourceRegister.tsx': {
+    "`${total} ${total === 1 ? 'kind' : 'kinds'} of data: ${summary.free} free, ${summary.lastResort} on the last resort, ${summary.missing} missing.${attentionText(summary.attention)}`": [1, 'what a source of data costs'],
+    "standing !== 'free'": [1, 'what a source of data costs'],
+    'summary.free': [2, 'what a source of data costs'],
+  },
   'lib/access/audit.ts': {
     "['internal.plan.renewed', 'Internal plan renewed']": [1, 'an event of the audit, which keeps its name'],
     "['internal.plan.revoked', 'Internal plan removed']": [1, 'an event of the audit, which keeps its name'],
@@ -26,6 +31,15 @@ const OTHER_WORDS: Record<string, Record<string, [places: number, what: string]>
     "'customer' | 'internal' | 'platform'": [1, 'the origin of a job'],
     "oneOf('customer', 'internal', 'platform')": [1, 'the origin of a job'],
   },
+  'lib/data/sources.ts': {
+    "['free', { status: 'normal', label: 'Free' }]": [1, 'what a source of data costs'],
+    "label: 'Free'": [1, 'what a source of data costs'],
+    "['internal', 'Internal only']": [1, 'what the terms of a source of data allow'],
+    'free: count(summary.free)': [1, 'what a source of data costs'],
+    'free: number;': [1, 'what a source of data costs'],
+    'summary.free': [1, 'what a source of data costs'],
+  },
+  'lib/ui/status.ts': { "['Completed', 'Wrote rows', 'Off', 'None', 'Free']": [1, 'what a source of data costs'] },
 }
 
 // A text that is only a name, that lists several (a pattern too), or that says "the pro plan".
