@@ -40,6 +40,8 @@ const summary = (overrides: Row = {}): Row => ({
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
 const section = (rows: Row[], overrides: Row = {}): Row => ({ available: true, reason: PRIVATE, symbol: 'A', count: rows.length, rows, ...overrides })
 const metric = (overrides: Row = {}): Row => ({ symbol: 'A', metric: 'pe_ratio', value: null, currency: null, observationDate: '2026-12-18', knownAt: '2026-12-18T00:00:00', source: 'yahoo', sourceUpdatedAt: null, ingestedAt: null, methodologyVersion: null, dataQualityFlags: { [PRIVATE]: PRIVATE }, ...overrides })
+const result = (eventId: string, overrides: Row = {}, when: Row = {}): Row => ({ eventId, ...overrides,
+  when: { day: '2026-11-10', hour: '16:05', until: null, lastDay: null, hourIs: 'exact', timezone: 'America/New_York', at: '2026-11-10T21:05:00Z', state: 'out', dayIs: null, knownOn: '2026-11-10', ...when } })
 const job = (id: string, ticker: string): Row => ({ job_id: id, analysis_type: 'data_ops_rebuild', ticker: 'MARKET', status: 'completed', created_at: '2026-12-19T10:00:00Z', started_at: null, finished_at: null, error_message: PRIVATE,
   params: { domain: 'market', mode: 'rebuild_from_start_date', dry_run: true, scope: { scope_type: 'ticker', ticker, start_date: '2026-12-01', end_date: '2026-12-02' } }, result: null })
 
@@ -233,11 +235,33 @@ test('a cut list says so', async () => {
 })
 
 test('the earnings never take the currency of the ticker', async () => {
-  answers[at('earnings-events/latest')] = json(section([{ eventId: 'e', fiscalPeriod: 'Q3', eventStatus: 'other', epsActual: 0 }]))
+  answers[at('earnings-events/latest')] = json(section([result('e', { fiscalPeriod: 'Q3', eventStatus: 'other', epsActual: 0 })]))
   search = 'tab=earnings&selected=e%7Cnull'
   const page = await shown({ tab: 'earnings', selected: 'e|null' })
   expect(page).toContain('Currency not recorded for these amounts. Latest known values, not point in time.')
-  expect(page).toContain('Confirmed Not known')
+  expect(page).toContain('When Nov 10, 2026 · 16:05, New York time Time details 21:05 UTC · hour given by the source · read on Nov 10, 2026')
+  expect(page).not.toMatch(/Confirmed|Report time|old version/)
+})
+
+test('an old version of a result is never a figure that is missing', async () => {
+  const path = at('earnings-events'), due = { state: 'due', at: '2026-11-10T21:05:00Z' }
+  const old = result('old', { eventStatus: 'estimated' }, due), now = result('now', { eventStatus: 'estimated' }, { ...due, day: '2026-11-12' })
+  const listed = (latest: () => Response) => { answers[path] = () => new URLSearchParams(calls.at(-1)!.split('?')[1]).get('latestOnly') === 'true' ? latest() : Response.json(section([now, old])) }
+  const open = (key: string) => { search = `tab=earnings&show=history&selected=${key}%7Cnull`; return shown({ tab: 'earnings', show: 'history', selected: `${key}|null` }) }
+  listed(() => Response.json(section([now])))
+  const replaced = await open('old')
+  expect(replaced).toContain('Estimated, old version')
+  expect(replaced).toContain('When Nov 10, 2026 · 16:05, New York time')
+  expect(replaced).toContain('Version old version')
+  expect(replaced).not.toContain('no figure yet')
+  // The one in force has its own words.
+  expect(replaced).toContain('Expected Nov 12, 2026')
+  expect(await open('now')).toContain('When Expected Nov 12, 2026 · we have no figure yet')
+  // Without the versions in force, nothing is said of either.
+  listed(() => Response.json({ detail: PRIVATE }, { status: 503 }))
+  const unread = await open('now')
+  expect(unread).toContain('Estimated, version in force not read')
+  expect(unread).not.toMatch(/no figure yet|old version|Expected Nov/)
 })
 
 test('a suspended ticker says why and since when', async () => {

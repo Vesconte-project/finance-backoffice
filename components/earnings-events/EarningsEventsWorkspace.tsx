@@ -3,6 +3,8 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { readOperation } from '@/lib/admin-api/client'
 import { asRecord, firstList, NOT_READ, readRowCount, type RowRecord } from '@/lib/payload'
+import { resultWhen, VERSION_WORDS, versionOf, type ResultVersion } from '@/lib/result-versions'
+import { readWhen, type When } from '@/lib/when'
 
 type Props = { adminActor: string }
 type EarningsMode = 'pit' | 'latest'
@@ -10,11 +12,9 @@ type EarningsMode = 'pit' | 'latest'
 type EarningsRow = {
   eventId: string
   fiscalPeriod: string
-  reportDate: string | null
-  reportTime: string | null
-  timezone: string | null
+  when: When | null
+  version: ResultVersion
   eventStatus: string
-  isConfirmed: boolean | null
   epsActual: number | null
   epsEstimate: number | null
   epsSurprise: number | null
@@ -47,7 +47,9 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
   const [payload, setPayload] = useState<unknown | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const response = useMemo(() => normalizeResponse(payload), [payload])
+  // The versions in force, read beside a list with every version. Null when they were not read.
+  const [inForce, setInForce] = useState<unknown | null>(null)
+  const response = useMemo(() => normalizeResponse(payload, inForce), [payload, inForce])
 
   async function loadEvents(
     nextSymbol = symbol,
@@ -67,8 +69,16 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
     const params = { ticker: normalizedSymbol }
     const query = { limit: 250, eventStatus: nextStatus, fiscalPeriod: nextPeriod.trim() }
     try {
-      setPayload(nextMode === 'latest' ? await readOperation('market.earnings-events.latest', { params, query })
-        : await readOperation('market.earnings-events', { params, query: { ...query, latestOnly: nextLatestOnly } }))
+      const list = (latest: boolean) => readOperation('market.earnings-events', { params, query: { ...query, latestOnly: latest } })
+      if (nextMode === 'pit' && !nextLatestOnly) {
+        const [every, latest] = await Promise.all([list(false), list(true).catch(() => null)])
+        setInForce(latest)
+        setPayload(every)
+      } else {
+        const latest = nextMode === 'latest' ? await readOperation('market.earnings-events.latest', { params, query }) : await list(true)
+        setInForce(latest)
+        setPayload(latest)
+      }
     } catch (requestError) {
       setPayload(null)
       setError(errorMessage(requestError))
@@ -103,14 +113,14 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
           <div>
             <p className="eyebrow">Analyst workspace</p>
             <h1>Earnings Events</h1>
-            <p className="small">{mode === 'latest' ? 'Latest enriched is non-PIT and must not be used for strict backtests.' : 'Canonical temporal observations. Known at is the source-cache observation date, not the earnings report date.'}</p>
+            <p className="small">{mode === 'latest' ? 'The version in force of each result, as it is known now. It is non-PIT and must not be used for strict backtests.' : 'Canonical temporal observations. Known at is the source-cache observation date, not the earnings report date.'}</p>
           </div>
           <div className="small">Admin: {adminActor}</div>
         </div>
 
         <div className="tabs" role="tablist" aria-label="Earnings event read mode">
           <button aria-selected={mode === 'pit'} className={mode === 'pit' ? 'primary' : 'secondary'} onClick={() => selectMode('pit')} role="tab" type="button">Temporal PIT</button>
-          <button aria-selected={mode === 'latest'} className={mode === 'latest' ? 'primary' : 'secondary'} onClick={() => selectMode('latest')} role="tab" type="button">Latest enriched</button>
+          <button aria-selected={mode === 'latest'} className={mode === 'latest' ? 'primary' : 'secondary'} onClick={() => selectMode('latest')} role="tab" type="button">In force</button>
         </div>
 
         <form className="query" onSubmit={submit}>
@@ -157,7 +167,7 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
             <thead>
               <tr>
                 <th>Fiscal period</th>
-                <th>Report date/time</th>
+                <th>When</th>
                 <th>Status</th>
                 <th>EPS actual / estimate / surprise</th>
                 <th>Revenue actual / estimate</th>
@@ -170,11 +180,12 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
             <tbody>
               {loading ? <EmptyRow message="Loading earnings event observations..." /> : null}
               {!loading && !error && response.rows.length === 0 ? <EmptyRow message={response.available === false ? 'Earnings events read model is unavailable.' : response.count === null ? NOT_READ : 'No earnings event observations match these filters.'} /> : null}
-              {!loading && !error ? response.rows.map((row) => (
-                <tr key={row.eventId}>
+              {!loading && !error ? response.rows.map((row) => {
+                const when = row.when && resultWhen(row.when, row.version)
+                return <tr key={row.eventId}>
                   <td><strong>{row.fiscalPeriod}</strong></td>
-                  <td>{row.reportDate ?? '-'}<div className="small">{row.reportTime ?? '-'} {row.timezone ?? ''}</div></td>
-                  <td><span className="badge muted">{row.eventStatus}</span><div className="small">{row.isConfirmed === true ? 'confirmed' : 'not confirmed'}</div></td>
+                  <td>{when ? <><time dateTime={when.stamp}>{when.line}</time><div className="small">{when.technical}</div></> : NOT_READ}</td>
+                  <td><span className="badge muted">{row.eventStatus}</span><div className="small">{VERSION_WORDS[row.version]}</div></td>
                   <td>{formatNumber(row.epsActual)} / {formatNumber(row.epsEstimate)} / {formatNumber(row.epsSurprise)}</td>
                   <td>{formatNumber(row.revenueActual)} / {formatNumber(row.revenueEstimate)}</td>
                   <td>{row.knownAt ?? '-'}</td>
@@ -182,7 +193,7 @@ export function EarningsEventsWorkspace({ adminActor }: Props) {
                   <td className="small">{formatRevenueProvenance(row.sourceMetadata)}</td>
                   <td className="small">{formatFlags(row.dataQualityFlags)}</td>
                 </tr>
-              )) : null}
+              }) : null}
             </tbody>
           </table>
         </div>
@@ -201,9 +212,10 @@ function AvailabilityBadge({ available }: { available: boolean | null }) {
   return <span className="badge muted">not loaded</span>
 }
 
-function normalizeResponse(payload: unknown): EarningsResponse {
+function normalizeResponse(payload: unknown, latest: unknown): EarningsResponse {
   const record = asRecord(payload)
-  const rows = firstList<RowRecord>(payload, ['rows']).map(normalizeRow)
+  const inForce = readRowCount(latest) === null ? null : new Set(firstList<RowRecord>(latest, ['rows']).map(eventIdOf))
+  const rows = firstList<RowRecord>(payload, ['rows']).map((row) => normalizeRow(row, inForce))
   return {
     available: typeof record?.available === 'boolean' ? record.available : null,
     reason: readString(record, ['reason']),
@@ -215,15 +227,16 @@ function normalizeResponse(payload: unknown): EarningsResponse {
   }
 }
 
-function normalizeRow(value: RowRecord): EarningsRow {
+const eventIdOf = (value: RowRecord): string => readString(value, ['eventId', 'event_id']) ?? ''
+
+function normalizeRow(value: RowRecord, inForce: ReadonlySet<string> | null): EarningsRow {
+  const eventId = eventIdOf(value)
   return {
-    eventId: readString(value, ['eventId', 'event_id']) ?? '',
+    eventId,
     fiscalPeriod: readString(value, ['fiscalPeriod', 'fiscal_period']) ?? '',
-    reportDate: readString(value, ['reportDate', 'report_date']),
-    reportTime: readString(value, ['reportTime', 'report_time']),
-    timezone: readString(value, ['timezone']),
+    when: readWhen(value.when),
+    version: versionOf(eventId, inForce),
     eventStatus: readString(value, ['eventStatus', 'event_status']) ?? 'unknown',
-    isConfirmed: typeof value.isConfirmed === 'boolean' ? value.isConfirmed : typeof value.is_confirmed === 'boolean' ? value.is_confirmed : null,
     epsActual: readNumber(value.epsActual ?? value.eps_actual),
     epsEstimate: readNumber(value.epsEstimate ?? value.eps_estimate),
     epsSurprise: readNumber(value.epsSurprise ?? value.eps_surprise),

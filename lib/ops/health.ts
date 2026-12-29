@@ -56,7 +56,7 @@ const wasRefused = (row: HealthRow) => isRefused(row.reason) && ['FAILED', 'UNKN
 
 export function classify(row: HealthRow): { group: Group; part: Part | null } {
   const reason = readReason(row)
-  if (['disabled_on_purpose', 'schedule_retired'].includes(reason)) return { group: 'off', part: null }
+  if (reason === 'disabled_on_purpose') return { group: 'off', part: null }
   if (wasRefused(row)) return row.critical ? { group: 'attention', part: 'refused' } : { group: 'unverified', part: null }
   if (BAD.includes(row.headline)) return { group: 'attention', part: 'problem' }
   const unverified = { group: row.critical ? 'attention' : 'unverified', part: row.critical ? 'unverified' : null } as const

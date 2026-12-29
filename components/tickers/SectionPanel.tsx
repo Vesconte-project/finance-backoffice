@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import FactList, { type Fact } from '@/components/ui/FactList'
 import LinkButton from '@/components/ui/LinkButton'
 import SidePanel, { PanelSection } from '@/components/ui/SidePanel'
+import { resultWhen, VERSION_WORDS } from '@/lib/result-versions'
 import type { ActionRow, EarningsRow, FilingRow, MetricRow, StatementRow } from '@/lib/universe/ticker-answers'
 import { ACTION_TYPES, EVENT_STATES, periodOf } from '@/lib/universe/ticker-tabs'
 import { amount, day, option, time } from './Values'
@@ -41,10 +42,10 @@ function describe(item: SectionItem, now: string): { title: string; meta?: React
         action: row.url ? <LinkButton external href={row.url}>Open filing</LinkButton> : undefined }
     }
     case 'earnings': {
-      const { row } = item
-      return { title: row.period ?? 'Period not recorded', meta: day(row.reportDate, now),
-        stored: [on('Report date', row.reportDate), plain('Report time', row.time && [row.time, row.zone ?? 'zone not recorded'].join(', ')), { label: 'Status', value: option(EVENT_STATES, row.status) },
-          { label: 'Confirmed', value: row.confirmed === null ? null : row.confirmed ? 'Yes' : 'No' },
+      const { row } = item, when = resultWhen(row.when, row.version), version = VERSION_WORDS[row.version]
+      return { title: row.period ?? 'Period not recorded', meta: when.day,
+        stored: [{ label: 'When', value: <time dateTime={when.stamp}>{when.line}</time> }, ...(when.technical ? [plain('Time details', when.technical)] : []), { label: 'Status', value: option(EVENT_STATES, row.status) },
+          ...(version ? [plain('Version', version)] : []),
           number('EPS actual', row.epsActual), number('EPS estimate', row.epsEstimate), number('EPS surprise', row.epsSurprise), number('EPS surprise %', row.epsSurprisePercent),
           number('Revenue actual', row.revenueActual), number('Revenue estimate', row.revenueEstimate), number('Revenue surprise', row.revenueSurprise), number('Revenue surp. %', row.revenueSurprisePercent)],
         origin: [plain('Source', row.source), at('Known at', row.knownAt)] }

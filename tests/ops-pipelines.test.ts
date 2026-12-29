@@ -15,12 +15,12 @@ const ID = '3f0c2b1a-5d4e-4f60-8a7b-9c0d1e2f3a4b'
 const ok = <T>(data: T): ReadState<T> => ({ state: 'ok', data })
 const FAILURES: ReadState<never>[] = [{ state: 'not_served' }, { state: 'no_permission', permissions: [] }, { state: 'unavailable' }, { state: 'malformed' }, { state: 'rate_limited', retryAfter: 60 }, { state: 'invalid', status: 422, message: null }]
 
-// The registry of the backend at da17fec (app/pipeline_registry.py): whether each pipeline
+// The registry of the backend at a8eed780 (app/pipeline_registry.py): whether each pipeline
 // is critical, and whether it leaves a receipt or a build that proves a write.
 const REGISTRY: [key: string, critical: boolean, proof: boolean][] = [
   ['dataops-daily', true, false], ['market-daily.apac', true, true], ['market-daily.eu', true, true], ['market-daily.us', true, true], ['fundamentals-daily', true, true], ['earnings-daily', true, true], ['macro-daily', true, true],
-  ['source-files-daily', false, true], ['release-calendar-daily', true, true], ['trading-calendar-daily', true, true], ['entity-identity-refresh', false, false], ['listing-lifecycle-probe', false, false], ['event-observations-daily', false, false],
-  ['feature-build-daily', true, true], ['feature-event-observations-daily', false, false],
+  ['source-files-daily', false, true], ['release-calendar-daily', true, true], ['trading-calendar-daily', true, true], ['entity-identity-refresh', false, false], ['listing-lifecycle-probe', false, false],
+  ['feature-build-daily', true, true],
 ]
 
 const run = (overrides: Row = {}): Row => ({ id: ID, state_type: 'COMPLETED', state_name: 'Completed', expected_start_at: '2026-12-21T18:00:00Z', started_at: '2026-12-21T18:00:00Z', ended_at: '2026-12-21T18:21:00Z', url: null, ...overrides })
@@ -44,10 +44,10 @@ test('each pipeline of the registry has a name, an effect and a deployment', () 
   assert.deepEqual([...PIPELINE_KEYS].sort(), REGISTRY.map(([key]) => key).sort())
   for (const key of PIPELINE_KEYS) {
     assert.notEqual(pipelineName(key), key)
-    assert.ok(effectOnReaders(key) === 'Nothing visible' || effectOnReaders(key).includes(' may '), key)
+    assert.ok(effectOnReaders(key).includes(' may '), key)
   }
   assert.deepEqual([pipelineName('new-pipeline'), effectOnReaders('new-pipeline'), pipelineName('constructor')], ['new-pipeline', 'Effect not described', 'constructor'])
-  assert.deepEqual([...new Set(PIPELINE_KEYS.map(deploymentOf))].sort(), ['dataops-daily', 'earnings-daily', 'entity-identity-refresh', 'event-observations-daily', 'feature-build-daily', 'feature-event-observations-daily',
+  assert.deepEqual([...new Set(PIPELINE_KEYS.map(deploymentOf))].sort(), ['dataops-daily', 'earnings-daily', 'entity-identity-refresh', 'feature-build-daily',
     'fundamentals-daily', 'listing-lifecycle-probe', 'macro-daily', 'market-daily', 'release-calendar-daily', 'source-files-daily', 'trading-calendar-daily'])
 })
 
@@ -104,7 +104,7 @@ test('what clears a row follows its reason and its proof', () => {
   assert.equal(clears('market-daily.eu', 'run_returned_rows', { headline: 'STALE' }, { settled_sessions: [] }), 'The data date reaches the last closed session')
   assert.equal(clears('release-calendar-daily', 'new_reason'), null)
   assert.equal(clears('new-pipeline', 'run_failed', { headline: 'FAILED' }), null, 'its proof is not known')
-  for (const [key, reason] of [['release-calendar-daily', 'waiting_for_parent'], ['release-calendar-daily', 'run_returned_rows'], ['dataops-daily', 'output_not_verified'], ['feature-build-daily', 'run_returned_rows'], ['event-observations-daily', 'schedule_retired']]) assert.equal(clears(key, reason), undefined, key + reason)
+  for (const [key, reason] of [['release-calendar-daily', 'waiting_for_parent'], ['release-calendar-daily', 'run_returned_rows'], ['dataops-daily', 'output_not_verified'], ['feature-build-daily', 'run_returned_rows']]) assert.equal(clears(key, reason), undefined, key + reason)
 })
 
 test('the builds are the ones of the day on which their parent started', () => {
@@ -129,11 +129,11 @@ test('how long the data is behind does not follow the last look at the calendar'
 
 test('the label of the effect and the note of a quiet row follow the group', () => {
   const read = (key: string, reason: string, overrides: Row = {}) => answer([pipeline(key, reason, overrides)]).pipelines[0]
-  assert.deepEqual([['release-calendar-daily', 'run_cancelled'], ['release-calendar-daily', 'waiting_for_parent'], ['listing-lifecycle-probe', 'run_cancelled'], ['release-calendar-daily', 'run_returned_rows'], ['event-observations-daily', 'schedule_retired']].map(([key, reason]) => effectLabel(read(key, reason))),
-    ['Effect on readers', 'Effect on readers', 'Effect on readers', 'If it fails', 'If it fails'])
+  assert.deepEqual([['release-calendar-daily', 'run_cancelled'], ['release-calendar-daily', 'waiting_for_parent'], ['listing-lifecycle-probe', 'run_cancelled'], ['release-calendar-daily', 'run_returned_rows']].map(([key, reason]) => effectLabel(read(key, reason))),
+    ['Effect on readers', 'Effect on readers', 'Effect on readers', 'If it fails'])
+  assert.equal(effectLabel(read('listing-lifecycle-probe', 'disabled_on_purpose', { headline: 'NOT_DUE', schedule: { ...pipeline('listing-lifecycle-probe', 'x').schedule as Row, live_state: 'inactive' } })), 'If it fails')
   assert.equal(stateNote(read('release-calendar-daily', 'run_in_progress', { last_run: run({ state_type: 'PENDING' }) })), 'The run is pending in Prefect.')
   assert.equal(stateNote(read('release-calendar-daily', 'run_awaiting_retry')), 'The run stopped and will be tried again.')
-  assert.equal(stateNote(read('event-observations-daily', 'schedule_retired', { headline: 'NOT_DUE' })), 'This pilot was retired.')
   assert.equal(stateNote(read('release-calendar-daily', 'run_failed', { headline: 'FAILED' })), null)
 })
 
