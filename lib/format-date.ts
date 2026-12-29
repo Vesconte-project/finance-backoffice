@@ -58,22 +58,5 @@ export function formatFullMoment(value: DateInput | null | undefined): string | 
   return day && time ? `${day}, ${time}` : null
 }
 
-/** The instant of a clock time on a day in a named zone (`2027-01-06`, `11:00`, `Europe/Luxembourg`), as ISO in UTC. Null for a zone nobody knows. */
-export function instantIn(day: string, clock: string, zone: string): string | null {
-  const wanted = Date.parse(`${day}T${clock}:00Z`)
-  if (!Number.isFinite(wanted)) return null
-  try {
-    const format = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
-    /** What a clock in the zone shows at an instant, read as if it were UTC. */
-    const shown = (time: number) => {
-      const part = Object.fromEntries(format.formatToParts(time).map(({ type, value }) => [type, Number(value)]))
-      return Date.UTC(part.year, part.month - 1, part.day, part.hour, part.minute)
-    }
-    // Asked twice: the first guess can fall on the other side of a change of the clocks.
-    const guess = wanted - (shown(wanted) - wanted)
-    return new Date(guess - (shown(guess) - wanted)).toISOString()
-  } catch { return null }
-}
-
 /** The place a zone is named after: `New York`. */
 export const timeZonePlace = (zone: string): string => zone.split('/').at(-1)!.replaceAll('_', ' ')

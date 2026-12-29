@@ -11,7 +11,7 @@ type Example = { id: string; event: { kind: string }; now: string; when: When; s
 const { examples } = JSON.parse(read(EXAMPLES).toString()) as { examples: Example[] }
 
 test.each([
-  ['lib/when.ts', 'b948d3c109e94c88234745174989db00faca86eb7afd7977319cee7df3e60caa'],
+  ['lib/when.ts', 'f19f676e4674decf02dfd1b9a1e1abf147d37c7e3fd9fbe922e862098c0e75fc'],
   [EXAMPLES, 'c4cf478c94f8105f4fb7b338a63af910784fad796e2899789ef45dcf51c68171'],
 ])('%s is the file of the site', (file, digest) => {
   expect(createHash('sha256').update(read(file)).digest('hex')).toBe(digest)

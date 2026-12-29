@@ -1,4 +1,4 @@
-import { formatDayMonth, formatFullDay, formatFullMoment, formatTime, instantIn, timeZonePlace } from './format-date'
+import { formatDayMonth, formatFullDay, formatFullMoment, formatTime, timeZonePlace } from './format-date'
 
 /**
  * When an event happens, in words: the one file that has them, for every kind of event and every page
@@ -35,7 +35,7 @@ export type When = {
   knownOn: string | null
 }
 
-/** The kinds of event by the name that a reader sees, as the backend serves them (`kindName`). An answer without that name has these. */
+/** The kinds of event by the name that a reader sees, as the backend serves them (`kindName`). */
 export const KIND_NAME = {
   results: 'Results', ex_dividend: 'Ex-dividend date', split: 'Stock split', filing: 'SEC filing',
   release: 'Economic release', meeting: 'Central bank meeting', rate_change: 'Policy rate change', auction: 'Government debt sale',
@@ -60,23 +60,6 @@ export function readWhen(value: unknown): When | null {
 
 /** A day of which nothing else is said. */
 export const onDay = (day: string, more: Partial<When> = {}): When => ({ day, hour: null, until: null, lastDay: null, hourIs: null, timezone: null, at: null, state: 'out', dayIs: null, knownOn: null, ...more })
-
-type Row = { when?: unknown; time?: unknown; timezone?: unknown }
-/**
- * The block of a row that happens on `day`. An answer from before the block has none: it says the day and, of a release, a meeting or an auction,
- * the hour and its place. Nothing more is said of it, and `today` tells what is still to come. Null for a row that cannot be read.
- */
-export const whenOf = (row: Row, kind: string, day: string, today: string, older: Partial<When> = {}): When | null =>
-  (row.when === undefined || row.when === null ? beforeTheBlock(row, kind, day, { state: day > today || (day === today && !(kind in BEGINS)) ? 'to_come' : 'out', ...older }) : readWhen(row.when))
-
-function beforeTheBlock({ time = null, timezone = null }: Row, kind: string, day: string, more: Partial<When>): When | null {
-  if (!DAY.test(day)) return null
-  if (time === null || timezone === null) return onDay(day, { hourIs: kind in BEGINS ? 'starts_the_day' : null, ...more })
-  if (typeof time !== 'string' || typeof timezone !== 'string' || !CLOCK.test(time) || !ZONE.test(timezone)) return null
-  const at = instantIn(day, time, timezone)
-  // Those of an agency came from its usual hour, and those of a bank or an auction from their own.
-  return at ? onDay(day, { hour: time, hourIs: kind === 'release' ? 'usual' : 'exact', timezone, at, ...more }) : null
-}
 
 /** Whether it is still to come. One that was called off is, until its day has ended. */
 export const isToCome = ({ state, day }: When, today: string): boolean => (state === null ? day >= today : state === 'to_come')
