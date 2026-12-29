@@ -5,7 +5,7 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import SidePanel, { PanelSection } from '@/components/ui/SidePanel'
 import Timestamp from '@/components/ui/Timestamp'
 import { toColumnViews, toRowViews, type Column } from '@/components/ui/table-view'
-import { DOOR_NAMES, doorNotices, KIND_NAMES, missingData, switchWord } from '@/lib/access/ai'
+import { DOOR_NAMES, doorNotices, KIND_NAMES, missingData, sentByNone, switchWord } from '@/lib/access/ai'
 import { AI_CHANNELS, type AiChannel, type AiSwitchList, type AiSwitchRow } from '@/lib/answers/ai-switches'
 import AiSwitchAction from './AiSwitchAction'
 import styles from './access.module.css'
@@ -39,6 +39,7 @@ export default function AiSwitches({ answer, environment, now }: { answer: AiSwi
 }
 
 function Detail({ row, rows, environment, now }: { row: AiSwitchRow; rows: readonly AiSwitchRow[]; environment: string | null; now: string }) {
+  const unsent = sentByNone(row, rows)
   return (
     <SidePanel title={row.label} meta={row.kind === 'tool' ? 'Tool' : 'Kind of data'}>
       {AI_CHANNELS.map(channel => {
@@ -46,15 +47,15 @@ function Detail({ row, rows, environment, now }: { row: AiSwitchRow; rows: reado
         return (
           <PanelSection key={channel} title={DOOR_NAMES[channel]} note={switchWord(row, channel, rows)}>
             <div className={styles.links}>
-              {item.licensed ? null : <p className={styles.text}>The licence of this data does not let it go to an AI, so it can’t be turned on.{item.on ? ' It was left on, and would count again if the licence allowed it.' : null}</p>}
-              {item.licensed || item.on ? <AiSwitchAction row={row} channel={channel} environment={environment} /> : null}
+              <AiSwitchAction row={row} channel={channel} unsent={unsent} environment={environment} />
+              {item.licensed ? null : <p className={styles.text}>We know of no licence that lets this data go to an AI.</p>}
               {missing.length ? <p className={styles.text}>Not offered until this data is on: {missing.join(', ')}.</p> : null}
               {item.changed_at ? <span className={styles.muted}>Changed <Timestamp value={item.changed_at} format="datetime" zone="utc" now={now} /></span> : null}
             </div>
           </PanelSection>
         )
       })}
-      <PanelSection title={row.kind === 'tool' ? 'What AIs are told' : 'What it is'}><p className={styles.text}>{row.description}</p></PanelSection>
+      <PanelSection title={row.kind === 'tool' ? 'What AIs are told' : 'What it is'}><p className={styles.text}>{row.description}{unsent ? ' No tool sends this data yet, so its switch changes nothing until one does.' : null}</p></PanelSection>
     </SidePanel>
   )
 }

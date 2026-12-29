@@ -6,7 +6,7 @@ import { flag, identifier, instant, list, MalformedAnswer, nullable, oneOf, row,
 export const AI_CHANNELS = ['site', 'connector'] as const
 export type AiChannel = typeof AI_CHANNELS[number]
 export type AiKind = 'tool' | 'data'
-export type AiSwitch = { channel: AiChannel; /** As it was left. It opens nothing while `licensed` is false. */ on: boolean; licensed: boolean; changed_at: string | null }
+export type AiSwitch = { channel: AiChannel; on: boolean; /** False: no licence is known to let this data go to an AI. A warning, not a lock. */ licensed: boolean; changed_at: string | null }
 export type AiSwitchRow = { kind: AiKind; key: string; label: string; description: string; /** The kinds of data that a tool needs, all of them on, to be offered. */ needs: string[]; switches: Record<AiChannel, AiSwitch> }
 export type AiSwitchList = { /** The brake of the site assistant on the server. The other door has its own. */ stopped: boolean; doors: Record<AiChannel, 'qa' | 'internal' | 'released'>; rows: AiSwitchRow[] }
 

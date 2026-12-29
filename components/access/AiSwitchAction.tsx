@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useCan } from '@/components/admin/AdminPermissions'
 import Button from '@/components/ui/Button'
 import ConfirmDialog, { type ConfirmOutcome } from '@/components/ui/ConfirmDialog'
-import { DOOR_NAMES, SWITCH_PERMISSION, switchFailure } from '@/lib/access/ai'
+import { DOOR_NAMES, SWITCH_PERMISSION, switchEffect, switchFailure } from '@/lib/access/ai'
 import { writeOperation } from '@/lib/admin-api/client'
 import type { AiChannel, AiSwitchRow } from '@/lib/answers/ai-switches'
 import { useReadPage } from '@/lib/ui/use-read-page'
@@ -20,7 +20,7 @@ async function turn(change: Change): Promise<ConfirmOutcome> {
 }
 
 /** One switch at one door. The question keeps what was asked, also when the page is read under it. */
-export default function AiSwitchAction({ row, channel, environment }: { row: AiSwitchRow; channel: AiChannel; environment: string | null }) {
+export default function AiSwitchAction({ row, channel, unsent, environment }: { row: AiSwitchRow; channel: AiChannel; /** No tool sends this data. */ unsent: boolean; environment: string | null }) {
   const allowed = useCan()('ai-access.turn')
   const [asked, setAsked] = useState<Change | null>(null)
   const [reading, readPage] = useReadPage()
@@ -33,7 +33,7 @@ export default function AiSwitchAction({ row, channel, environment }: { row: AiS
       {asked ? (
         <ConfirmDialog
           open title={`Turn ${asked.on ? 'on' : 'off'} ${row.label}?`} target={`${row.label}, ${door}`} environment={environment}
-          effect={asked.on ? 'AIs of the people who use it can reach this from their next call.' : 'No AI can reach this from its next call.'}
+          effect={switchEffect(row, channel, asked.on, unsent)}
           confirmLabel={asked.on ? 'Turn on' : 'Turn off'} waitName="ai-access.turn" check={{ href: '/access/ai', label: 'Read the switches' }}
           lostText="The page shows the switch as it is. Read it before you send this again."
           onConfirm={() => turn(asked)} onClose={() => { setAsked(null); readPage() }}

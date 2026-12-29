@@ -49,7 +49,7 @@ const confirm = (name: string) => fireEvent.click(within(screen.getByRole('dialo
 test('each tool and kind of data says where it is on', async () => {
   await show()
   const rows = screen.getAllByRole('row').map(line => within(line).queryAllByRole('gridcell').map(cell => cell.textContent)).filter(cells => cells.length >= 2).map(cells => cells.slice(-2).map(words => words!.replace(/^(?:Site assistant|Connected AIs) /, '')))
-  expect(rows).toEqual(expect.arrayContaining([['On', 'On'], ['On', 'Off'], ['Not licensed', 'Not licensed']]))
+  expect(rows).toEqual(expect.arrayContaining([['On', 'On'], ['On', 'Off'], ['Off', 'Off']]))
   for (const words of ['Tools', 'Kinds of data', 'Site assistant', 'Connected AIs', 'Something new starts off']) expect(text()).toContain(words)
   expect(text()).not.toContain('only in tests')
 })
@@ -72,10 +72,24 @@ test('a switch is turned once, after a question, and the page is read again', as
   expect(router.refresh).toHaveBeenCalled()
 })
 
-test('what the licence closes has no button', async () => {
+test('data without a known licence is turned like any other, after a warning', async () => {
   await show('data:market_price')
-  expect(panel().queryByRole('button', { name: /Turn/ })).toBeNull()
-  expect(panel().getAllByText(/can’t be turned on/)).toHaveLength(2)
+  expect(panel().getAllByText(/no licence that lets this data go to an AI/)).toHaveLength(2)
+  expect(panel().getByText(/No tool sends this data yet/)).toBeTruthy()
+  press('Turn on Market prices for Connected AIs')
+  for (const words of ['We know of no licence', 'Nothing goes out yet']) expect(screen.getByRole('dialog').textContent).toContain(words)
+  writing = () => Response.json({ channel: 'connector', kind: 'data', key: 'market_price', on: true })
+  confirm('Turn on')
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(bodies).toEqual([{ channel: 'connector', kind: 'data', key: 'market_price', on: true }])
+})
+
+test('data that a tool sends does not say that none does', async () => {
+  reading = () => Response.json(answered({ rows: [row('tool', 'prices', 'Prices', [], ['market_price']), row('data', 'market_price', 'Market prices', [closed, closed])] }))
+  await show('data:market_price')
+  expect(text()).not.toContain('No tool sends this data')
+  press('Turn on Market prices for Connected AIs')
+  expect(screen.getByRole('dialog').textContent).toContain('can reach this from their next call. We know of no licence')
 })
 
 test('a tool whose data is off says so, and names it', async () => {
@@ -86,11 +100,11 @@ test('a tool whose data is off says so, and names it', async () => {
   expect(panel().getByText('Not offered until this data is on: SEC figures, gone.')).toBeTruthy()
 })
 
-test('what was left on under a closed licence can be turned off', async () => {
+test('what is on without a known licence keeps saying so', async () => {
   reading = () => Response.json(answered({ rows: [row('data', 'market_price', 'Market prices', [{ licensed: false }, closed])] }))
   await show('data:market_price')
-  expect(panel().getAllByRole('button', { name: /^Turn / }).map(button => button.getAttribute('aria-label'))).toEqual(['Turn off Market prices for Site assistant'])
-  expect(panel().getByText(/It was left on/)).toBeTruthy()
+  expect(panel().getByText('On, no licence')).toBeTruthy()
+  expect(panel().getAllByRole('button', { name: /^Turn / }).map(button => button.getAttribute('aria-label'))).toEqual(['Turn off Market prices for Site assistant', 'Turn on Market prices for Connected AIs'])
 })
 
 test('who may only read sees the switches and cannot turn them', async () => {
@@ -103,7 +117,7 @@ test('who may only read sees the switches and cannot turn them', async () => {
 
 test('a refusal says that nothing changed, and any other failure is not known', async () => {
   for (const [response, words] of [
-    [() => Response.json({ message: 'licence_not_open' }, { status: 409 }), 'The licence of this data does not allow it. Nothing changed.'],
+    [() => Response.json({ message: 'x' }, { status: 409 }), 'The backend refused the change. Nothing changed.'],
     [() => Response.json({ message: 'x' }, { status: 403 }), 'You can’t change this.'], [() => Response.json({}, { status: 503 }), "We don't know if it was sent"],
     // An answer that does not show the change proves nothing.
     [() => Response.json({ channel: 'connector', kind: 'tool', key: 'company_filings', on: false }), "We don't know if it was sent"], [() => Response.json({}), "We don't know if it was sent"],
