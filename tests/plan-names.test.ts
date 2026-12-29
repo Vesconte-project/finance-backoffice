@@ -21,6 +21,11 @@ const OTHER_WORDS: Record<string, Record<string, [places: number, what: string]>
     "['internal.plan.renewed', 'Internal plan renewed']": [1, 'an event of the audit, which keeps its name'],
     "['internal.plan.revoked', 'Internal plan removed']": [1, 'an event of the audit, which keeps its name'],
   },
+  'lib/access/ai.ts': { "internal: 'to the team only'": [1, 'who a feature is open to'] },
+  'lib/answers/ai-switches.ts': {
+    "'qa' | 'internal' | 'released'": [1, 'who a feature is open to'],
+    "oneOf('qa', 'internal', 'released')": [1, 'who a feature is open to'],
+  },
   'lib/customers/accounts.ts': {
     "'customer' | 'internal' | 'platform' | null": [1, 'who pays for the plan'],
     "oneOf('customer', 'internal', 'platform')": [1, 'who pays for the plan'],

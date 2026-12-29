@@ -1,10 +1,12 @@
 import { uuid } from '../admin-api/input'
 import type { OperationInput } from '../admin-api/operations'
 import { absent, code, count, flag, instant, list, MalformedAnswer, nullable, oneOf, row, text, type Reader } from '../answers/shape'
+import type { AiChannel } from '../answers/ai-switches'
 import { jobDomainName, regionName } from '../ops/names'
 import type { FilterSpec } from '../ui/filters'
 import { shortId } from '../ui/palette'
 import { changedSearch } from '../ui/url'
+import { DOOR_NAMES } from './ai'
 
 // GET /v1/admin/access/audit: what the address asks for, what came, and the words for it.
 // A line is written before the read or the action, so none of these words says that it worked.
@@ -27,8 +29,9 @@ const WRITE = {
   job_id: /^dataops-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, ticker: /^[A-Z0-9][A-Z0-9.\-]{0,15}$/, region: /^[a-z][a-z0-9_-]{0,31}$/, exchange: /^[A-Z0-9][A-Z0-9 ._-]{0,31}$/,
   domain: /^[a-z][a-z-]{0,31}$/, mode: /^[a-z][a-z_]{0,31}$/, scope: /^[a-z][a-z_]{0,31}$/,
   plan_digest: /^[0-9a-f]{64}$/, decision: /^(?:approve|reject)$/,
+  ai_channel: /^(?:site|connector)$/, ai_kind: /^(?:tool|data)$/, ai_key: /^[a-z][a-z0-9_]{0,63}$/,
 }
-export type WriteTarget = Record<keyof typeof WRITE, string | null> & { dry_run: boolean | null; tickers: number | null }
+export type WriteTarget = Record<keyof typeof WRITE, string | null> & { dry_run: boolean | null; tickers: number | null; on: boolean | null }
 
 function readTarget(value: unknown): AuditItem['target'] {
   if (value === undefined || value === null) return null
@@ -40,6 +43,7 @@ function readTarget(value: unknown): AuditItem['target'] {
       return said
     }
     return { job_id: word('job_id'), ticker: word('ticker'), region: word('region'), exchange: word('exchange'), domain: word('domain'), mode: word('mode'), scope: word('scope'), plan_digest: word('plan_digest'), decision: word('decision'),
+      ai_channel: word('ai_channel'), ai_kind: word('ai_kind'), ai_key: word('ai_key'), on: absent(flag)(target.on),
       dry_run: absent(flag)(target.dry_run), tickers: absent(count)(target.tickers) }
   } catch { return 'not_readable' }
 }
@@ -85,7 +89,8 @@ export const writeOf = ({ event, target }: AuditItem): WriteTarget | null => eve
 
 const SCOPES = new Map([['whole_domain', 'every active ticker'], ['date_range', 'every active ticker']])
 /** `Prices, MC.PA, dry run`. */
-function writeText({ job_id: job, ticker, tickers, region, domain, scope, dry_run: dry, decision }: WriteTarget): string {
+function writeText({ job_id: job, ticker, tickers, region, domain, scope, dry_run: dry, decision, ai_channel: door, ai_key: key, on }: WriteTarget): string {
+  if (key && door) return `${key.replaceAll('_', ' ')} ${on ? 'on' : 'off'}, ${DOOR_NAMES[door as AiChannel]}`
   const many = tickers === null ? null : `${tickers} ${tickers === 1 ? 'ticker' : 'tickers'}`
   const about = ticker ?? many ?? regionName(region)?.text ?? SCOPES.get(scope ?? '') ?? (job && `job ${shortId(job)}`)
   return [domain && jobDomainName(domain).text, about, dry ? 'dry run' : null, decision].filter(Boolean).join(', ')
@@ -94,7 +99,7 @@ function writeText({ job_id: job, ticker, tickers, region, domain, scope, dry_ru
 const WRITES = new Map([
   ['POST /v1/admin/tickers/request', 'Ticker request'], ['POST /v1/admin/tickers/backfill-bulk', 'Onboarding'], ['POST /v1/admin/tickers/remove', 'Ticker removal'],
   ['POST /v1/admin/analyst/data-ops/rebuild-jobs', 'Data job'], ['POST /v1/admin/analyst/data-ops/rebuild-jobs/{job_id}/retry', 'Data job repeat'],
-  ['POST /v1/admin/analyst/data-ops/history-restorations', 'History restoration'],
+  ['POST /v1/admin/analyst/data-ops/history-restorations', 'History restoration'], ['POST /v1/admin/ai-access/switches', 'AI access'],
 ])
 
 export function targetOf({ event, permission, role_key: role, subject_user_id: subject, reason, target }: AuditItem): Target {

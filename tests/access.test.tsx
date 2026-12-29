@@ -70,6 +70,9 @@ test('a write says what it was about, and never that it was done', () => {
     ['not_recorded', 'Administrative write'], ...Array(4).fill(['not_readable', 'Administrative write']), ['1 ticker', 'Administrative write'],
   ])
   assert.equal(item('access.denied').target, null)
+  const permission = 'POST /v1/admin/ai-access/switches', turned = { ai_channel: 'connector', ai_kind: 'tool', ai_key: 'company_brief', on: false }
+  assert.deepEqual(read(target(turned), permission), ['company brief off, Connected AIs', 'AI access'])
+  for (const wrong of [{ ai_key: PRIVATE }, { ai_channel: 'email' }, { on: 'yes' }]) assert.deepEqual(read(target({ ...turned, ...wrong }), permission), ['not_readable', 'AI access'])
 })
 
 test('a decision about a cut history has its plan, and its own line has the typed reason', () => {
@@ -582,7 +585,7 @@ test('without the permission there is no form', async () => {
 
 test('no page of this group exports, and only a private resource can be saved', () => {
   const files = ['customers', 'access', 'account'].flatMap(name => [`app/(admin)/${name}`, `components/${name}`]).flatMap(folder => readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.tsx')).map(name => join(folder, name)))
-  expect(files.filter(name => name.endsWith('page.tsx'))).toHaveLength(7)
+  expect(files.filter(name => name.endsWith('page.tsx'))).toHaveLength(8)
   for (const file of files) expect(readFileSync(file, 'utf8'), file).not.toMatch(/\b(?:Export|Download|CSV)\b/)
   expect(files.filter(file => readFileSync(file, 'utf8').includes('Save file'))).toEqual(['components/access/PrivateAccess.tsx'])
 })

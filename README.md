@@ -25,6 +25,7 @@ application, separate from the public site, and talks only to `finance-backend`.
 | `/customers/usage` | Usage of each month, by plan and customer, and what was settled after the month (read-only) |
 | `/access/audit` | The audit log of the backend, with the target of each write that was requested (read-only) |
 | `/access/admins` | Who has administrative access, until when, and what each role allows (read-only) |
+| `/access/ai` | What AIs may reach in the site assistant and through the MCP: a switch for each tool and each kind of data, which counts from the next call |
 | `/access/private` | Exceptional access to one private resource, with a mandatory reason |
 | `/account` | Your own access, and the only sign-out |
 | `/filings`, `/financial-statements`, `/market-metrics`, `/earnings-events`, `/corporate-actions` | The old pages of one ticker |

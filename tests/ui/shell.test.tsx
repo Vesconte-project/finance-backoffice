@@ -79,7 +79,7 @@ test('the navigation is the closed list of the plan', () => {
     'Data: /data /data/sources /data/entities /data/atlas /data/jobs',
     'Operations: /operations /operations/runs /operations/system',
     'Customers: /customers /customers/usage',
-    'Access: /access/audit /access/admins /access/private',
+    'Access: /access/audit /access/admins /access/ai /access/private',
   ])
   expect(NAVIGATION.flatMap(group => group.entries).filter(entry => entry.opensWith.length === 0).map(entry => entry.href)).toEqual(['/'])
 })
