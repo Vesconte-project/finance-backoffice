@@ -59,6 +59,7 @@ const INPUT: Partial<Record<OperationId, { path?: string; body?: unknown }>> = {
   'entities.resolve': { path: '?symbol=SPY' },
   'tickers.onboarding-preview': { path: '?q=spy' },
   'accounts.detail': { path: `/${ACCOUNT}` },
+  'ai-access.turn': { body: { channel: 'connector', kind: 'tool', key: 'company_brief', on: false } },
   'tickers.request': { body: { ticker: 'SPY', region: 'us' } },
   'tickers.backfill-bulk': { body: { tickers: ['SPY'], region: 'us' } },
   'tickers.remove': { body: { ticker: 'SPY', region: 'us', reason: 'removed_by_request' } },
@@ -74,6 +75,8 @@ const TARGETS: Record<OperationId, string> = {
   'ops.configuration': 'GET /v1/admin/ops/configuration',
   'access.audit': 'GET /v1/admin/access/audit',
   'access.roles': 'GET /v1/admin/access/roles',
+  'ai-access.switches': 'GET /v1/admin/ai-access/switches',
+  'ai-access.turn': 'POST /v1/admin/ai-access/switches',
   'accounts.list': 'GET /v1/admin/accounts',
   'accounts.detail': `GET /v1/admin/accounts/${ACCOUNT}`,
   'usage.monthly': 'GET /v1/admin/usage/monthly',
@@ -411,6 +414,7 @@ const WRITTEN: Partial<Record<OperationId, { sent: Record<string, unknown>; kept
   'tickers.backfill-bulk': { sent: {}, kept: { result: 'scheduled', requested_count: 1, flow_run_id: null, region: 'us' } },
   'data-ops.jobs.create': { sent: { ticker: 'MARKET', analysis_type: 'data_ops_rebuild', error_message: PRIVATE, worker_job_id: 'w', params: { note: PRIVATE }, result: { summary: PRIVATE } }, kept: { job_id: 'dataops-1', status: 'queued' } },
   'data-ops.history-restorations.decide': { sent: { reason: PRIVATE }, kept: { job_id: 'dataops-1', symbol: 'AF.PA', plan_digest: 'a'.repeat(64), decision: 'approve', attempt: 1, status: 'queued' } },
+  'ai-access.turn': { sent: { note: PRIVATE }, kept: { channel: 'connector', kind: 'tool', key: 'company_brief', on: false } },
 }
 
 test.each(ALL.filter(({ operation }) => operation.access === 'write' && !operation.stream))('$id sends the browser only the declared fields of its answer', async item => {

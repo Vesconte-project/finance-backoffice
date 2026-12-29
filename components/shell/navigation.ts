@@ -56,6 +56,7 @@ export const NAVIGATION: readonly NavigationGroup[] = [
   { label: 'Access', icon: 'access', entries: [
     { label: 'Audit log', href: '/access/audit', opensWith: ['GET /v1/admin/access/audit'] },
     { label: 'Admins', href: '/access/admins', opensWith: ['GET /v1/admin/access/roles'] },
+    { label: 'AI access', href: '/access/ai', opensWith: ['GET /v1/admin/ai-access/switches'] },
     { label: 'Private access', href: '/access/private', opensWith: ['administration.resource-access'] },
   ] },
 ]
