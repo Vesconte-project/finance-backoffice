@@ -4,7 +4,6 @@ import { classify, dataDate, isQuiet, nextStep, NO_WRITE_CHECK, readReason, step
 // What the backoffice says about each pipeline, by the key of the backend registry. A key
 // that is not here shows itself.
 
-const NOTHING = 'Nothing visible'
 const PIPELINES = new Map<string, { name: string; effect: string }>([
   ['dataops-daily', { name: 'Nightly sources', effect: 'Last night’s source data may be incomplete' }],
   ['feature-build-daily', { name: 'Feature build', effect: 'Rankings and scorecards may be a session behind' }],
@@ -19,8 +18,6 @@ const PIPELINES = new Map<string, { name: string; effect: string }>([
   ['trading-calendar-daily', { name: 'Trading calendar', effect: 'Expected sessions may be wrong' }],
   ['entity-identity-refresh', { name: 'Entity identity', effect: 'Company names and sectors may be old' }],
   ['listing-lifecycle-probe', { name: 'Listing probe', effect: 'Paused listings may come back late' }],
-  ['event-observations-daily', { name: 'Event pilot', effect: NOTHING }],
-  ['feature-event-observations-daily', { name: 'Feature event pilot', effect: NOTHING }],
 ])
 export const PIPELINE_KEYS: readonly string[] = [...PIPELINES.keys()]
 
@@ -29,7 +26,7 @@ export const effectOnReaders = (key: string): string => PIPELINES.get(key)?.effe
 export const effectLabel = (row: HealthRow): string => ['attention', 'progress', 'unverified'].includes(classify(row).group) ? 'Effect on readers' : 'If it fails'
 
 // The pipelines that leave no receipt of a write: "No write check for this pipeline".
-export const WITHOUT_WRITE_CHECK: readonly string[] = [...NO_WRITE_CHECK, 'entity-identity-refresh', 'listing-lifecycle-probe', 'event-observations-daily', 'feature-event-observations-daily']
+export const WITHOUT_WRITE_CHECK: readonly string[] = [...NO_WRITE_CHECK, 'entity-identity-refresh', 'listing-lifecycle-probe']
 
 // The deployment of a pipeline: three regions share one.
 export const deploymentOf = (key: string): string => key.split('.')[0]
@@ -61,9 +58,9 @@ export function pipelineStep(row: PipelineRow, { pipelines, settled_sessions }: 
   })
 }
 
-// The sentence of the panel for a row that asks for nothing.
-const NOTES = new Map([['run_awaiting_retry', 'The run stopped and will be tried again.'], ['run_pending', 'The run is pending in Prefect.'], ['schedule_retired', 'This pilot was retired.']])
-export const stateNote = (row: HealthRow): string | null => ['progress', 'off'].includes(classify(row).group) ? NOTES.get(readReason(row)) ?? null : null
+// The sentence of the panel for a row that is in progress.
+const NOTES = new Map([['run_awaiting_retry', 'The run stopped and will be tried again.'], ['run_pending', 'The run is pending in Prefect.']])
+export const stateNote = (row: HealthRow): string | null => classify(row).group === 'progress' ? NOTES.get(readReason(row)) ?? null : null
 
 // What the host alarm waits for.
 export const HOST_CLEARS_WHEN = 'The host monitor reports OK'

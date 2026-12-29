@@ -24,7 +24,7 @@ const TABLE = [
   ['run_failed', 'FAILED', 'attention', 'problem', 'attention'], ['receipt_failed', 'FAILED', 'attention', 'problem', 'attention'], ['build_failed', 'FAILED', 'attention', 'problem', 'attention'],
   ['MAINTENANCE_ACTIVE_FLOW', 'UNKNOWN', 'attention', 'refused', 'unverified'], ['MAINTENANCE_ACTIVE_FLOW', 'FAILED', 'attention', 'refused', 'unverified'], ['MAINTENANCE_ACTIVE_FLOW', 'STALE', 'attention', 'problem', 'attention'],
   ['MAINTENANCE_REPAIR_FAILED', 'FAILED', 'attention', 'problem', 'attention'], ['run_refused', 'FAILED', 'attention', 'refused', 'unverified'], ['run_refused', 'UNKNOWN', 'attention', 'refused', 'unverified'],
-  ['run_in_progress', 'UNKNOWN', 'progress', null, 'progress'], ['waiting_for_parent', 'UNKNOWN', 'progress', null, 'progress'], ['run_awaiting_retry', 'UNKNOWN', 'progress', null, 'progress'], ['schedule_retired', 'NOT_DUE', 'off', null, 'off'],
+  ['run_in_progress', 'UNKNOWN', 'progress', null, 'progress'], ['waiting_for_parent', 'UNKNOWN', 'progress', null, 'progress'], ['run_awaiting_retry', 'UNKNOWN', 'progress', null, 'progress'],
   ...['run_cancelled', 'run_cancelling', 'run_not_started', 'run_paused', 'not_triggered_or_not_seen', 'no_run_seen_tolerance_undecided', 'schedule_not_active', 'run_source_unavailable', 'output_source_unavailable', 'receipt_ambiguous', 'partial_output', 'a_code_we_do_not_know']
     .map(reason => [reason, 'UNKNOWN', 'attention', 'unverified', 'unverified'] as const),
   ['output_not_verified', 'UNKNOWN', 'attention', 'unverified', 'ran'], ['run_returned_rows', 'UNKNOWN', 'ran', null, 'ran'], ['run_returned_rows', 'STALE', 'attention', 'problem', 'attention'], ['run_in_progress', 'STALE', 'attention', 'problem', 'attention'],
@@ -243,10 +243,10 @@ test('every row that needs attention has a whole next step, and an unknown reaso
   for (const [key, step] of STEPS) assert.equal(step.length, 5, key)
 })
 
-// Every reason of the contract at 4dbdef4 (app/platform_admin_ops_api.py), those of C2, and the codes of a refusal.
+// Every reason of the contract at a8eed780 (app/platform_admin_ops_api.py), and the codes of a refusal.
 const CONTRACT = ['disabled_on_purpose', 'run_source_unavailable', 'run_failed', 'run_in_progress', 'run_cancelled', 'waiting_for_parent', 'not_triggered_or_not_seen', 'schedule_not_active', 'no_run_seen_tolerance_undecided',
   'output_source_unavailable', 'receipt_ambiguous', 'receipt_failed', 'build_failed', 'partial_output', 'run_returned_rows', 'output_not_verified',
-  'run_refused', 'run_awaiting_retry', 'run_cancelling', 'run_not_started', 'schedule_retired', ...REFUSED_REASONS]
+  'run_refused', 'run_awaiting_retry', 'run_cancelling', 'run_not_started', ...REFUSED_REASONS]
 const HEADLINES = ['STUCK', 'FAILED', 'MISSED_RUN', 'FALSE_SUCCESS', 'STALE', 'UNKNOWN', 'NOT_DUE', 'HEALTHY', 'NEW']
 
 test('only a reason outside the contract is one not known here, and a quiet row has no next step', () => {
@@ -258,7 +258,7 @@ test('only a reason outside the contract is one not known here, and a quiet row 
     if (reason !== 'a_new_code') assert.ok(step?.key !== 'unknown' && !/reason not known|reason this page/.test(`${step?.line} ${step?.pane}`), said)
     else if (step && ['FAILED', 'UNKNOWN', 'NOT_DUE', 'HEALTHY', 'NEW'].includes(name)) assert.equal(step.line, 'gave a reason not known here', said)
   }
-  for (const [reason, name] of [['run_in_progress', 'UNKNOWN'], ['waiting_for_parent', 'UNKNOWN'], ['run_awaiting_retry', 'UNKNOWN'], ['run_returned_rows', 'UNKNOWN'], ['disabled_on_purpose', 'NOT_DUE'], ['schedule_retired', 'NOT_DUE']]) assert.equal(stepOf(row(reason, name, true)), null, reason)
+  for (const [reason, name] of [['run_in_progress', 'UNKNOWN'], ['waiting_for_parent', 'UNKNOWN'], ['run_awaiting_retry', 'UNKNOWN'], ['run_returned_rows', 'UNKNOWN'], ['disabled_on_purpose', 'NOT_DUE']]) assert.equal(stepOf(row(reason, name, true)), null, reason)
   for (const [reason, name] of [['run_returned_rows', 'NEW'], ['waiting_for_parent', 'FAILED']]) assert.equal(nextStep(row(reason, name, true)).line, 'gave a state that its reason does not explain')
 })
 

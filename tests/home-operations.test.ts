@@ -19,7 +19,7 @@ import type { ReadState } from '../lib/ops/read'
 type Json = Record<string, unknown>
 const NOW = '2026-12-22T09:02:00Z' // Tuesday
 const SENTINEL = 'SENTINEL-FREE-TEXT'
-const NOT_CRITICAL = ['source-files-daily', 'entity-identity-refresh', 'listing-lifecycle-probe', 'event-observations-daily', 'feature-event-observations-daily']
+const NOT_CRITICAL = ['source-files-daily', 'entity-identity-refresh', 'listing-lifecycle-probe']
 
 const run = (overrides: Json = {}): Json => ({
   id: '3f0c2b1a-5d4e-4f60-8a7b-9c0d1e2f3a4b', state_type: 'COMPLETED', state_name: 'Completed', expected_start_at: '2026-12-21T18:00:00Z', started_at: '2026-12-21T18:00:00Z', ended_at: '2026-12-21T18:21:00Z',
@@ -105,15 +105,15 @@ test('a summary that nothing explains is an item, never an empty list', () => {
 
 test('without Prefect there is one item with the number of pipelines', () => {
   const unread = (key: string) => pipeline(key, 'run_source_unavailable', { last_run: null })
-  const items = problems([unread('release-calendar-daily'), unread('macro-daily'), unread('event-observations-daily'), pipeline('fundamentals-daily', 'run_failed', FAILED)])
+  const items = problems([unread('release-calendar-daily'), unread('macro-daily'), unread('listing-lifecycle-probe'), pipeline('fundamentals-daily', 'run_failed', FAILED)])
   assert.deepEqual(items.map(({ effect, text }) => [effect, text]), [['New statements and ratios may be missing', 'after 22 min'], ['Pipelines could not be checked', 'did not answer for 3 pipelines']])
   assert.deepEqual(items[1].step, { label: 'Read again', href: null })
 })
 
 test('the parts leave the zeros out and add up with the title', () => {
-  const data = answer([quiet, pipeline('dataops-daily', 'run_failed', FAILED), pipeline('event-observations-daily', 'run_cancelled'), pipeline('macro-daily', 'waiting_for_parent')])
+  const data = answer([quiet, pipeline('dataops-daily', 'run_failed', FAILED), pipeline('listing-lifecycle-probe', 'run_cancelled'), pipeline('macro-daily', 'waiting_for_parent')])
   assert.deepEqual(homeParts(data), ['1 ran, freshness not proven', '1 running or waiting', '1 other not verified'])
-  assert.deepEqual(homeParts(answer([pipeline('release-calendar-daily', 'run_source_unavailable', { last_run: null }), pipeline('macro-daily', 'run_source_unavailable', { last_run: null, critical: false }), pipeline('event-observations-daily', 'disabled_on_purpose', { headline: 'NOT_DUE', last_run: null, schedule: { live_state: 'inactive' } })])), ['1 off'])
+  assert.deepEqual(homeParts(answer([pipeline('release-calendar-daily', 'run_source_unavailable', { last_run: null }), pipeline('macro-daily', 'run_source_unavailable', { last_run: null, critical: false }), pipeline('listing-lifecycle-probe', 'disabled_on_purpose', { headline: 'NOT_DUE', last_run: null, schedule: { live_state: 'inactive' } })])), ['1 off'])
   assert.equal(headline(data.pipelines, data).total, 4)
 })
 
@@ -141,7 +141,7 @@ test('only a run with an hour is drawn, and the rest is a word', () => {
 
 test('what ran before the window is said below, and only what ran well', () => {
   const early = { last_run: run({ started_at: '2026-12-21T11:30:00Z', ended_at: '2026-12-21T11:52:00Z' }) }
-  const rows = answer([quiet, pipeline('market-daily.apac', 'run_returned_rows', early), pipeline('macro-daily', 'run_failed', { ...FAILED, ...early }), pipeline('event-observations-daily', 'disabled_on_purpose', { headline: 'NOT_DUE', schedule: { kind: 'disabled', live_state: 'inactive' } })]).pipelines
+  const rows = answer([quiet, pipeline('market-daily.apac', 'run_returned_rows', early), pipeline('macro-daily', 'run_failed', { ...FAILED, ...early }), pipeline('listing-lifecycle-probe', 'disabled_on_purpose', { headline: 'NOT_DUE', schedule: { kind: 'disabled', live_state: 'inactive' } })]).pipelines
   const night = nightRows(rows, now)
   assert.deepEqual(night.rows.map(({ key }) => key), ['release-calendar-daily', 'macro-daily'])
   assert.equal(night.summary, '1 pipeline since Mon 18:00. 1 last run outside this window: 1 with a problem.')
